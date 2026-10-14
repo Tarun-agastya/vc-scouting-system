@@ -52,3 +52,57 @@ def test_a_failed_send_is_reported_not_raised(monkeypatch):
         raise RuntimeError("smtp down")
     monkeypatch.setattr("ingestion.gmail_auth.get_smtp_connection", boom)
     assert "error" in send_digest()
+
+
+# ── Source health (14 Oct 2026: Sifted) ───────────────────────────────────────
+
+def _entry(i):
+    class E:
+        title = f"Headline {i} about a startup raising money"
+        link = f"https://blocked.example/a{i}"
+    return E()
+
+
+def test_a_feed_whose_articles_are_blocked_is_reported_not_silent(monkeypatch):
+    from ingestion.rss_parser import RSSParser
+    p = RSSParser()
+    p._stats, p.last_health = {}, {}
+    monkeypatch.setattr("ingestion.rss_parser.trafilatura.fetch_url", lambda url: None)   # 403 -> nothing
+    for i in range(24):
+        assert p._process_entry(_entry(i), "https://blocked.example/feed") == []
+    health = p._assess_all()["https://blocked.example/feed"]
+    assert health["entries"] == 24 and health["article_failed"] == 24 and health["text_ok"] == 0
+    assert health["problem"] and "yields no startups" in health["problem"]
+
+
+def test_a_healthy_feed_is_not_flagged(monkeypatch):
+    from ingestion.rss_parser import RSSParser
+    p = RSSParser()
+    p._stats = {}
+    monkeypatch.setattr("ingestion.rss_parser.trafilatura.fetch_url", lambda url: "<html>x</html>")
+    monkeypatch.setattr("ingestion.rss_parser.trafilatura.extract", lambda d: "A full article about a startup. " * 20)
+    monkeypatch.setattr(p, "_extract_startups", lambda *a, **k: [])
+    for i in range(10):
+        p._process_entry(_entry(i), "https://ok.example/feed")
+    assert p._assess_all()["https://ok.example/feed"]["problem"] is None
+
+
+def test_a_few_entries_are_too_few_to_judge():
+    from ingestion.rss_parser import RSSParser
+    p = RSSParser()
+    assert p._assess({"entries": 3, "article_ok": 0, "article_failed": 3, "text_ok": 0}) is None
+
+
+def test_the_digest_says_which_source_is_unreadable(db):
+    from processing.digest import build_digest
+    row = ResolverRun(kind="source_health", started_at=datetime.utcnow(), finished_at=datetime.utcnow(),
+                      judged=0, auto_closed=0, left_pending=0, unavailable=0,
+                      stats={"problems": {"https://pytest-blocked.example/feed": "articles blocked"}})
+    db.add(row)
+    db.commit()
+    try:
+        _, body = build_digest(db)
+        assert "Source unreadable: https://pytest-blocked.example/feed" in body
+    finally:
+        db.delete(row)
+        db.commit()

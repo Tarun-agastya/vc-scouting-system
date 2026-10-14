@@ -377,6 +377,20 @@ class ScoutController:
         startups = await loop.run_in_executor(
             None, lambda: rss_parser.ingest_feeds(max_entries=max_entries, progress=progress)
         )
+        # Feeds whose articles can't be read (bot challenge, paywall) are
+        # recorded so the owner digest can say so — never allowed to fail the run.
+        try:
+            from datetime import datetime as _dt
+            from processing.review_actions import record_resolver_run
+            health = dict(getattr(rss_parser, "last_health", {}) or {})
+            problems = {u: h["problem"] for u, h in health.items() if h.get("problem")}
+            record_resolver_run("source_health", {
+                "feeds": {u: {k: v for k, v in h.items() if k != "problem"} for u, h in health.items()},
+                "problems": problems,
+                "error": "; ".join(f"{u}: {p}" for u, p in problems.items()) or None,
+            }, _dt.utcnow())
+        except Exception as exc:
+            logger.warning(f"[RSS] could not record source health: {exc}")
         # _store_startup discards upsert_startup's status, so this reports the
         # raw extracted count rather than a new/updated/duplicate breakdown.
         return {"startups_extracted": len(startups or []),

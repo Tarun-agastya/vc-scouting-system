@@ -29,10 +29,11 @@ rss_feeds:
     region: europe
     type: directory
 
-  - name: Sifted
-    url: https://sifted.eu/feed
-    region: europe
-    type: news
+  # Sifted (https://sifted.eu/feed) was removed on 14 Oct 2026: its feed carries
+  # only headlines and links, and since early Aug 2026 Cloudflare answers every
+  # article page with a bot challenge (403, cf-mitigated: challenge) — so no
+  # startup text reached us and nothing reported it. Re-add only with a licensed
+  # feed or API from Sifted; do not work around the challenge.
 
   - name: Tech.eu
     url: https://tech.eu/feed/

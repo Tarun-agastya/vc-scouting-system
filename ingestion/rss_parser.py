@@ -17,6 +17,8 @@ class RSSParser:
 
     def __init__(self):
         self.feeds = RSS_FEEDS
+        self._stats: dict = {}
+        self.last_health: dict = {}
 
     def ingest_feeds(
         self,
@@ -35,6 +37,8 @@ class RSSParser:
         """
         urls = feed_urls or [f["url"] for f in self.feeds]
         all_startups: List[dict] = []
+        self._stats = {}
+        self.last_health = {}
 
         # Two passes over the feed list: parse everything first so `total` is
         # a real denominator from the first tick rather than climbing as it
@@ -63,8 +67,43 @@ class RSSParser:
                     if progress is not None:
                         progress.processed += 1
 
+        self.last_health = self._assess_all()
+        for url, h in self.last_health.items():
+            if h["problem"]:
+                logger.warning(f"[RSS] SOURCE UNREADABLE — {url}: {h['problem']}")
         logger.info(f"[RSS] Total startups extracted: {len(all_startups)}")
         return all_startups
+
+    # ── Source health (14 Oct 2026) ───────────────────────────────────────────
+    # Sifted's article pages went behind a Cloudflare bot challenge in early
+    # August; its feed has only titles, so every entry's text was a headline
+    # under the 80-character floor and was dropped. Nothing errored and nothing
+    # reported it for two months. Each feed's outcome is now counted, and a feed
+    # whose articles can't be read is reported (log, ResolverRun, owner digest).
+    MIN_ENTRIES_TO_JUDGE = 5
+
+    def _stat(self, feed_url: str) -> dict:
+        return self._stats.setdefault(feed_url, {"entries": 0, "article_ok": 0,
+                                                 "article_failed": 0, "text_ok": 0})
+
+    def _assess_all(self) -> dict:
+        return {url: {**st, "problem": self._assess(st)} for url, st in self._stats.items()}
+
+    def _assess(self, st: dict):
+        """A reason string when this feed's article text can't be read, else None."""
+        n = st["entries"]
+        if n < self.MIN_ENTRIES_TO_JUDGE:
+            return None
+        fetched = st["article_ok"] / n
+        usable = st["text_ok"] / n
+        if fetched < 0.3 and usable < 0.5:
+            return (f"article pages could not be downloaded for {st['article_failed']} of {n} entries "
+                    f"and only {st['text_ok']} had enough text from the feed alone — it yields no "
+                    f"startups (a bot challenge, a paywall, or a changed site).")
+        if fetched < 0.3:
+            return (f"article pages could not be downloaded for {st['article_failed']} of {n} entries; "
+                    f"working from the feed text only (degraded).")
+        return None
 
     # ── Date Helper ───────────────────────────────────────────────────────────
 
@@ -89,6 +128,8 @@ class RSSParser:
     def _process_entry(self, entry, feed_url: str) -> List[dict]:
         """Build full text for one feed entry and extract startups."""
         content_parts = []
+        st = self._stat(feed_url)
+        st["entries"] += 1
 
         if hasattr(entry, "title"):
             content_parts.append(entry.title)
@@ -98,17 +139,22 @@ class RSSParser:
         # Try to fetch the full article text
         link = getattr(entry, "link", "")
         if link:
+            got_article = False
             try:
                 downloaded = trafilatura.fetch_url(link)
                 if downloaded:
                     article_text = trafilatura.extract(downloaded)
                     if article_text:
                         content_parts.append(article_text[:4000])
+                        got_article = True
             except Exception:
-                pass  # Silent fail — summary is enough
+                pass  # the feed summary may be enough — counted below, not hidden
+            st["article_ok" if got_article else "article_failed"] += 1
 
         full_text = "\n".join(content_parts).strip()
-        if len(full_text) < 80:
+        if len(full_text) >= 80:
+            st["text_ok"] += 1
+        else:
             return []
 
         published_date = self._get_published_date(entry)

@@ -83,3 +83,44 @@ for r in bad + thin:
     if r.get("final"):    print(f"           final    : {r['final']}")
     if r.get("bytes") is not None and r["status"] == 200:
         print(f"           bytes    : {r['bytes']}")
+
+
+
+# ── RSS feeds (14 Oct 2026) ──────────────────────────────────────────────────
+# The probe above only covers web_sources. A news FEED can answer 200 while its
+# article pages are behind a bot challenge — Sifted's did from early Aug 2026:
+# the feed loaded, every article returned 403 (cf-mitigated: challenge), and the
+# crawler dropped each headline-only entry without an error.
+def probe_feed(f):
+    import feedparser
+    row = {"name": f["name"], "url": f["url"], "articles": []}
+    try:
+        entries = feedparser.parse(f["url"]).entries[:3]
+        row["entries_seen"] = len(entries)
+        row["feed_has_text"] = any(len(getattr(e, "summary", "") or "") > 200 for e in entries)
+        with httpx.Client(follow_redirects=True, timeout=25, headers={"User-Agent": UA}) as c:
+            for e in entries:
+                r = c.get(e.link)
+                challenged = r.headers.get("cf-mitigated") == "challenge"
+                row["articles"].append((r.status_code, "BOT CHALLENGE" if challenged else "", e.link[:70]))
+    except Exception as e:
+        row["err"] = f"{type(e).__name__}: {str(e)[:90]}"
+    return row
+
+
+print("\nRSS feeds — can the article pages be read?")
+feeds = yaml.safe_load(open("config/sources.yaml")).get("rss_feeds", [])
+with cf.ThreadPoolExecutor(max_workers=6) as ex:
+    for row in ex.map(probe_feed, feeds):
+        if "err" in row:
+            print(f"  ✗ {row['name']:18} {row['err']}")
+            continue
+        ok = [a for a in row["articles"] if a[0] == 200]
+        bad = [a for a in row["articles"] if a[0] != 200]
+        if bad and not ok and not row["feed_has_text"]:
+            print(f"  ✗ {row['name']:18} UNREADABLE: {bad[0][0]} {bad[0][1]} — headline-only feed, no startups can be extracted")
+        elif bad:
+            print(f"  ! {row['name']:18} {len(bad)} of {len(row['articles'])} sampled articles blocked "
+                  f"({bad[0][0]} {bad[0][1]}); {'feed text carries it' if row['feed_has_text'] else 'degraded'}")
+        else:
+            print(f"  ✓ {row['name']:18} articles readable" + ("" if row["feed_has_text"] else " (feed is headline-only)"))

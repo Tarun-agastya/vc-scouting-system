@@ -69,6 +69,14 @@ def build_digest(db, hours: int = 26) -> tuple:
         lines.append(f"Research: {r.judged} judged, {r.searches_used or 0} searches, "
                      f"{r.auto_closed} closed.")
 
+    # Sources that fetch but yield nothing: a feed whose article pages are
+    # blocked looks exactly like a quiet week (Sifted, Aug-Oct 2026).
+    for r in by_kind.get("source_health", []):
+        for feed, why in ((r.stats or {}).get("problems") or {}).items():
+            line = f"Source unreadable: {feed} — {why}"
+            if line not in problems:
+                problems.append(line)
+
     merges = by_kind.get("auto_merge", [])
     for r in merges:
         st = r.stats or {}
