@@ -104,6 +104,9 @@ def _read_version(path: Path) -> dict:
         "manual": data.get("manual") or {},
         "has_logo": bool(data.get("logo")),
         "research": data.get("research") or None,
+        "facts": data.get("facts") or None,
+        "sources_rejected": data.get("sources_rejected") or None,
+        "facts_confirmed": bool(review.get("facts_confirmed")),
         "source_record": data.get("source_record") or None,
         "status": review.get("status") or "draft",
         "open_questions": review.get("open_questions") or [],
@@ -129,7 +132,8 @@ def _list_drafts() -> list:
             "versions": versions,
             "missing": [lang for lang in _LANGS if lang not in versions],
             "has_deck": (_DECKS_DIR.is_dir() and any(_DECKS_DIR.glob(f"{base}.*")))
-                        or bool((lead.get("source_record") or {}).get("id")),
+                        or bool((lead.get("source_record") or {}).get("id"))
+                        or (bool(lead.get("website")) and bool(lead.get("research"))),
             "updated_at": max(v["updated_at"] for v in versions.values()),
         })
     out.sort(key=lambda d: d["updated_at"], reverse=True)
@@ -399,7 +403,7 @@ def _search_flags(web_search: bool, paid_search: bool) -> list:
 
 @router.post("/generate")
 async def generate_one_pager(
-    deck: UploadFile = File(...),
+    deck: Optional[UploadFile] = File(None),
     name: str = Form(...),
     url: Optional[str] = Form(None),
     no_llm: bool = Form(False),
@@ -424,6 +428,31 @@ async def generate_one_pager(
     left empty keep whatever was given on an earlier run. The deck is kept
     (gitignored) so the draft can be regenerated with new input, no re-upload.
     """
+    has_deck = deck is not None and bool((deck.filename or "").strip())
+    if not has_deck:
+        # Website only (8 Oct 2026): no deck, not in the database — built from
+        # the company's site, its Impressum and web research.
+        if not (url and url.strip()):
+            raise HTTPException(status_code=422,
+                                detail="Upload a pitch deck, or enter the company website to build from the web.")
+        if not name.strip():
+            raise HTTPException(status_code=422, detail="A startup name is required.")
+        tmpdir = Path(tempfile.mkdtemp(prefix="onepager_web_"))
+        try:
+            logo_path = await _save_logo(logo, tmpdir)
+            cmd = [sys.executable, str(_TOOL_DIR / "generate.py"), "--name", name.strip(),
+                   "--url", url.strip(), "--draft-lang", draft_lang]
+            if force:
+                cmd.append("--force")
+            cmd += _search_flags(web_search, paid_search)
+            cmd += _input_flags(*(v.strip() if v and v.strip() else None
+                                  for v in (location, founded, team_size, notes)))
+            if logo_path:
+                cmd += ["--logo", str(logo_path)]
+            return await _run_generator(cmd, name.strip())
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+
     suffix = Path(deck.filename or "").suffix.lower()
     if suffix not in _ALLOWED_SUFFIXES:
         raise HTTPException(
@@ -494,7 +523,12 @@ async def regenerate_one_pager(
     decks = sorted(_DECKS_DIR.glob(f"{Path(slug).name}.*")) if _DECKS_DIR.is_dir() else []
     data = yaml.safe_load(src.read_text(encoding="utf-8")) or {}
     record_id = (data.get("source_record") or {}).get("id")
-    if not decks and not record_id:
+    # Only a one-pager that was BUILT from the web (it carries a research
+    # summary) may be rebuilt from it. A deck-built one whose deck wasn't kept
+    # (LIGARO, Hula Earth) must not be silently replaced by a web-only draft.
+    website_only = (not decks and not record_id and bool(data.get("website"))
+                    and bool(data.get("research")))
+    if not decks and not record_id and not website_only:
         raise HTTPException(
             status_code=409,
             detail=("This one-pager's deck wasn't kept (it was created before regeneration "
@@ -506,6 +540,8 @@ async def regenerate_one_pager(
         logo_path = await _save_logo(logo, tmpdir)
         if decks:
             source = ["--deck", str(decks[0])]
+        elif website_only:
+            source = []                     # generate.py: --name + --url builds from the web
         else:
             # Built from the database: re-read the record (it may have improved).
             import json as _json
@@ -524,6 +560,36 @@ async def regenerate_one_pager(
         return await _run_generator(cmd, name)
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+class FactEdit(BaseModel):
+    field: Optional[str] = None
+    value: Optional[str] = None
+    confirm: bool = False
+
+
+@router.post("/{slug}/facts")
+async def edit_facts(slug: str, body: FactEdit):
+    """
+    F6: settle one fact (it becomes your input — verbatim in both languages,
+    kept on regeneration) or confirm the facts were checked, without
+    redrafting. Runs templates/one_pager/setfact.py as a subprocess.
+    """
+    src = _safe_yaml(slug, _FINAL_LANG)
+    base = src.with_name(_split_name(src)[0])
+    cmd = [sys.executable, str(_TOOL_DIR / "setfact.py"), str(base)]
+    if body.field:
+        if body.field not in ("team_size", "founded", "location") or not (body.value or "").strip():
+            raise HTTPException(status_code=422, detail="field must be team_size, founded or location, with a value")
+        cmd += ["--field", body.field, "--value", body.value.strip()]
+    if body.confirm:
+        cmd.append("--confirm")
+    if len(cmd) == 3:
+        raise HTTPException(status_code=422, detail="Nothing to do: give a field and value, or confirm.")
+    proc = await _run_async(cmd, 60)
+    if proc.returncode != 0:
+        raise HTTPException(status_code=422, detail=(proc.stdout or proc.stderr or "failed").strip()[-300:])
+    return {"status": "ok", "draft": next((d for d in _list_drafts() if d["slug"] == slug), None)}
 
 
 @router.post("/{slug}/translate")

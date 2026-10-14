@@ -1,0 +1,20 @@
+# Known-correct facts for the one-pagers — the yardstick for tools/fact_audit.py
+# (Phase F7, plans/ONE_PAGER_FACT_INTEGRITY_PLAN.md).
+#
+# Only enter what a PERSON knows or has checked. `checked_by` says who/how:
+#   owner   — the GT Hub team knows it (strongest)
+#   sources — several independent first-party sources agree (verified by hand)
+# A field you don't know: leave it out. Team sizes may be a range ("30–31").
+
+bliro:
+  team_size: {value: "30–31", checked_by: owner, note: "7 Oct 2026 — page had printed 6 (PitchBook)"}
+  founded: {value: "2022", checked_by: sources, note: "own facts page, CB Insights, PitchBook agree"}
+  location: {value: "München", checked_by: sources, note: "Impressum: 80798 München"}
+
+atira:
+  founded: {value: "2024", checked_by: sources, note: "own site + tech.eu + Fortune: November 2024"}
+  # location: Impressum says Gräfelfing, the press says Munich — owner to decide.
+
+reecover:
+  founded: {value: "2023", checked_by: sources, note: "own site: 'born in 2023' ETH Zurich spin-off"}
+  location: {value: "Zürich", checked_by: sources, note: "ETH Zurich spin-off; own site"}

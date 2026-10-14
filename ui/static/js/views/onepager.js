@@ -254,7 +254,7 @@ export default {
       formCard.innerHTML = `
         <div class="card__head">
           <span class="card__title">Create a new one-pager</span>
-          <span class="card__hint" style="margin-left:auto">Pitch deck as .pdf or .pptx</span>
+          <span class="card__hint" style="margin-left:auto">pitch deck (.pdf / .pptx) — or just the website</span>
         </div>
         <div class="stack" style="gap:10px">
           <div class="row wrap" style="gap:10px">
@@ -296,6 +296,8 @@ export default {
             Every one-pager is created in <strong>both Deutsch and English</strong>. The language
             chosen above is drafted from the deck; the other one is translated from it, so both
             state the same facts. Deutsch is the version that gets exported.
+            <strong>No deck?</strong> Leave the file empty and enter the website: the one-pager is then built
+            from the company's own site (including its Impressum) and web research, like one from the database.
             The whole deck and the website (if given) are read. Location, founding year and team
             size are taken from the deck, the website or the web search unless you enter them.
             The startup's logo is taken from its website unless you upload one. Drafting runs locally
@@ -358,7 +360,7 @@ export default {
       const force = formCard.querySelector("#op-force").checked;
       const input = readInputFields(formCard, "op");
 
-      if (!file) { toast("Choose a pitch deck first", "error"); return; }
+      if (!file && !url) { toast("Choose a pitch deck, or enter the company website", "error"); return; }
       if (!name) { toast("Enter the startup name", "error"); return; }
 
       setBusy(true);
@@ -515,6 +517,7 @@ export default {
             enter the two images there too, in both language files.
             ${cur === FINAL ? "" : "This is the English version, for reading and sharing; the Deutsch version is the one that gets exported."}
           </div>
+          ${d ? factsPanelHTML(d) : ""}
           ${d ? inputPanelHTML(d) : ""}
           ${has(cur)
             ? `<div class="op-frame" style="width:100%;overflow:hidden;border:1px solid var(--border);border-radius:8px;background:#E6E6E6">
@@ -530,6 +533,10 @@ export default {
         b.addEventListener("click", () => select(slug, b.dataset.lang)));
       const tb = previewEl.querySelector("#op-translate");
       if (tb) tb.addEventListener("click", () => translate(slug, cur, other, has(other), tb));
+      previewEl.querySelectorAll("[data-usefact]").forEach((b) =>
+        b.addEventListener("click", () => useFact(slug, b.dataset.usefact, b.dataset.value, b)));
+      const fo = previewEl.querySelector("#facts-ok");
+      if (fo) fo.addEventListener("click", () => confirmFacts(slug, fo));
       const rb = previewEl.querySelector("#rg-go");
       if (rb) rb.addEventListener("click", () => regenerate(slug, rb));
       previewEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -546,6 +553,89 @@ export default {
       box.style.height = `${Math.ceil(FRAME_H * k)}px`;
     }
     window.addEventListener("resize", fitFrame);
+
+    /* ── Facts (F6): what the page prints, where it came from, what else the
+       sources said. A conflict blocks export until a person settles it or
+       presses "Facts checked". ─────────────────────────────────────────── */
+    const FACT_LABEL = { team_size: "Team size", founded: "Founded", location: "Location" };
+    const KIND_LABEL = {
+      manual: "your input", deck: "pitch deck", own_site: "company website", own_imprint: "Impressum",
+      linkedin: "LinkedIn", registry: "company register", news: "third-party page", news_fresh: "recent article",
+      aggregator: "investor database (often outdated)", database: "HubDrive record", jobboard: "job board", model: "model",
+    };
+    function srcLink(src) {
+      if (!src) return "—";
+      const label = KIND_LABEL[src.kind] || src.kind;
+      return /^https?:/.test(src.url || "")
+        ? `<a href="${esc(src.url)}" target="_blank" rel="noopener">${esc(label)}</a>` : esc(label);
+    }
+    function factsPanelHTML(d) {
+      const v = d.versions[FINAL] || d.versions[LANGS.find((l) => d.versions[l])] || {};
+      const f = v.facts;
+      if (!f) return "";
+      const conflicts = Object.values(f).filter((x) => x && x.conflict).length;
+      const rows = Object.keys(FACT_LABEL).filter((k) => f[k]).map((k) => {
+        const x = f[k];
+        // One row per distinct value, with every source that gives it.
+        const byValue = new Map();
+        for (const a of x.alternatives || []) {
+          if (!byValue.has(a.value)) byValue.set(a.value, []);
+          byValue.get(a.value).push(a);
+        }
+        const alts = [...byValue].map(([val, srcs]) => `
+          <div>${esc(val)} <span class="dim">(${srcs.map(srcLink).join(", ")})</span>
+            <button class="btn btn--ghost btn--sm" data-usefact="${k}" data-value="${esc(val)}"
+                    title="Print this value instead (kept as your input)">Use this</button></div>`).join("");
+        return `<tr>
+          <td><strong>${FACT_LABEL[k]}</strong></td>
+          <td>${x.value ? esc(x.value) : `<span class="dim">not printed</span>`}
+            ${x.conflict ? `<span class="chip chip--warning" title="Sources disagree">sources disagree</span>` : ""}
+            ${x.reason === "manual" ? `<span class="chip chip--brand">your input</span>` : ""}</td>
+          <td>${srcLink(x.source)}</td>
+          <td style="font-size:12px">${alts || `<span class="dim">—</span>`}</td>
+        </tr>`;
+      }).join("");
+      const rejected = v.sources_rejected || [];
+      return `
+        <div style="margin-bottom:10px;border:1px solid var(--border);border-radius:8px;padding:8px 12px">
+          <div class="row" style="gap:8px;align-items:center;margin-bottom:6px">
+            <strong style="font-size:13px">Facts</strong>
+            <span class="dim" style="font-size:12px">decided by source rank — the model never sets these</span>
+            <span class="grow"></span>
+            ${conflicts && !v.facts_confirmed
+              ? `<span class="chip chip--warning">${conflicts} conflict${conflicts === 1 ? "" : "s"} — export blocked</span>
+                 <button class="btn btn--primary btn--sm" id="facts-ok" title="You checked the values above">Facts checked</button>`
+              : v.facts_confirmed ? `<span class="chip chip--brand">facts checked</span>` : ""}
+          </div>
+          <table class="table"><thead><tr><th>Fact</th><th>On the page</th><th>Source</th><th>Other sources say</th></tr></thead>
+            <tbody>${rows}</tbody></table>
+          ${rejected.length ? `<details style="margin-top:6px;font-size:12px"><summary class="dim">
+              ${rejected.length} page${rejected.length === 1 ? "" : "s"} rejected as not about this company</summary>
+              <ul style="margin:4px 0 0;padding-left:18px">${rejected.map((r) =>
+                `<li><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a> — <span class="dim">${esc(r.reason)}</span></li>`).join("")}</ul>
+            </details>` : ""}
+        </div>`;
+    }
+
+    async function useFact(slug, field, value, btn) {
+      btn.disabled = true;
+      try {
+        await api.editOnePagerFacts(slug, { field, value });
+        toast(`${FACT_LABEL[field]} set to “${value}” (kept as your input)`);
+        await loadList();
+        select(slug, state.lang);
+      } catch (err) { toast(err.message, "error"); btn.disabled = false; }
+    }
+
+    async function confirmFacts(slug, btn) {
+      btn.disabled = true;
+      try {
+        await api.editOnePagerFacts(slug, { confirm: true });
+        toast("Facts checked — export unblocked");
+        await loadList();
+        select(slug, state.lang);
+      } catch (err) { toast(err.message, "error"); btn.disabled = false; }
+    }
 
     /* The panel is prefilled with the input given last time, so what's shown is
        exactly what will be used: clearing a field clears that input. */

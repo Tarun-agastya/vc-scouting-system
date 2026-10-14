@@ -1,0 +1,131 @@
+# GT Hub One-Pager (English) — DRAFT, generated from 69de534f86e0f.pdf.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: resonyx.de.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: AI-powered acoustic analysis for industry
+name: Resonyx
+website: https://www.resonyx.ai/
+location: Oslo(Norway)
+founded: '2024'
+team_size: n/a
+logo: assets/resonyx/logo.png
+sections:
+  loesung: >-
+    Resonyx offers an AI-powered solution for analyzing industrial noises to perform condition
+    monitoring, process monitoring, and event detection. The system uses specialized microphones
+    and edge computing devices to process audio data locally and translate it into real-time
+    notifications and insights. This enables the identification of wear, faults, or quality
+    deviations directly on-site.
+  mehrwerte: >-
+    The solution enables early detection of defects, thereby avoiding costly downtime and
+    increasing operational safety. A concrete example is the monitoring of transformer disconnectors,
+    where failures can cause repair costs of up to 300,000 NOK.
+  usp: >-
+    In contrast to conventional vibration sensors, Resonyx uses AI-powered acoustic analyses
+    that can detect more complex patterns. A significant advantage is the edge processing,
+    which enables reliable real-time monitoring, even in remote areas or environments with
+    unstable internet connections.
+  zielgruppe: >-
+    The target group includes actors in the renewable energy sector, the process industry,
+    the financial sector, and the oil and gas industry. Specific application areas include
+    the monitoring of pumps, turbines, and motors, as well as ensuring quality in precision
+    manufacturing.
+  geschaeftsmodell: >-
+    Resonyx sells a combination of specialized hardware (edge devices with microphones) and
+    software solutions for acoustic analysis and condition monitoring.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    placeholder: >-
+      Candidates in assets/resonyx/: slide01_img1.jpg, slide01_page.jpg, slide02_img1.jpg,
+      slide02_img2.jpg, slide02_img3.jpg, slide02_img4.jpg … (+121 more)
+  visual_how_it_works:
+    label: How the Solution Works
+    placeholder: >-
+      Candidates in assets/resonyx/: slide01_img1.jpg, slide01_page.jpg, slide02_img1.jpg,
+      slide02_img2.jpg, slide02_img3.jpg, slide02_img4.jpg … (+121 more)
+sources:
+- 'Pitch deck: 69de534f86e0f.pdf (25 slides, PDF)'
+- >-
+  Content slides used: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+  20, 21, 22, 23, 24, 25
+- 'Website: https://www.resonyx.ai/'
+- 'Logo: the website''s apple-touch-icon'
+manual:
+  location: Oslo(Norway)
+  founded: '2024'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: '2024'
+    reason: manual
+    conflict: false
+    source:
+      kind: manual
+      url: manual:your-input
+      snippet: 'Founded 2024 Headquarters: Oslo(Norway)'
+  location:
+    value: Oslo(Norway)
+    reason: manual
+    conflict: false
+    source:
+      kind: manual
+      url: manual:your-input
+      snippet: 'Founded 2024 Headquarters: Oslo(Norway)'
+    alternatives: []
+fact_candidates:
+  founded:
+  - value: '2024'
+    raw: Founded 2024
+    kind: manual
+    url: manual:your-input
+    snippet: 'Founded 2024 Headquarters: Oslo(Norway)'
+    low: 2024.0
+    high: 2024.0
+  location:
+  - value: Oslo
+    raw: 'Headquarters: Oslo'
+    kind: manual
+    url: manual:your-input
+    snippet: 'Founded 2024 Headquarters: Oslo(Norway)'
+sources_rejected:
+- url: https://underowl.net/pt/calendar/event/17130
+  reason: >-
+    names the company but none of its identity anchors (domain resonyx.ai; cities —; words
+    acousti, analysi, audio, detecti, folie, industr, insight, microph) — probably another
+    company with the same name, or a listing
+- url: https://in.linkedin.com/in/neha-nurle
+  reason: >-
+    names the company but none of its identity anchors (domain resonyx.ai; cities —; words
+    acousti, analysi, audio, detecti, folie, industr, insight, microph) — probably another
+    company with the same name, or a listing
+- url: https://no.linkedin.com/in/skavhaug
+  reason: >-
+    names the company but none of its identity anchors (domain resonyx.ai; cities —; words
+    acousti, analysi, audio, detecti, folie, industr, insight, microph) — probably another
+    company with the same name, or a listing
+review:
+  status: draft
+  open_questions:
+  - Translated automatically from the Deutsch version — read it through before use.
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Section 'Benefits & Performance': '300.000' is in no source — possibly calculated by the
+    model. Check before export.
+  - >-
+    Images: 127 candidates were extracted to data/assets/resonyx/. Pick two and enter them
+    under 'visuals' as image: assets/resonyx/<file> (in both language files).
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - Web search found nothing clearly about Resonyx (2 Tavily credits).

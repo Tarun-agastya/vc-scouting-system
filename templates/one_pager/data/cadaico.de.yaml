@@ -1,0 +1,150 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from CADAICO_Product-Deck_C2D_DE.pdf.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: cadaico.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: KI-gestützte Chat-to-CAD Konstruktionssoftware für den Maschinenbau
+name: CADAICO
+website: https://www.cadai.co/
+location: Stuttgart
+founded: '2023'
+team_size: 5–7
+logo: assets/cadaico/logo.png
+sections:
+  loesung: >-
+    CADAICO bietet eine Softwarelösung namens CADAI an, die Konstruktionen von Bauteilen und
+    Baugruppen über eine Interaktion in natürlicher Sprache ermöglicht. Das System verarbeitet
+    Eingaben wie Zeichnungen, Skizzen oder PDF-Dokumente und generiert daraus native CAD-Dateien
+    mit Featurebaum direkt in Programmen wie SolidWorks oder Siemens NX.
+  mehrwerte: >-
+    Die Software reduziert die Konstruktionszeit um mindestens 25 Prozent. Durch die Kombination
+    aus KI für die Sprachverarbeitung und klassischen Algorithmen für die Konstruktion werden
+    die Ergebnisse zu 100 Prozent belastbar und reproduzierbar.
+  usp: >-
+    Im Gegensatz zu reinen KI-Modellen nutzt CADAICO eine Kombination aus KI und klassischen
+    Algorithmen, um die Konstruktionsergebnisse technisch exakt und normgerecht zu halten.
+    Zudem bleiben alle Daten on-premise beim Kunden, wodurch keine Daten in die Cloud abfließen.
+  zielgruppe: >-
+    Die Zielgruppe umfasst Unternehmen im Maschinenbau, insbesondere für den Prototypenbau,
+    Vorrichtungsbau, die Entwicklung und die Instandhaltung. Das Unternehmen verzeichnet bereits
+    eine Nutzerbasis von über 300 Anwendern.
+  geschaeftsmodell: >-
+    Das Unternehmen verkauft die Softwarelösung als Dienstleistung oder Lizenz, wobei die
+    Kosten auf über 40.000 Euro pro Anwender und Jahr angesetzt werden.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: >-
+      Candidates in assets/cadaico/: slide01_img2.jpg, slide01_img3.jpg, slide01_page.jpg,
+      slide02_page.jpg, slide03_img2.jpg, slide03_page.jpg … (+17 more)
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: >-
+      Candidates in assets/cadaico/: slide01_img2.jpg, slide01_img3.jpg, slide01_page.jpg,
+      slide02_page.jpg, slide03_img2.jpg, slide03_page.jpg … (+17 more)
+sources:
+- 'Pitch deck: CADAICO_Product-Deck_C2D_DE.pdf (10 slides, PDF)'
+- 'Content slides used: 1, 2, 3, 4, 5, 7, 8, 9, 10'
+- 'Website: https://www.cadai.co/'
+- 'Logo: the website''s apple-touch-icon'
+- 'Web search: https://de.linkedin.com/in/pedram-shahid'
+- 'Web search: https://cryptolinks.com/3088/cadai'
+- 'Web search: https://worldcadaccess.wordpress.com/category/cloud'
+facts:
+  team_size:
+    value: 5–7
+    reason: single
+    conflict: false
+    source:
+      kind: own_site
+      url: https://www.cadai.co/ueber-uns
+      snippet: >-
+        ionen bei internationalen Maschinenbaukonzernen. Mittlerweile beschäftigen sich 5
+        bis 7 Mitarbeitende, überwiegend Maschinenbau- und Softwareingenieure, mit der kundenspezifischen
+        A
+  founded:
+    value: '2023'
+    reason: single
+    conflict: false
+    source:
+      kind: own_site
+      url: https://www.cadai.co/ueber-uns
+      snippet: >-
+        en sind DSGVO-konform und mit dem EU AI Act vereinbar. Unser Team CADAICO wurde 2023
+        gegründet von Pedram Shahid, einem Maschinenbau-Ingenieur (TU München) mit 16 Jahren
+        Bran
+  location:
+    value: Stuttgart
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://www.cadai.co/impressum
+      snippet: >-
+        formationen gemäß § 5 Telemediengesetz (TMG) Cadaico GmbH · Postwiesenstr. 5A · 70327
+        Stuttgart · Baden-Württemberg · Deutschland Vertreten durch: Pedram Shahid (Geschäftsführ
+fact_candidates:
+  team_size:
+  - value: 5–7
+    raw: 5 bis 7 Mitarbeitende
+    kind: own_site
+    url: https://www.cadai.co/ueber-uns
+    snippet: >-
+      ionen bei internationalen Maschinenbaukonzernen. Mittlerweile beschäftigen sich 5 bis
+      7 Mitarbeitende, überwiegend Maschinenbau- und Softwareingenieure, mit der kundenspezifischen
+      A
+    low: 5.0
+    high: 7.0
+  founded:
+  - value: '2023'
+    raw: 2023 gegründet
+    kind: own_site
+    url: https://www.cadai.co/ueber-uns
+    snippet: >-
+      en sind DSGVO-konform und mit dem EU AI Act vereinbar. Unser Team CADAICO wurde 2023
+      gegründet von Pedram Shahid, einem Maschinenbau-Ingenieur (TU München) mit 16 Jahren
+      Bran
+    low: 2023.0
+    high: 2023.0
+  location:
+  - value: Stuttgart
+    raw: 70327 Stuttgart
+    kind: own_imprint
+    url: https://www.cadai.co/impressum
+    snippet: >-
+      formationen gemäß § 5 Telemediengesetz (TMG) Cadaico GmbH · Postwiesenstr. 5A · 70327
+      Stuttgart · Baden-Württemberg · Deutschland Vertreten durch: Pedram Shahid (Geschäftsführ
+sources_rejected:
+- url: >-
+    https://hackernoon.com/ai-and-blockchain-in-computer-aided-design-exclusive-interview-with-cadaico-ceo-pedram-shahid
+  reason: >-
+    names the company but none of its identity anchors (domain cadai.co; cities stuttgart;
+    words automat, berechn, cadai, copyrig, dateien, daten, folie, inhalte) — probably another
+    company with the same name, or a listing
+- url: >-
+    https://cdn.prod.website-files.com/64947061a6b14cfc0cc6d7d5/6723a9f811a8c820365cae80_CADAICO%20Whitepaper%20V2-1.pdf
+  reason: >-
+    names the company but none of its identity anchors (domain cadai.co; cities stuttgart;
+    words automat, berechn, cadai, copyrig, dateien, daten, folie, inhalte) — probably another
+    company with the same name, or a listing
+- url: https://cyber-valley.de/en/tags/start-up-network
+  reason: >-
+    names the company but none of its identity anchors (domain cadai.co; cities stuttgart;
+    words automat, berechn, cadai, copyrig, dateien, daten, folie, inhalte) — probably another
+    company with the same name, or a listing
+review:
+  status: draft
+  open_questions:
+  - >-
+    Images: 23 candidates were extracted to data/assets/cadaico/. Pick two and enter them
+    under 'visuals' as image: assets/cadaico/<file> (in both language files).
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - >-
+    Web search added 3 third-party source(s) (2 Tavily credits). Facts from them come from
+    third parties — check them against the links under 'sources'.

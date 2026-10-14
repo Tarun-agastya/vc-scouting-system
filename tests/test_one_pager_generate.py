@@ -140,10 +140,11 @@ def test_grounding_never_touches_prose_without_numbers():
     assert gen._unsupported_numbers("Ein vollelektrischer Traktor für Höfe.", SOURCE) == []
 
 
-def test_unsupported_team_size_becomes_none_not_a_guess():
-    assert gen._supported_meta("11", SOURCE) == "11"
-    assert gen._supported_meta("6", SOURCE) is None     # -> rendered as "k. A."
-    assert gen._supported_meta(None, SOURCE) is None
+def test_a_team_size_only_the_model_gives_is_never_printed(pdf_deck):
+    """F2: the model's value is a candidate of kind "model" — never printed alone."""
+    import facts
+    d = facts.decide("team_size", facts.model_candidates({"team_size": "6"}, []))
+    assert d.value is None and d.reason == "none"
 
 
 # ── YAML assembly ────────────────────────────────────────────────────────────
@@ -300,7 +301,9 @@ def test_failed_translation_still_writes_a_complete_twin(pdf_deck, monkeypatch):
 
 
 def test_unknown_marker_maps_between_languages(pdf_deck, monkeypatch):
-    de = _build(pdf_deck, dict(_DRAFT_DE, team_size=None), lang="de")
+    de = gen.build_yaml(name="ONOX", slug="onox", drafted=dict(_DRAFT_DE, team_size=None),
+                        deck_obj=deck_mod.parse_deck(pdf_deck), images=[], url=None, url_ok=False,
+                        llm_note=None, lang="de", candidates={}, fact_sources=[])   # no sources at all
     assert de["team_size"] == "k. A."
     monkeypatch.setattr(gen.llm_mod, "translate", lambda f, s, d: dict(_TRANSLATED_EN, team_size=None))
     en, _ = gen.translate_data(de, "en")
@@ -410,10 +413,10 @@ def test_team_size_keeps_ranges_and_approximations():
     assert llm_mod.normalise_team("über 20", "de") == "20+"
 
 
-def test_a_team_range_is_supported_only_if_both_ends_are_in_a_source():
-    assert gen._supported_meta("11–50", "LinkedIn: 11-50 employees") == "11–50"
-    assert gen._supported_meta("11–50", "we are 11 people") is None
-    assert gen._supported_meta("ca. 10", "rund 10 Personen") == "ca. 10"
+def test_a_team_range_from_one_source_is_printed_as_a_range():
+    import facts
+    c = facts.extract_candidates([facts.Source("linkedin", "https://linkedin.com/company/x", "11-50 employees")])
+    assert facts.decide("team_size", c["team_size"]).value == "11–50"
 
 
 def test_your_input_beats_the_sources_and_is_never_flagged(pdf_deck):
@@ -432,10 +435,11 @@ def test_your_input_beats_the_sources_and_is_never_flagged(pdf_deck):
     assert "2026" not in q and "'3'" not in q, "figures from your input are a source, not a fabrication"
 
 
-def test_an_unsupported_team_estimate_is_shown_to_you_not_printed(pdf_deck):
+def test_the_model_cannot_override_what_the_deck_says(pdf_deck):
+    """F2: the deck says 'Team: 11 Personen'; the model guessing 'ca. 7' changes nothing."""
     data = _build(pdf_deck, dict(_DRAFT_DE, team_size="ca. 7"), lang="de")
-    assert data["team_size"] == "k. A."
-    assert any("estimated 'ca. 7'" in q and "Team size" in q for q in data["review"]["open_questions"])
+    assert data["team_size"] == "11"
+    assert data["facts"]["team_size"]["source"]["kind"] == "deck"
 
 
 def test_the_model_is_given_your_input_first():
@@ -510,4 +514,15 @@ def test_regeneration_keeps_your_input_until_you_replace_it(pdf_deck, tmp_path, 
     assert again["manual"]["team_size"] == "7" and again["manual"]["notes"] == "Betone den Service."
     assert again["logo"] == "assets/onox/logo_manual.png"
     cleared = run("--force", "--manual-replace", "--team-size", "")
-    assert "team_size" not in (cleared.get("manual") or {}) and cleared["team_size"] == "k. A."
+    # Your 7 is gone; what the deck says ("Team: 11 Personen") is printed again.
+    assert "team_size" not in (cleared.get("manual") or {}) and cleared["team_size"] == "11"
+
+
+def test_a_deck_about_another_company_is_flagged():
+    """8 Oct 2026: Blinkin's deck (prepared for its customer BauGrund Süd) was
+    generated as 'BauGrund Süd'. The file name and the deck name Blinkin."""
+    text = "Blinkin hilft Bosch. Blinkin automatisiert Prüfberichte. Mit Blinkin. Projekt für Baugrund Süd. Blinkin."
+    warn = gen.deck_name_mismatch("BauGrund Süd", text, "Blinkin_fuer_Baugrund_Su_d.pdf")
+    assert warn and "'Blinkin'" in warn and "BauGrund Süd" in warn
+    assert gen.deck_name_mismatch("Blinkin", text, "Blinkin_fuer_Baugrund_Su_d.pdf") is None
+    assert gen.deck_name_mismatch("ONOX", "ONOX baut Traktoren.", "ONOX_Pitch_Deck_2026.pdf") is None

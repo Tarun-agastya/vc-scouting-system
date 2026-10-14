@@ -1,0 +1,128 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from revamp.pdf.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: revamp.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: KI-gestütztes Leitsystem zur Sicherung von Expertenwissen im Mittelstand
+name: Revamp
+website: https://revamp-cdi.de/
+location: Aalen
+founded: k. A.
+team_size: k. A.
+logo: assets/revamp/logo.png
+sections:
+  loesung: >-
+    REVAMP bietet ein KI-Leitsystem namens AIES an, das als gemeinsamer Arbeitsplatz für KI-Kollegen
+    fungiert. Das System verbindet bestehende Maschinen, Prozesse und Daten (SPS, MES, ERP)
+    zu einem integrierten Bild, anstatt bestehende Hardware zu ersetzen. Es automatisiert
+    Aufgaben in den Bereichen Engineering, Produktion und Steuerung durch die Nutzung von
+    Multi-Agenten-Systemen und RAG-Technologie.
+  mehrwerte: >-
+    Das System reduziert den Engineering-Aufwand für die Maschinenkonfiguration um bis zu
+    90 % und die Inbetriebnahme-Zeit um 70 %. Ein Beispielkunden-Case zeigt eine Reduktion
+    der ungeplanten Stillstände um 44 % und eine Senkung der Wartungs-Servicekosten um 30
+    %.
+  usp: >-
+    Im Gegensatz zu spezialisierten Einzeltools wie CAD- oder ERP-Systemen bietet REVAMP eine
+    herstellerneutrale Klammer, die alle Bereiche (Engineering, Operations, Steuerung) in
+    einem System vereint. Die Lösung ist Edge-fähig und arbeitet auf vorhandener Infrastruktur
+    (Brownfield-Ansatz), anstatt eine komplette Systemerneuerung zu erfordern.
+  zielgruppe: >-
+    Die Zielgruppe umfasst mittelständische Sondermaschinenbauer und Unternehmen mit komplexem
+    Engineering sowie Schichtbetrieb. Ein Pilotkunde aus der Verpackungsindustrie in Süddeutschland
+    nutzt das System bereits seit dem zweiten Quartal 2026 zur direkten Anbindung von Maschinendaten
+    an das ERP-System.
+  geschaeftsmodell: >-
+    Das Unternehmen generiert Umsatz durch den Verkauf von Software-Lizenzen (SaaS-Modell),
+    Serviceleistungen sowie durch die Durchführung von Custom Integrationsleistungen.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: >-
+      Candidates in assets/revamp/: slide01_img2.jpg, slide01_page.jpg, slide02_img5.jpg,
+      slide02_page.jpg, slide03_page.jpg, slide04_img1.jpg … (+20 more)
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: >-
+      Candidates in assets/revamp/: slide01_img2.jpg, slide01_page.jpg, slide02_img5.jpg,
+      slide02_page.jpg, slide03_page.jpg, slide04_img1.jpg … (+20 more)
+sources:
+- 'Pitch deck: revamp.pdf (16 slides, PDF)'
+- 'Content slides used: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16'
+- 'Website: https://revamp-cdi.de/'
+- 'Logo: the website''s apple-touch-icon'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: Aalen
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://revamp-cdi.de/impressum.html
+      snippet: >-
+        tifikationsnummer gemäß § 27a UStG: DE458064592 Tom Röger Anton-Huber-Straße 20 73430
+        Aalen Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung
+        ber
+fact_candidates:
+  location:
+  - value: Aalen
+    raw: 73430 Aalen
+    kind: own_imprint
+    url: https://revamp-cdi.de/impressum.html
+    snippet: >-
+      tifikationsnummer gemäß § 27a UStG: DE458064592 Tom Röger Anton-Huber-Straße 20 73430
+      Aalen Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung ber
+sources_rejected:
+- url: https://www.linkedin.com/in/stephenwcampbell
+  reason: >-
+    names the company but none of its identity anchors (domain revamp-cdi.de; cities aalen;
+    words aalen, automat, enginee, folie, gemeins, herstel, industr, kollege) — probably another
+    company with the same name, or a listing
+- url: https://yespress.io/stephen-campbell
+  reason: >-
+    names the company but none of its identity anchors (domain revamp-cdi.de; cities aalen;
+    words aalen, automat, enginee, folie, gemeins, herstel, industr, kollege) — probably another
+    company with the same name, or a listing
+- url: https://www.instagram.com/indianfoundersco/reel/DcnpDIaOySW?hl=bg
+  reason: >-
+    names the company but none of its identity anchors (domain revamp-cdi.de; cities aalen;
+    words aalen, automat, enginee, folie, gemeins, herstel, industr, kollege) — probably another
+    company with the same name, or a listing
+- url: https://www.ycombinator.com/companies/revamp
+  reason: >-
+    names the company but none of its identity anchors (domain revamp-cdi.de; cities aalen;
+    words aalen, automat, enginee, folie, gemeins, herstel, industr, kollege) — probably another
+    company with the same name, or a listing
+- url: https://marketerhire.com/success/revamp
+  reason: >-
+    names the company but none of its identity anchors (domain revamp-cdi.de; cities aalen;
+    words aalen, automat, enginee, folie, gemeins, herstel, industr, kollege) — probably another
+    company with the same name, or a listing
+review:
+  status: draft
+  open_questions:
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Images: 26 candidates were extracted to data/assets/revamp/. Pick two and enter them under
+    'visuals' as image: assets/revamp/<file> (in both language files).
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - Web search found nothing clearly about Revamp (no paid credits).

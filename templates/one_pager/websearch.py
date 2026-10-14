@@ -33,7 +33,6 @@ import json
 import logging
 import os
 import re
-import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -215,7 +214,9 @@ def _searxng(query: str) -> list:
 
         r = httpx.get(f"{SEARXNG_URL}/search", params={"q": query, "format": "json"}, timeout=15)
         r.raise_for_status()
-        return [{"title": x.get("title", ""), "url": x.get("url", ""), "snippet": x.get("content", "")}
+        return [{"title": x.get("title", ""), "url": x.get("url", ""), "snippet": x.get("content", ""),
+                 # Kept for facts.py: how old a "N employees" claim is matters.
+                 **({"published_date": x["published_date"]} if x.get("published_date") else {})}
                 for x in r.json().get("results", []) if x.get("url")][:RESULTS_PER_QUERY]
     except Exception as exc:
         logger.info(f"[websearch] SearXNG unavailable ({type(exc).__name__})")
@@ -373,6 +374,21 @@ def rebuild(rep: SearchReport, name: str, website: Optional[str] = None) -> None
     rep.text = _build_text(rep.results, name)
 
 
+def apply_identity(rep: SearchReport, name: str, anchors) -> List[tuple]:
+    """F5: drop results that name the company but carry none of its identity
+    anchors (identity.check). Returns [(url, reason)] for what was dropped."""
+    import identity
+
+    kept, dropped = [], []
+    for r in rep.results:
+        text = r.get("text") or f"{r.get('title', '')} {r.get('snippet', '')} {r.get('_excerpt', '')}"
+        ok, why = identity.check(text, r.get("url", ""), anchors)
+        (kept if ok else dropped).append(r if ok else (r.get("url", ""), why))
+    rep.results = kept
+    rep.text = _build_text(kept, name)
+    return dropped
+
+
 def all_result_urls(rep: SearchReport) -> List[str]:
     """Every URL the queries returned, in order — including the company's own
     site, which is how a missing website is discovered (sitereader)."""
@@ -395,10 +411,14 @@ def _build_text(results: List[dict], name: str = "") -> str:
     for i, r in enumerate(results):
         body = r.get("snippet", "")
         if i < PAGE_FETCH:
-            page = _fetch(r["url"])
-            excerpt = sitereader.name_excerpt(page, name) if (page and name) else page
+            if "_excerpt" not in r:                   # fetched once; rebuilds reuse it
+                page = _fetch(r["url"])
+                r["_excerpt"] = sitereader.name_excerpt(page, name) if (page and name) else page
+            excerpt = r["_excerpt"]
             if excerpt:
                 body = excerpt
+        # Each result keeps its own text, so facts.py can say WHICH page gave a fact.
+        r["text"] = " ".join(f"{r.get('title', '')}. {r.get('snippet', '')} {body if body != r.get('snippet') else ''}".split())
         block = f"[Quelle: {r['url']}]\n{' '.join(body.split())}"
         room = WEB_TEXT_BUDGET - used
         if room < 200:

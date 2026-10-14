@@ -10,9 +10,9 @@ meta:
 claim: KI-Orchestrierung für industrielle Vertriebsprozesse
 name: Atira
 website: https://atira.ai/
-location: München
+location: Gräfelfing
 founded: '2024'
-team_size: k. A.
+team_size: ca. 16
 logo: assets/atira/logo.png
 sections:
   loesung: >-
@@ -68,11 +68,299 @@ sources:
 - >-
   Web search: https://finance.yahoo.com/technology/ai/articles/exclusive-german-ai-startup-atira-120000677.html
 - >-
-  Web search: https://tracxn.com/d/companies/atira/__8WTvr1J1YB2SQOc7G_3oZTIA1q8mquA7xUdpBHkaikI
-- >-
   Web search: https://apps.mylearning.org/jobs/companies/atira/product-66692b63306266744d7a6a73684e757838673d3d
 - 'Web search: https://pitchbook.com/profiles/company/769700-26'
 - 'Web search: https://www.beri.net/tools/atira'
+- 'Web search: https://de.linkedin.com/company/atira-ai'
+facts:
+  team_size:
+    value: ca. 16
+    reason: outranks
+    conflict: true
+    source:
+      kind: linkedin
+      url: https://de.linkedin.com/company/atira-ai
+      snippet: >-
+        opment Type: Privately Held Headquarters: Munich, Germany Social Profiles: ## Employees
+        - Now: 16 [...] - 2026-04-30: April comes to an end and we're excited to welcome three
+        ne
+    alternatives:
+    - value: '22'
+      kind: aggregator
+      url: https://pitchbook.com/profiles/company/769700-26
+  founded:
+    value: '2024'
+    reason: agreed
+    conflict: false
+    source:
+      kind: news
+      url: >-
+        https://tech.eu/2026/09/03/atira-raises-175m-to-bring-ai-orchestration-to-industrial-sales/
+      snippet: >-
+        her. Atira also disclosed a previously unannounced $2.5 million pre-seed round. Founded
+        in Munich in November 2024 by Florian Diegruber and August DuMont Schütte, Atira is
+        developing an AI orche
+  location:
+    value: Gräfelfing
+    reason: outranks
+    conflict: true
+    source:
+      kind: own_imprint
+      url: https://atira.ai/legal/impressum
+      snippet: >-
+        Impressum Angaben Atira GmbH Sämannstraße 14 82166 Gräfelfing Deutschland Handelsregister:
+        HRB 298272, Amtsgericht München Geschäftsführer: F
+    alternatives:
+    - value: Munich
+      kind: linkedin
+      url: https://de.linkedin.com/company/atira-ai
+    - value: Munich
+      kind: news
+      url: >-
+        https://tech.eu/2026/09/03/atira-raises-175m-to-bring-ai-orchestration-to-industrial-sales/
+    - value: Munich
+      kind: news
+      url: >-
+        https://pulse2.com/atira-raises-17-5-million-to-build-ai-orchestration-platform-for-industrial-sales-engineering
+    - value: Munich
+      kind: news
+      url: >-
+        https://fortune.com/2026/09/03/exclusive-german-ai-startup-atira-raises-17-5-million-to-unclog-the-paperwork-bottleneck-in-industrial-dealmaking
+    - value: Munich
+      kind: aggregator
+      url: https://pitchbook.com/profiles/company/769700-26
+    - value: Munich
+      kind: database
+      url: hubdrive://startup/82afa52d-aa27-529a-8543-47e3c4e4bc8f
+fact_candidates:
+  team_size:
+  - value: 1000+
+    raw: 1,000+ employees
+    kind: jobboard
+    url: >-
+      https://apps.mylearning.org/jobs/companies/atira/product-66692b63306266744d7a6a73684e757838673d3d
+    snippet: >-
+      ing, and operations. Headquarters: United States / United Kingdom Company Size: 1,000+
+      employees Trust Rating: 95 / 100 (Official Registry Audited) View all openings at Atira
+      →
+    low: 1000.0
+  - value: '22'
+    raw: 22 total employees
+    kind: aggregator
+    url: https://pitchbook.com/profiles/company/769700-26
+    snippet: >-
+      (Business/Productivity Software)? Atira (Business/Productivity Software) has 22 total
+      employees. ### What industry is Atira (Business/Productivity Software) in? [...] # Atira
+    low: 22.0
+    high: 22.0
+  - value: '16'
+    raw: 'Employees
+
+      - Now: 16'
+    kind: linkedin
+    url: https://de.linkedin.com/company/atira-ai
+    snippet: >-
+      opment Type: Privately Held Headquarters: Munich, Germany Social Profiles: ## Employees
+      - Now: 16 [...] - 2026-04-30: April comes to an end and we're excited to welcome three
+      ne
+    low: 16.0
+    high: 16.0
+  founded:
+  - value: '2024'
+    raw: founded in November 2024
+    kind: database
+    url: hubdrive://startup/82afa52d-aa27-529a-8543-47e3c4e4bc8f
+    snippet: >-
+      und of almost 13 million euros. Description: Atira is a Munich-based AI company founded
+      in November 2024 by Florian Diegruber and August DuMont Schütte. The platform automates
+      the proc
+    low: 2024.0
+    high: 2024.0
+  - value: '2024'
+    raw: Founded in Munich in November 2024
+    kind: news
+    url: >-
+      https://tech.eu/2026/09/03/atira-raises-175m-to-bring-ai-orchestration-to-industrial-sales/
+    snippet: >-
+      her. Atira also disclosed a previously unannounced $2.5 million pre-seed round. Founded
+      in Munich in November 2024 by Florian Diegruber and August DuMont Schütte, Atira is
+      developing an AI orche
+    low: 2024.0
+    high: 2024.0
+  - value: '2024'
+    raw: Founded in November 2024
+    kind: news
+    url: >-
+      https://pulse2.com/atira-raises-17-5-million-to-build-ai-orchestration-platform-for-industrial-sales-engineering
+    snippet: >-
+      organization, accelerate product development and support international growth. Founded
+      in November 2024 by Florian Diegruber and August DuMont Schütte, Atira is building a
+      multi-agent
+    low: 2024.0
+    high: 2024.0
+  - value: '2024'
+    raw: founded in 2024
+    kind: aggregator
+    url: https://pitchbook.com/profiles/company/769700-26
+    snippet: >-
+      s/Productivity Software) founded? Atira (Business/Productivity Software) was founded
+      in 2024. ### Where is Atira (Business/Productivity Software) headquartered? Atira (
+    low: 2024.0
+    high: 2024.0
+  - value: '2024'
+    raw: 'Founded
+
+      :   2024'
+    kind: news
+    url: https://www.beri.net/tools/atira
+    snippet: >-
+      Heads of Sales Engineering, Enterprise Developers Deployment : Cloud-first Founded :
+      2024 Headquarters : Gräfelfing (Munich), Germany Team Size : 11-50 Customers
+    low: 2024.0
+    high: 2024.0
+  location:
+  - value: Munich
+    raw: Munich-based AI startup
+    kind: database
+    url: hubdrive://startup/82afa52d-aa27-529a-8543-47e3c4e4bc8f
+    snippet: >-
+      Name: Atira Short description: Atira, a Munich-based AI startup, develops the orchestration
+      layer for industrial sales processes and has raised
+  - value: Munich
+    raw: Munich-based AI company
+    kind: news
+    url: >-
+      https://tech.eu/2026/09/03/atira-raises-175m-to-bring-ai-orchestration-to-industrial-sales/
+    snippet: >-
+      Munich-based AI company Atira has raised $15 million in seed funding to expand its platform
+      for automat
+  - value: Gräfelfing
+    raw: 82166 Gräfelfing
+    kind: own_imprint
+    url: https://atira.ai/legal/impressum
+    snippet: >-
+      Impressum Angaben Atira GmbH Sämannstraße 14 82166 Gräfelfing Deutschland Handelsregister:
+      HRB 298272, Amtsgericht München Geschäftsführer: F
+  - value: Munich
+    raw: Munich-based company
+    kind: news
+    url: >-
+      https://pulse2.com/atira-raises-17-5-million-to-build-ai-orchestration-platform-for-industrial-sales-engineering
+    snippet: >-
+      illion To Build AI Orchestration Platform For Industrial Sales Engineering. The Munich-based
+      company plans to use the financing to expand its go-to-market organization, accelerate
+  - value: Munich
+    raw: Munich-based startup
+    kind: news
+    url: >-
+      https://fortune.com/2026/09/03/exclusive-german-ai-startup-atira-raises-17-5-million-to-unclog-the-paperwork-bottleneck-in-industrial-dealmaking
+    snippet: >-
+      sexy back then, which is always a good place to start a venture.” They Atira, a Munich-based
+      startup, wants to use AI to automate that work—and it has just raised $17.5 million
+      in
+  - value: Munich
+    raw: headquartered in Munich
+    kind: aggregator
+    url: https://pitchbook.com/profiles/company/769700-26
+    snippet: >-
+      ductivity Software) headquartered? Atira (Business/Productivity Software) is headquartered
+      in Munich, Germany. ### What is the size of Atira (Business/Productivity Software)?
+      A
+  - value: Gräfelfing
+    raw: 'Headquarters
+
+      :   Gräfelfing'
+    kind: news
+    url: https://www.beri.net/tools/atira
+    snippet: >-
+      gineering, Enterprise Developers Deployment : Cloud-first Founded : 2024 Headquarters
+      : Gräfelfing (Munich), Germany Team Size : 11-50 Customers : ~15 production customers
+  - value: Munich
+    raw: 'Headquarters: Munich'
+    kind: linkedin
+    url: https://de.linkedin.com/company/atira-ai
+    snippet: >-
+      inkedIn: · 1,211 followers Industry: Software Development Type: Privately Held Headquarters:
+      Munich, Germany Social Profiles: ## Employees - Now: 16 [...] - 2026-04-30: April co
+  funding_total:
+  - value: EUR 13M
+    raw: raised a seed round of almost 13 million euro
+    kind: database
+    url: hubdrive://startup/82afa52d-aa27-529a-8543-47e3c4e4bc8f
+    snippet: >-
+      tartup, develops the orchestration layer for industrial sales processes and has raised
+      a seed round of almost 13 million euros. Description: Atira is a Munich-based AI company
+      founded in November 2024 by F
+    low: 13000000.0
+    high: 13000000.0
+  - value: USD 15M
+    raw: raised $15 million
+    kind: news
+    url: >-
+      https://tech.eu/2026/09/03/atira-raises-175m-to-bring-ai-orchestration-to-industrial-sales/
+    snippet: >-
+      Munich-based AI company Atira has raised $15 million in seed funding to expand its platform
+      for automating industrial sales engineeri
+    low: 15000000.0
+    high: 15000000.0
+  - value: USD 17.5M
+    raw: Raises $17.5 Million
+    kind: news
+    url: >-
+      https://pulse2.com/atira-raises-17-5-million-to-build-ai-orchestration-platform-for-industrial-sales-engineering
+    snippet: >-
+      Atira Raises $17.5 Million To Build AI Orchestration Platform For Industrial Sales Engineering.
+      The Munich-
+    low: 17500000.0
+    high: 17500000.0
+  - value: USD 17.5M
+    raw: raises $17.5 million
+    kind: news
+    url: >-
+      https://fortune.com/2026/09/03/exclusive-german-ai-startup-atira-raises-17-5-million-to-unclog-the-paperwork-bottleneck-in-industrial-dealmaking
+    snippet: >-
+      Exclusive: German startup Atira raises $17.5 million to streamline industrial sales
+      processes | Fortune. # Exclusive: German AI start
+    low: 17500000.0
+    high: 17500000.0
+  - value: USD 15M
+    raw: closed a $15 million
+    kind: news
+    url: >-
+      https://fortune.com/2026/09/03/exclusive-german-ai-startup-atira-raises-17-5-million-to-unclog-the-paperwork-bottleneck-in-industrial-dealmaking
+    snippet: >-
+      in venture capital funding to make good on that vision. The company said it has closed
+      a $15 million seed round led by Accel, along with a previously undisclosed $2.5 million
+      pre-se
+    low: 15000000.0
+    high: 15000000.0
+  - value: USD 17.5M
+    raw: raises $17.5 million
+    kind: news
+    url: >-
+      https://finance.yahoo.com/technology/ai/articles/exclusive-german-ai-startup-atira-120000677.html
+    snippet: >-
+      Exclusive: German AI startup Atira raises $17.5 million to unclog the paperwork bottleneck
+      in industrial dealmaking. 1. Crypto Crypto 2.
+    low: 17500000.0
+    high: 17500000.0
+sources_rejected:
+- url: >-
+    https://tracxn.com/d/companies/atira/__8WTvr1J1YB2SQOc7G_3oZTIA1q8mquA7xUdpBHkaikI
+  reason: >-
+    names the company but none of its identity anchors (domain atira.ai; cities gräfelfing,
+    muenchen, munich, münchen; words agent, agents, commerc, complex, configu, documen, extract,
+    generat) — probably another company with the same name, or a listing
+- url: https://in.linkedin.com/in/atirapremsingh
+  reason: >-
+    names the company but none of its identity anchors (domain atira.ai; cities gräfelfing,
+    muenchen, munich, münchen; words agent, agents, commerc, complex, configu, documen, extract,
+    generat) — probably another company with the same name, or a listing
+- url: https://www.linkedin.com/in/atirar
+  reason: >-
+    names the company but none of its identity anchors (domain atira.ai; cities gräfelfing,
+    muenchen, munich, münchen; words agent, agents, commerc, complex, configu, documen, extract,
+    generat) — probably another company with the same name, or a listing
 source_record:
   id: 82afa52d-aa27-529a-8543-47e3c4e4bc8f
   name: Atira
@@ -87,17 +375,24 @@ research:
   missing:
   - competition
   - team
-  website_found_via: an earlier run
+  website_found_via: your input
   searches:
     paid: 0
-    cached: 3
+    cached: 4
     free: 0
 review:
   status: draft
   open_questions:
   - >-
-    Team size not found in any source (deck, website, web search) — enter it in the 'Team
-    size' field (an approximate number is fine).
+    Location: sources disagree — printed 'Gräfelfing' from the company's Impressum, atira.ai,
+    the highest-ranked source. Others say: Munich (LinkedIn, de.linkedin.com); Munich (a third-party
+    page, tech.eu); Munich (a third-party page, pulse2.com); Munich (a third-party page, fortune.com);
+    Munich (an investor database (often outdated), pitchbook.com); Munich (the HubDrive database
+    record, startup). Confirm, or enter the right value in the 'Location' field.
+  - >-
+    Team size: sources disagree — printed 'ca. 16' from LinkedIn, de.linkedin.com, the highest-ranked
+    source. Others say: 22 (an investor database (often outdated), pitchbook.com). Confirm,
+    or enter the right value in the 'Team size' field.
   - >-
     Images: 6 candidates were extracted to data/assets/atira/. Pick two and enter them under
     'visuals' as image: assets/atira/<file> (in both language files).

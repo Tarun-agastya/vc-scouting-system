@@ -30,6 +30,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
+import facts
+import identity
 import sitereader
 import websearch
 
@@ -40,14 +42,8 @@ MAX_PAID_SEARCHES = int(os.environ.get("ONEPAGER_RECORD_MAX_SEARCHES", "4"))
 
 _FIG = r"\d[\d.,]*\s*(%|prozent|percent|t\b|tonnen|tons?|kwh|mwh|gwh|€|eur|euro|chf|\$|mio|million|x\b|-?fach|stunden|hours|minuten|minutes|tage|days)"
 
-# How sources state a founding year — "founded in", "gegründet", but also
-# "born in 2023" and "a 2023 ETH Zurich spin-off" (REEcover, Oct 2026), which
-# the first version of this pattern missed while the year was right there.
-_FOUNDED_WORDS = (r"(gegründet|gegruendet|founded|gründung|gruendung|established|incorporated|"
-                  r"seit|since|born|launched|spin-?off|spin-?out|ausgründung|ausgruendung|"
-                  r"ausgegründet|ausgegruendet)")
-FOUNDED_PATTERN = (rf"{_FOUNDED_WORDS}\D{{0,25}}(19|20)\d\d|"
-                   rf"(19|20)\d\d\D{{0,30}}{_FOUNDED_WORDS}")
+# Shared with facts.py, which owns it (one definition of "a founding year").
+FOUNDED_PATTERN = facts.FOUNDED_PATTERN
 
 # key, label (shown to a person), coverage pattern (de + en), query, where it lands
 REQUIREMENTS = [
@@ -86,6 +82,7 @@ REQUIREMENTS = [
 
 # The first search for every startup: the facts a record most often lacks.
 FACTS_QUERY = "{name} startup founded founders location team"
+TEAM_QUERY = "{name} linkedin employees"
 
 
 def coverage(text: str) -> Dict[str, bool]:
@@ -108,6 +105,8 @@ class Research:
     web: Optional[websearch.SearchReport] = None
     covered: Dict[str, bool] = field(default_factory=dict)
     notes: List[str] = field(default_factory=list)
+    record: dict = field(default_factory=dict)
+    rejected: List[tuple] = field(default_factory=list)      # (url, reason) — F5
 
     @property
     def missing(self) -> List[str]:
@@ -145,7 +144,7 @@ def run(rec: dict, *, website: Optional[str] = None, website_via: str = "your in
         allow_web: bool = True, allow_paid: bool = True, log=print) -> Research:
     """Gather the material for one startup. Never raises."""
     name = str(rec.get("name") or "").strip()
-    res = Research(name=name)
+    res = Research(name=name, record=rec)
 
     # 1. Website: yours > the record's (if it really is the company's own) > search.
     if website:
@@ -210,14 +209,83 @@ def run(rec: dict, *, website: Optional[str] = None, website_via: str = "your in
             websearch.search(name, queries, res.website, allow_paid=allow_paid,
                              max_paid=MAX_PAID_SEARCHES, rep=res.web)
         res.covered = coverage(material(rec, res))
+    # F5: drop third-party pages that name the company but carry none of its
+    # identity anchors (its domain, its city, words it uses about itself).
+    _identity_filter(res, rec, log)
+
+    # F4: team size unsettled (sources disagree, or only an investor database or
+    # our record says anything)? One more search, for LinkedIn's live count —
+    # inside the same per-startup cap.
+    if allow_web and res.web is not None:
+        team = facts.decide("team_size", facts.extract_candidates(sources(res), name)["team_size"])
+        weak = team.reason in ("conflict", "weak", "none") or (
+            team.chosen is not None and team.chosen.kind in ("aggregator", "database"))
+        q = TEAM_QUERY.format(name=name)
+        if weak and q not in res.web.queries:
+            log("• Team size unsettled — one search for LinkedIn's count")
+            websearch.search(name, [q], res.website, allow_paid=allow_paid,
+                             max_paid=MAX_PAID_SEARCHES, rep=res.web)
+            _identity_filter(res, rec, log)
     if res.web:
         res.notes.extend(res.web.notes)
     return res
 
 
+def anchors_for(res: Research, rec: dict) -> "identity.Anchors":
+    pages = list(res.site.pages) if (res.site and res.site.ok) else []
+    own, urls = [t for _, t in pages], [u for u, _ in pages]
+    if not own:     # no own site: the record's description is the only self-description
+        own = [str(rec.get("short_description") or ""), str(rec.get("description") or "")]
+        urls = None
+    return identity.build(res.name, res.website, own, [rec.get("city")], urls)
+
+
+def _identity_filter(res: Research, rec: dict, log) -> None:
+    anchors = anchors_for(res, rec)
+    if res.web is not None:
+        for url, why in websearch.apply_identity(res.web, res.name, anchors):
+            res.rejected.append((url, why))
+    if res.article:
+        ok, why = identity.check(res.article, res.article_url, anchors)
+        if not ok:
+            res.rejected.append((res.article_url, why))
+            res.article, res.article_url = "", None
+    if res.rejected:
+        log(f"• Identity check rejected {len(res.rejected)} page(s) as not about {res.name}")
+
+
+def sources(res: Research) -> List["facts.Source"]:
+    """Every source research gathered, one by one and labelled by kind — for
+    facts.extract_candidates, so each fact keeps where it came from."""
+    # The domain the site actually lives on (after redirects), so its own pages
+    # are "own_site"/"own_imprint", never third-party.
+    own = (facts.domain(res.site.url) if (res.site and res.site.ok) else None) or \
+        (facts.domain(res.website) if res.website else None)
+    out = []
+    if res.record and res.record.get("id"):          # website-only runs have no record
+        out.append(facts.Source("database", f"hubdrive://startup/{res.record.get('id')}",
+                                record_text(res.record)))
+    if res.article:
+        out.append(facts.Source(facts.classify_url(res.article_url, own), res.article_url, res.article))
+    if res.site and res.site.ok:
+        for url, text in res.site.pages:
+            out.append(facts.Source(facts.classify_url(url, own), url, text))
+    if res.web:
+        out.extend(web_sources(res.web, own))
+    return out
+
+
+def web_sources(web: "websearch.SearchReport", own: Optional[str]) -> List["facts.Source"]:
+    return [facts.Source(facts.classify_url(r["url"], own), r["url"],
+                         r.get("text") or f"{r.get('title', '')}. {r.get('snippet', '')}",
+                         r.get("published_date"))
+            for r in web.results]
+
+
 def material(rec: dict, res: Research, *, with_web: bool = True) -> str:
     """Everything gathered, labelled by how far to trust it."""
-    parts = [f"[HubDrive database record — collected automatically, may be incomplete or wrong]\n{record_text(rec)}"]
+    parts = ([f"[HubDrive database record — collected automatically, may be incomplete or wrong]\n{record_text(rec)}"]
+             if rec.get("id") else [])
     if res.article:
         parts.append(f"[Source article: {res.article_url}]\n{res.article}")
     if res.site and res.site.ok:
@@ -231,8 +299,8 @@ def missing_questions(res: Research) -> List[str]:
     """One open question per item still uncovered, saying where to add it."""
     out = []
     for key in res.missing:
-        if key in ("founded", "location", "team"):
-            continue            # generate.build_yaml asks for these, field by field
+        if key in ("founded", "location", "team", "figures"):
+            continue            # generate.build_yaml asks for these, field by field / per section
         out.append(f"Not found anywhere (database, website, web search): {_label(key)}. "
                    f"Add it in 'Your input' and regenerate, or the section stays thin.")
     return out

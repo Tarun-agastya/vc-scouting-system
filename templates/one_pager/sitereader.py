@@ -36,9 +36,10 @@ from urllib.parse import urljoin, urlparse
 logger = logging.getLogger(__name__)
 
 TIMEOUT_S = 12.0
-MAX_SUBPAGES = 4
+MAX_SUBPAGES = 6
 PAGE_CHARS = 2500            # per page, after extraction
-SITE_CHARS = 9000            # whole site
+FACT_PAGE_CHARS = 5000       # imprint / facts / about pages: the facts sit at the END (F4)
+SITE_CHARS = 13000           # whole site
 EXCERPT_CHARS = 2500         # per third-party page
 MAX_IMAGES = 6
 
@@ -51,12 +52,15 @@ _HEADERS = {
 # Link text or path that points at the pages worth reading, best first.
 _SUBPAGE_HINTS = [
     r"impressum|imprint|legal[-_ ]?notice",
-    r"about|über[-_ ]?uns|ueber[-_ ]?uns|wir|company|unternehmen",
+    r"facts|fakten|about|über[-_ ]?uns|ueber[-_ ]?uns|who[-_ ]we[-_ ]are|wir|company|unternehmen",
     r"team|founders|gründer",
     r"product|produkt|solution|lösung|loesung|technolog|platform|plattform|how[-_ ]it[-_ ]works",
+    # Careers pages often state the headcount ("join our team of 30") — F4.
+    r"karriere|career|jobs",
 ]
-_SKIP_LINK = re.compile(r"(login|signin|sign-in|cart|privacy|datenschutz|cookie|career|jobs|"
-                        r"karriere|blog/|news/|\.pdf$|mailto:|tel:|#)", re.I)
+_FACT_PAGE = re.compile(r"impressum|imprint|legal|facts|fakten|about|über|ueber|who-we-are", re.I)
+_SKIP_LINK = re.compile(r"(login|signin|sign-in|cart|privacy|datenschutz|cookie|"
+                        r"blog/|news/|/jobs/.+|/career/.+|\.pdf$|mailto:|tel:|#)", re.I)
 
 # Domain prefixes/suffixes startups commonly add to their name (getbliro, atira-ai).
 _NAME_SUFFIXES = ("ai", "hq", "app", "io", "tech", "labs", "group", "gmbh", "ag", "energy",
@@ -142,7 +146,27 @@ def _extract(html: str, url: str) -> str:
         text = trafilatura.extract(html, url=url, include_comments=False, include_tables=True) or ""
     except Exception:
         text = ""
-    return " ".join(text.split())[:PAGE_CHARS] if text else ""
+    cap = FACT_PAGE_CHARS if _FACT_PAGE.search(urlparse(url).path) else PAGE_CHARS
+    return " ".join(text.split())[:cap] if text else ""
+
+
+def _language_homes(soup, home_url: str) -> List[str]:
+    """
+    The site's other-language versions (hreflang alternates, or /en /de
+    switches). Bliro's German site never linked its English /en/facts page;
+    reading both languages' navigation finds pages one language hides. (F4)
+    """
+    own, out = host(home_url), []
+    for l in soup.find_all("link", hreflang=True, href=True):
+        u = urljoin(home_url, l["href"])
+        if host(u) == own and u.rstrip("/") != home_url.rstrip("/"):
+            out.append(u)
+    for a in soup.find_all("a", href=True):
+        u = urljoin(home_url, a["href"])
+        if host(u) == own and re.fullmatch(r"/(en|de|en-us|en-gb|de-de|de-ch)/?", urlparse(u).path or ""):
+            if u.rstrip("/") != home_url.rstrip("/"):
+                out.append(u)
+    return list(dict.fromkeys(out))[:2]
 
 
 def read_site(url: str) -> SiteRead:
@@ -157,6 +181,9 @@ def read_site(url: str) -> SiteRead:
         out.note = f"The website could not be read ({type(exc).__name__})."
         return out
     home_url = str(r.url)
+    # The site's REAL address after redirects: blinkin.io -> blinkin.de (8 Oct
+    # 2026). Its pages must count as the company's own, not as third-party.
+    out.url = home_url
     soup = BeautifulSoup(r.text, "html.parser")
     home_text = _extract(r.text, home_url)
     if home_text:
@@ -164,16 +191,46 @@ def read_site(url: str) -> SiteRead:
     out.image_urls = _image_candidates(soup, home_url)
 
     own = host(home_url)
+    navs = [soup]
+    for alt in _language_homes(soup, home_url):
+        try:
+            navs.append(BeautifulSoup(_get(alt).text, "html.parser"))
+        except Exception:
+            pass
     links = []
-    for a in soup.find_all("a", href=True):
-        href = urljoin(home_url, a["href"]).split("#")[0]
-        if host(href) != own or href.rstrip("/") == home_url.rstrip("/") or _SKIP_LINK.search(href):
-            continue
-        label = f"{a.get_text(' ', strip=True)} {urlparse(href).path}"
-        rank = next((i for i, pat in enumerate(_SUBPAGE_HINTS) if re.search(pat, label, re.I)), None)
-        if rank is not None and href not in [l for _, l in links]:
-            links.append((rank, href))
+    for nav in navs:
+        for a in nav.find_all("a", href=True):
+            href = urljoin(home_url, a["href"]).split("#")[0]
+            if host(href) != own or href.rstrip("/") == home_url.rstrip("/") or _SKIP_LINK.search(href):
+                continue
+            label = f"{a.get_text(' ', strip=True)} {urlparse(href).path}"
+            rank = next((i for i, pat in enumerate(_SUBPAGE_HINTS) if re.search(pat, label, re.I)), None)
+            if rank is not None and href not in [l for _, l in links]:
+                links.append((rank, href))
     links.sort(key=lambda t: t[0])
+
+    # Sites whose navigation is built by JavaScript expose almost no links —
+    # REVAMP CDI's Impressum and "Über uns" were only reachable at their usual
+    # addresses (8 Oct 2026). Probe those when the links found are few.
+    if len(links) < 3:
+        root = f"{urlparse(home_url).scheme}://{urlparse(home_url).netloc}/"
+        for rank, path in ((0, "impressum.html"), (0, "impressum"), (0, "imprint"), (0, "imprint.html"),
+                           (1, "ueber-uns.html"), (1, "ueber-uns"), (1, "about"), (1, "about.html"),
+                           (1, "about-us"), (2, "team"), (2, "team.html"), (1, "kontakt.html")):
+            u = urljoin(root, path)
+            if u not in [l for _, l in links]:
+                links.append((rank + 0.5, u))
+        links.sort(key=lambda t: t[0])
+
+    # The same page in the other language adds nothing (/en/imprint = /de/imprint).
+    def _tail(u):
+        return re.sub(r"^/(en|de|en-us|en-gb|de-de|de-ch)(?=/|$)", "", urlparse(u).path).rstrip("/")
+    unique, tails = [], set()
+    for rank, href in links:
+        if _tail(href) not in tails:
+            tails.add(_tail(href))
+            unique.append((rank, href))
+    links = unique
 
     used = len(home_text)
     for _, href in links[:MAX_SUBPAGES]:

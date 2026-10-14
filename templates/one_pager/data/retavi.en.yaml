@@ -1,0 +1,145 @@
+# GT Hub One-Pager (English) — DRAFT, generated from Retavi.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: retavi.de.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: Software framework for hardware-independent automation
+name: Retavi
+website: https://retavi.de/
+location: Stuttgart
+founded: n/a
+team_size: n/a
+logo: assets/retavi/logo.png
+sections:
+  loesung: >-
+    Retavi offers a software base for the automation of machines, systems, and energy systems.
+    The solution makes it possible to execute PLC functionalities as software on standard
+    IT hardware such as industrial PCs, servers, or embedded systems. By decoupling from specific
+    control hardware, the framework enables flexible integration into IT infrastructures and
+    the use of modern software development tools.
+  mehrwerte: >-
+    The system reduces the integration effort for external devices by up to 90% and shortens
+    the integration time compared to classic middleware development by up to 70%. Furthermore,
+    real-time capability on standard hardware enables cycle times of up to 20 ms.
+  usp: >-
+    In contrast to conventional systems, retavi avoids vendor lock-in, as the control logic
+    runs hardware-independently on Linux or Windows systems. The integration of AI assistants
+    into the development environment as well as the provision of ready-made communication
+    modules for data connection to IT systems such as ERP or MES form the technological core.
+  zielgruppe: >-
+    The target group includes companies in machine and plant engineering as well as operators
+    of production systems. The company is a spin-off of the Fraunhofer Institute for Production
+    Technology and Automation (IPA) and is supported as part of the EXIST research transfer.
+  geschaeftsmodell: >-
+    The company sells software solutions for automation, including the retavi framework as
+    well as specific modules for device integration and cybersecurity.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    placeholder: 'Candidates in assets/retavi/: web01.jpg, web02.jpg'
+  visual_how_it_works:
+    label: How the Solution Works
+    placeholder: 'Candidates in assets/retavi/: web01.jpg, web02.jpg'
+sources:
+- >-
+  No pitch deck or database record — built from the company website and web research
+- >-
+  Website pages read: https://retavi.de/, https://retavi.de/impressum/, https://retavi.de/about/,
+  https://retavi.de/products/framework/, https://retavi.de/products/industrial-data-hub/,
+  https://retavi.de/products/secure-industrial-gateway/, https://retavi.de/products/universal-device-integrator/
+- 'Website: https://retavi.de/'
+- 'Logo: a logo image on the website'
+- >-
+  Web search: https://www.ipa.fraunhofer.de/en/press-media/press_releases/solutions-for-safe-efficient-and-high-purity-automation-applications.html
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: Stuttgart
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://retavi.de/impressum/
+      snippet: >-
+        Impressum retavi GmbH Thüringer-Wald-Straße 38 70469 Stuttgart Handelsregister: HRB
+        801506 Registergericht: Handelsregister B des Amtsgerichts
+fact_candidates:
+  location:
+  - value: Stuttgart
+    raw: 70469 Stuttgart
+    kind: own_imprint
+    url: https://retavi.de/impressum/
+    snippet: >-
+      Impressum retavi GmbH Thüringer-Wald-Straße 38 70469 Stuttgart Handelsregister: HRB
+      801506 Registergericht: Handelsregister B des Amtsgerichts
+sources_rejected:
+- url: >-
+    https://www.linkedin.com/posts/retavi-registry_retavi-tavr-valveinvalve-activity-7379492912801230848-DxqM
+  reason: >-
+    names the company but none of its identity anchors (domain retavi.de; cities funktionsweise,
+    stuttgart; words automat, daten, direkt, geräte, hardwar, ihrer, integra, kommuni) — probably
+    another company with the same name, or a listing
+- url: >-
+    https://www.linkedin.com/posts/retavi-registry_retavi-tavr-valveinvalve-activity-7380864843198750720-TGl-
+  reason: >-
+    names the company but none of its identity anchors (domain retavi.de; cities funktionsweise,
+    stuttgart; words automat, daten, direkt, geräte, hardwar, ihrer, integra, kommuni) — probably
+    another company with the same name, or a listing
+- url: >-
+    https://www.researchgate.net/publication/380731679_Procedural_and_clinical_outcomes_of_patients_undergoing_a_TAVI_in_TAVI_procedure_Rationale_and_design_of_the_multicentre_prospective_observational_ReTAVI_registry
+  reason: >-
+    names the company but none of its identity anchors (domain retavi.de; cities funktionsweise,
+    stuttgart; words automat, daten, direkt, geräte, hardwar, ihrer, integra, kommuni) — probably
+    another company with the same name, or a listing
+- url: >-
+    https://www.worldwar1centennial.org/images/official-bulletin/pdf/19-02/3-538-february-14-1919-ww1-official-bulletin.pdf
+  reason: >-
+    names the company but none of its identity anchors (domain retavi.de; cities funktionsweise,
+    stuttgart; words automat, daten, direkt, geräte, hardwar, ihrer, integra, kommuni) — probably
+    another company with the same name, or a listing
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - location
+  missing:
+  - founded
+  - team
+  website_found_via: your input
+  searches:
+    paid: 4
+    cached: 0
+    free: 0
+review:
+  status: draft
+  open_questions:
+  - Translated automatically from the Deutsch version — read it through before use.
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Images: 2 candidates were extracted to data/assets/retavi/. Pick two and enter them under
+    'visuals' as image: assets/retavi/<file> (in both language files).
+  - >-
+    Logo taken automatically from a logo image on the website — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - >-
+    Web search added 1 third-party source(s) (4 Tavily credits). Facts from them come from
+    third parties — check them against the links under 'sources'.

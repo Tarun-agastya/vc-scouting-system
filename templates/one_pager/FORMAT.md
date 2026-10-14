@@ -178,6 +178,25 @@ The tool still never opens the database: the API writes the record to a JSON
 file and runs `generate.py --record <file>`, exactly as it hands over a deck.
 "Regenerate" re-reads the record, so a corrected record is picked up.
 
+## 1d. Fact integrity (plans/ONE_PAGER_FACT_INTEGRITY_PLAN.md)
+
+Team size, founding year and location are **never taken from the model**.
+`facts.py` collects every value every source gives (with kind, URL and the
+text around it — stored under `fact_candidates:`), then decides by rule:
+your input > the company's own pages / Impressum / deck > LinkedIn > recent
+dated news > registers > other pages > investor databases > the HubDrive
+record. Job boards never count. When sources disagree, the strongest
+source prints only if it clearly outranks the rest (team size gets "ca."),
+otherwise the field stays empty — and either way the Facts panel lists every
+alternative with "Use this", and **export is blocked until "Facts checked"**.
+
+Figures in the text must appear in a source next to the same thing (a
+shared word or unit, across German/English); figures only third parties
+give are flagged. Third-party pages must carry an identity anchor (the
+company's domain, city, or its own distinctive words) or they are rejected
+(`sources_rejected:`). `fact_truth.yaml` + `tools/fact_audit.py` measure
+printed facts against what a person knows: the target is **zero wrong**.
+
 ## 2. The five sections — fixed, in this order
 
 Never reorder, never rename, never add a sixth. The order is the reading argument:

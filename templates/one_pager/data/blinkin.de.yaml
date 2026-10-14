@@ -1,0 +1,133 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from Blinkin_fuer_Baugrund_Su_d.pdf.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: blinkin.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Multimodale KI-Plattform für die Automatisierung komplexer Prozesse
+name: Blinkin
+website: https://blinkin.io
+location: Baiern
+founded: k. A.
+team_size: k. A.
+logo: assets/blinkin/logo.png
+sections:
+  loesung: >-
+    Blinkin bietet eine modulare KI-Plattform an, die unstrukturierte Daten wie Bilder, Notizen
+    und PDFs in strukturierte Arbeitsabläufe überführt. Die Lösung ermöglicht den Aufbau agentischer
+    Systeme, die Wissen, Regeln und Aktionen verknüpfen, um komplexe Aufgaben wie die Erstellung
+    von Prüfberichten oder Gutachten zu automatisieren. Ein Human-in-the-Loop-Ansatz stellt
+    sicher, dass die KI Ergebnisse vorbereitet, während Menschen die finale Kontrolle behalten.
+  mehrwerte: >-
+    Die Plattform ermöglicht einen messbaren ROI innerhalb von 30 Tagen durch die Automatisierung
+    von Dokumentationsprozessen. Durch die Reduzierung von Kontaktpunkten zwischen Technikern
+    und dem Support sowie die schnellere Lösungsfindung werden signifikante Zeitersparnisse
+    in der operativen Abwicklung erzielt.
+  usp: >-
+    Im Gegensatz zu starren Systemen bietet Blinkin eine hybride Architektur, die offen für
+    den bestehenden Tech-Stack des Kunden ist. Die Plattform ermöglicht den gezielten Einsatz
+    einzelner Module oder spezialisierter Agenten, anstatt eine starre Plattformpflicht für
+    die gesamte IT-Infrastruktur zu erzwingen.
+  zielgruppe: >-
+    Die Zielgruppe umfasst Unternehmen mit komplexen, datenintensiven Prozessen und unstrukturierten
+    Eingabedaten. Zu den Referenzen und Partnern zählen Bosch, die die Plattform zur Automatisierung
+    von Prüfberichten nutzen, sowie die Deutsche Telekom.
+  geschaeftsmodell: >-
+    Das Unternehmen generiert Umsatz durch den Verkauf von Plattform-Paketen, spezialisierten
+    Services sowie durch eine monatliche Gebühr für die KI-Begleitung.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: >-
+      Candidates in assets/blinkin/: slide01_img1.jpg, slide01_img2.jpg, slide01_img3.jpg,
+      slide01_img4.jpg, slide01_img5.jpg, slide01_img6.jpg … (+47 more)
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: >-
+      Candidates in assets/blinkin/: slide01_img1.jpg, slide01_img2.jpg, slide01_img3.jpg,
+      slide01_img4.jpg, slide01_img5.jpg, slide01_img6.jpg … (+47 more)
+sources:
+- 'Pitch deck: Blinkin_fuer_Baugrund_Su_d.pdf (11 slides, PDF)'
+- 'Content slides used: 1, 3, 4, 5, 6, 7, 10, 11'
+- 'Website: https://blinkin.io'
+- 'Logo: the website''s apple-touch-icon'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: Baiern
+    reason: single
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://blinkin.de/de/imprint/
+      snippet: >-
+        Allgemeine Informationen Angaben gemäß § 5 TMG: BlinkIN GmbH Raphaelweg 5 85625 Baiern
+        Vertretungsberechtigte Geschäftsführer Josef Süß, Reinhard Kurz Registergericht
+fact_candidates:
+  location:
+  - value: Baiern
+    raw: 85625 Baiern
+    kind: own_imprint
+    url: https://blinkin.de/de/imprint/
+    snippet: >-
+      Allgemeine Informationen Angaben gemäß § 5 TMG: BlinkIN GmbH Raphaelweg 5 85625 Baiern
+      Vertretungsberechtigte Geschäftsführer Josef Süß, Reinhard Kurz Registergericht
+sources_rejected:
+- url: https://www.ynos.in/startup/blinkin-282199
+  reason: >-
+    names the company but none of its identity anchors (domain blinkin.de; cities baiern;
+    words agent, anwendu, aufgabe, auftrag, ausgewä, bosch, dateien, entsche) — probably another
+    company with the same name, or a listing
+- url: https://il.linkedin.com/in/alex-blinkin
+  reason: >-
+    names the company but none of its identity anchors (domain blinkin.de; cities baiern;
+    words agent, anwendu, aufgabe, auftrag, ausgewä, bosch, dateien, entsche) — probably another
+    company with the same name, or a listing
+- url: https://getlatka.com/companies/blinkin
+  reason: >-
+    names the company but none of its identity anchors (domain blinkin.de; cities baiern;
+    words agent, anwendu, aufgabe, auftrag, ausgewä, bosch, dateien, entsche) — probably another
+    company with the same name, or a listing
+- url: >-
+    https://tracxn.com/d/companies/blinkin/__29zdE3FLnLW44TgOoEMPBAlsBTB7ifMD-DLOTnKCrtc
+  reason: >-
+    names the company but none of its identity anchors (domain blinkin.de; cities baiern;
+    words agent, anwendu, aufgabe, auftrag, ausgewä, bosch, dateien, entsche) — probably another
+    company with the same name, or a listing
+- url: >-
+    https://asia.nikkei.com/business/startups/indian-tech-support-app-boosted-by-coronavirus-seeks-investors
+  reason: >-
+    names the company but none of its identity anchors (domain blinkin.de; cities baiern;
+    words agent, anwendu, aufgabe, auftrag, ausgewä, bosch, dateien, entsche) — probably another
+    company with the same name, or a listing
+- url: https://yourstory.com/companies/blinkin
+  reason: >-
+    names the company but none of its identity anchors (domain blinkin.de; cities baiern;
+    words agent, anwendu, aufgabe, auftrag, ausgewä, bosch, dateien, entsche) — probably another
+    company with the same name, or a listing
+review:
+  status: draft
+  open_questions:
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Images: 53 candidates were extracted to data/assets/blinkin/. Pick two and enter them
+    under 'visuals' as image: assets/blinkin/<file> (in both language files).
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - Web search found nothing clearly about Blinkin (no paid credits).

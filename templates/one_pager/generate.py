@@ -34,6 +34,7 @@ import logging
 import re
 import shutil
 import sys
+from typing import Optional
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -41,6 +42,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import yaml  # noqa: E402
 
 import deck as deck_mod  # noqa: E402
+import facts  # noqa: E402
+import identity  # noqa: E402
 import i18n  # noqa: E402
 import llm as llm_mod  # noqa: E402
 import logo_fetch  # noqa: E402
@@ -69,7 +72,7 @@ MANUAL_FIELDS = ("location", "founded", "team_size", "notes")
 # drafts came out as one-line fragments. Over budget, every slide is trimmed
 # evenly rather than whole slides dropped (deck.Deck.content_text).
 DECK_TEXT_BUDGET = 14000
-WEBSITE_TEXT_BUDGET = 4000
+WEBSITE_TEXT_BUDGET = 6000
 
 # Below this a section reads as a fragment, not an explanation (the finished
 # GT Hub pages run 20-55 words per section).
@@ -128,60 +131,39 @@ def _unsupported_numbers(text: str, source: str) -> list:
     return bad
 
 
-def _supported_meta(value, source: str):
+def deck_name_mismatch(name: str, deck_text: str, deck_filename: str) -> Optional[str]:
     """
-    Meta-line fields are the same class as founded_year/employee_count in the
-    pipeline's own grounding gate: short, factual, checkable. Unsupported ->
-    "n/a" / "k. A." rather than a guess. This is why Hula Earth's team_size is k. A.
-    today, and it must stay that way rather than becoming a plausible number.
+    A warning when the deck seems to be about ANOTHER company than the name
+    entered — or None. 8 Oct 2026: "Blinkin_fuer_Baugrund_Süd.pdf" (Blinkin's
+    pitch, prepared for its customer BauGrund Süd) was generated as "BauGrund
+    Süd" with baugrundsued.de: Blinkin's product text under BauGrund Süd's
+    name, logo and address.
+
+    The other company is taken from the deck's FILE NAME — a word there that
+    the deck names more often than the entered name. Decks rarely name their
+    own company in body text, but almost always in the file name.
     """
-    if not value:
+    def count(word):
+        return len(re.findall(rf"(?<!\w){re.escape(word)}(?!\w)", deck_text, re.I))
+
+    entered_words = [w for w in re.findall(r"[A-Za-zÄÖÜäöüß0-9]{4,}", name)]
+    entered = max((count(w) for w in entered_words), default=0)
+    stem = re.sub(r"\.(pdf|pptx)$", "", deck_filename, flags=re.I)
+    ignore = {w.lower() for w in entered_words} | {"pitch", "deck", "fuer", "für", "final", "version",
+                                                   "pitchdeck", "investor", "presentation", "praesentation",
+                                                   "präsentation", "onepager", "copy", "kopie", "draft"}
+    best = None
+    for w in set(re.findall(r"[A-Za-zÄÖÜäöüß]{4,}", stem)):
+        if w.lower() in ignore:
+            continue
+        n = count(w)
+        if n >= 2 and n > entered and (best is None or n > best[1]):
+            best = (w, n)
+    if not best:
         return None
-    nums = re.findall(r"\d+", str(value))
-    if not nums:
-        return value
-    have = {_digits(m.group()) for m in _NUM.finditer(source)}
-    # Every number must be in a source: a range "11–50" needs both 11 and 50.
-    return value if all(n in have for n in nums) else None
-
-
-_TEAM_WORD = re.compile(r"(employees?|mitarbeit\w*|people|personen|köpfe|team\s*members?|"
-                        r"teammitglied\w*|fte|beschäftigte\w*|team)", re.I)
-
-
-def _supported_team(value, source: str):
-    """
-    Like _supported_meta, but a team number must appear NEAR a word like
-    "employees" / "Mitarbeiter" / "team" in a source — not just anywhere.
-    Found live (Bliro, Oct 2026): "6" was in the material three times, twice
-    as "6 bis 8 Stunden"; only one mention ("bliro has 6 total employees")
-    actually supported it. A bare-digit check passes either way.
-    """
-    if not value:
-        return None
-    nums = re.findall(r"\d+", str(value))
-    if not nums:
-        return value
-    near = set()
-    for m in _TEAM_WORD.finditer(source):
-        window = source[max(0, m.start() - 60): m.end() + 60]
-        near.update(_digits(x.group()) for x in _NUM.finditer(window))
-    return value if all(n in near for n in nums) else None
-
-
-def _supported_founded(value, source: str):
-    """A founding year must appear next to a founding word in a source ("born
-    in 2023", "gegründet 2021", "a 2023 spin-off") — a year alone appears in
-    every news article's date line."""
-    if not value:
-        return None
-    years = re.findall(r"(?:19|20)\d\d", str(value))
-    if not years:
-        return _supported_meta(value, source)
-    near = set()
-    for m in re.finditer(research.FOUNDED_PATTERN, source, re.I):
-        near.update(re.findall(r"(?:19|20)\d\d", m.group(0)))
-    return value if all(y in near for y in years) else None
+    return (f"Check the company: this one-pager is for '{name}' (named {entered}× in the deck), but the "
+            f"deck seems to be about '{best[0]}' (named {best[1]}× in the deck, and in its file name "
+            f"'{deck_filename}'). If the deck belongs to '{best[0]}', regenerate under that name and website.")
 
 
 def manual_prompt_text(manual: dict) -> str:
@@ -213,59 +195,78 @@ class _Dumper(yaml.SafeDumper):
 _Dumper.add_representer(str, _folded)
 
 
-def _number_origin(bad: list, website_text: str, web) -> str:
-    """Say where each figure that is not in the deck came from."""
-    parts = []
-    for n in bad:
-        d = _digits(n)
-        if website_text and d in {_digits(m.group()) for m in _NUM.finditer(website_text)}:
-            parts.append(f"{n} (from the company website)")
-        elif web and web.text and d in {_digits(m.group()) for m in _NUM.finditer(web.text)}:
-            parts.append(f"{n} (from a web search result — third-party)")
-        else:
-            parts.append(f"{n} (in no source — possibly calculated by the model)")
-    return ", ".join(parts)
-
-
 def build_yaml(*, name, slug, drafted, deck_obj, images, url, url_ok, llm_note, lang="en",
                website_text="", web=None, manual=None, logo=None, logo_source=None,
-               logo_note=None, research_=None):
+               logo_note=None, research_=None, candidates=None, fact_sources=None,
+               rejected=None):
     L = i18n.labels(lang)
     manual = {k: v for k, v in (manual or {}).items() if v}
-    # Your own input is a source too: a figure you typed is never flagged.
-    source_text = deck_obj.full_text + "\n" + manual_prompt_text(manual)
-    meta_source = "\n".join([source_text, website_text or "", web.text if web else ""])
     open_questions = []
     d = drafted or {}
 
     if llm_note:
         open_questions.append(llm_note)
 
-    # Meta fields: your input first; otherwise only what a source supports.
-    location = manual.get("location") or d.get("location") or None
-    founded = manual.get("founded") or _supported_founded(d.get("founded"), meta_source)
-    if not manual.get("founded") and d.get("founded") and not founded:
-        open_questions.append(
-            f"Year founded: the model suggested {d['founded']!r}, but no source states it as the founding year — "
-            f"left as '{L['unknown']}'. Add it in the 'Founded' field if you know it.")
-    if manual.get("team_size"):
-        team = manual["team_size"]
-    else:
-        team = _supported_team(d.get("team_size"), meta_source)
-        if d.get("team_size") and not team:
+    # ── Meta fields: decided by rule from the sources (F2) ────────────────────
+    # The model's values are only candidates of kind "model": they can lend
+    # their wording to a value the sources agree on, never stand alone.
+    # plans/ONE_PAGER_FACT_INTEGRITY_PLAN.md — Bliro printed "6" (PitchBook)
+    # while LinkedIn said 28; this is where that can no longer happen.
+    if candidates is None:
+        # Called without main()'s research (tests, translate): the deck itself
+        # and your input are the sources.
+        fact_sources = (fact_sources or
+                        [facts.Source("deck", f"deck:{deck_obj.path.name}", deck_obj.full_text)])
+        candidates = facts.extract_candidates(facts.manual_sources(manual) + fact_sources, name)
+    cands = {f: list(v) for f, v in (candidates or {}).items()}
+    for mc in facts.model_candidates(d, fact_sources or []):
+        cands.setdefault(mc.field, []).append(mc)
+    decisions = {f: facts.decide(f, cands.get(f, [])) for f in ("team_size", "founded", "location")}
+    approx = "approx. " if lang == "en" else "ca. "
+
+    def shown(f):
+        if manual.get(f):
+            return manual[f]
+        dec = decisions[f]
+        if dec.value is None:
+            return None
+        v = str(dec.value)
+        return approx + re.sub(r"^(ca\.|approx\.)\s*", "", v) if dec.approximate else v
+
+    location, founded, team = shown("location"), shown("founded"), shown("team_size")
+
+    def where(c):
+        return f"{facts.kind_label(c.kind)}, {facts.domain(c.url) or c.url}"
+
+    for f, label, box in (("team_size", "Team size", "Team size"), ("founded", "Year founded", "Founded"),
+                          ("location", "Location", "Location")):
+        if manual.get(f):
+            continue
+        dec, val = decisions[f], shown(f)
+        others = "; ".join(f"{a.value} ({where(a)})" for a in dec.alternatives)
+        if dec.reason == "outranks":
+            open_questions.insert(0,
+                f"{label}: sources disagree — printed '{val}' from {where(dec.chosen)}, the highest-ranked "
+                f"source. Others say: {others}. Confirm, or enter the right value in the '{box}' field.")
+        elif dec.reason == "conflict":
+            open_questions.insert(0,
+                f"{label}: sources disagree and none clearly outranks the others — left as "
+                f"'{L['unknown']}'. They say: {others}. Enter the right value in the '{box}' field.")
+        elif dec.reason == "weak":
             open_questions.append(
-                f"Team size: the model estimated {d['team_size']!r}, but no source states that "
-                f"number — left as '{L['unknown']}'. If it's right, enter it in the 'Team size' field.")
-        elif not d.get("team_size"):
+                f"{label}: only {where(dec.chosen)} says '{dec.chosen.value}' — too unreliable to print on "
+                f"its own. If it is right, enter it in the '{box}' field.")
+        elif dec.reason == "single" and dec.chosen.kind in ("aggregator", "database", "news"):
             open_questions.append(
-                "Team size not found in any source (deck, website, web search) — enter it in the "
-                "'Team size' field (an approximate number is fine).")
-    for label, val, field in (("Location", location, "Location"), ("Year founded", founded, "Founded")):
-        if not val:
+                f"{label} '{val}' rests only on {where(dec.chosen)} — check it before export.")
+        elif dec.reason == "none":
             open_questions.append(
                 f"{label} not found in any source (deck, website, web search) — enter it in the "
-                f"'{field}' field.")
+                f"'{box}' field" + (" (an approximate number is fine)." if f == "team_size" else "."))
 
+    figure_sources = list(fact_sources or []) + facts.manual_sources(manual)
+    if manual.get("notes"):
+        figure_sources.append(facts.Source("manual", "manual:notes", manual["notes"]))
     sections = {}
     for key, heading in SECTION_LABELS.items():
         val = d.get(key)
@@ -280,15 +281,25 @@ def build_yaml(*, name, slug, drafted, deck_obj, images, url, url_ok, llm_note, 
                 f"doesn't know the company. Expand it from the deck.")
         if key == "mehrwerte" and not any(c.isdigit() for c in val):
             open_questions.append(
-                f"Section '{heading}' has no concrete figure — the deck gave none the model "
-                f"could use. Add one (e.g. tonnes, %, cost saving); the PowerPoint export "
-                f"requires it.")
-        bad = _unsupported_numbers(val, source_text)
-        if bad:
-            open_questions.append(
-                f"Section '{heading}': figure(s) not in the deck or on the company's own website: "
-                f"{_number_origin(bad, website_text, web)}. Check before use."
-            )
+                f"Section '{heading}' has no concrete figure — "
+                + ("the sources gave none the model could use" if research_ is not None
+                   else "the deck gave none the model could use")
+                + ". Add one in 'Your input' (e.g. tonnes, %, cost saving); the PowerPoint export requires it.")
+        # F3: every figure checked in context — the same number next to the
+        # same thing (a shared word or unit) in a source, and who says it.
+        issues = facts.check_figures(val, figure_sources)
+        if issues:
+            say = {"missing": "is in no source — possibly calculated by the model",
+                   "context": None, "unit": None, "third_party": None}
+            parts = []
+            for i in issues:
+                if i.problem == "missing":
+                    parts.append(f"'{i.number}' {say['missing']}")
+                elif i.problem == "third_party":
+                    parts.append(f"'{i.number}' comes {i.detail} (third-party)")
+                else:
+                    parts.append(f"'{i.number}' — {i.detail}")
+            open_questions.append(f"Section '{heading}': " + "; ".join(parts) + ". Check before export.")
 
     if not d.get("claim"):
         open_questions.append("Claim could not be drafted — please add one as a noun phrase (max. 70 characters).")
@@ -363,8 +374,11 @@ def build_yaml(*, name, slug, drafted, deck_obj, images, url, url_ok, llm_note, 
         },
         "sources": sources,
         "manual": manual or None,
+        "facts": {f: {**dec.to_yaml(), "value": shown(f)} for f, dec in decisions.items()},
+        "fact_candidates": facts.to_yaml(candidates) if candidates else None,
+        "sources_rejected": [{"url": u, "reason": r} for u, r in rejected] if rejected else None,
         "source_record": ({"id": deck_obj.rec.get("id"), "name": deck_obj.rec.get("name")}
-                          if research_ is not None else None),
+                          if research_ is not None and deck_obj.rec.get("id") else None),
         "research": research_.summary if research_ is not None else None,
         "review": {"status": "draft", "open_questions": open_questions},
     }
@@ -493,10 +507,20 @@ def main() -> int:
                     help="keep a copy of the deck in data/decks/ so the dashboard can regenerate")
     args = ap.parse_args()
 
-    if bool(args.deck) == bool(args.record):
+    if args.deck and args.record:
         print("✗ Give exactly one of --deck (a pitch deck) or --record (a database record).")
         return 1
+    if not args.deck and not args.record and not (args.url and args.name):
+        print("✗ Give exactly one of --deck (a pitch deck) or --record (a database record) — "
+              "or, with neither, --name and --url (the company website) to build from the web.")
+        return 1
     rec = None
+    if not args.deck and not args.record:
+        # Website only (8 Oct 2026): no deck, not in the database. The same
+        # research as a database record — website + Impressum + targeted
+        # searches — starting from nothing but the name and the site.
+        rec = {"id": None, "name": args.name, "website": args.url}
+        print(f"✓ No deck, no database record — building from {args.url} and web research")
     if args.record:
         try:
             rec = json.loads(Path(args.record).read_text(encoding="utf-8"))
@@ -543,6 +567,8 @@ def main() -> int:
     web = None
     extra, url_ok = "", False
     res = None
+    rejected = []
+    mismatch = None
     if rec is None:
         # 1. Deck — the only hard failure.
         try:
@@ -552,6 +578,9 @@ def main() -> int:
             return 1
         content = [s for s in d.slides if s.is_content]
         print(f"✓ Deck read: {d.path.name} — {len(d.slides)} slides, {len(content)} with content")
+        mismatch = deck_name_mismatch(args.name, d.full_text, d.path.name)
+        if mismatch:
+            print(f"! {mismatch}")
         if args.save_deck:
             _save_deck(Path(args.deck), slug)
 
@@ -559,21 +588,28 @@ def main() -> int:
         images = deck_mod.extract_images(d, ASSETS_DIR / slug)
         print(f"✓ Images extracted: {len(images)} to data/assets/{slug}/")
 
-        # 3. Website — optional, non-fatal.
+        # 3. Website — optional, non-fatal. The full reader (Impressum, about,
+        # product pages), not just the homepage: Blinkin's homepage gave 314
+        # characters, its Impressum the registered address (8 Oct 2026).
+        site_pages: list = []
         if url:
-            try:
-                import trafilatura
-
-                dl = trafilatura.fetch_url(url)
-                extra = (trafilatura.extract(dl) or "")[:WEBSITE_TEXT_BUDGET] if dl else ""
-                url_ok = bool(extra.strip())
-                print(f"{'✓' if url_ok else '!'} Website {url}: {len(extra)} characters")
-            except Exception as exc:
-                logger.warning(f"Website {url} unreachable ({exc}) — continuing without it")
+            site = sitereader.read_site(url)
+            if site.ok:
+                site_pages = list(site.pages)
+                extra = site.text[:WEBSITE_TEXT_BUDGET]
+                url_ok = True
+                print(f"✓ Website {url}: {len(site.pages)} page(s), {len(site.text)} characters")
+            else:
+                print(f"! Website {url}: {site.note}")
 
         # 3b. Web search — optional, credit-guarded (see websearch.py), non-fatal.
         if not args.no_web_search and not args.no_llm:
             web = websearch.search_company(args.name, url, allow_paid=not args.no_paid_search)
+            # F5: the deck (and website) are the company's own words — anchor on them.
+            real_site = site_pages[0][0] if site_pages else url
+            anchors = identity.build(args.name, real_site, [d.full_text] + [t for _, t in site_pages], [],
+                                     [""] + [u for u, _ in site_pages])
+            rejected = websearch.apply_identity(web, args.name, anchors)
             how = f"{web.cached} cached, {web.free} free, {web.paid} paid (Tavily)"
             print(f"✓ Web search: {len(web.results)} relevant results — {how}")
             for n in web.notes:
@@ -582,12 +618,14 @@ def main() -> int:
         # 1-3. No deck: the record is a lead; research.py gathers the facts from
         # the source article, the company's own website and targeted searches
         # for whatever a one-pager needs that is still missing.
-        print(f"✓ Database record: {args.name} (id {rec.get('id')})")
+        if rec.get("id"):
+            print(f"✓ Database record: {args.name} (id {rec.get('id')})")
         res = research.run(rec, website=(args.url or "").strip() or old.get("website"),
                            website_via="your input" if args.url else "an earlier run",
                            allow_web=not args.no_web_search,
                            allow_paid=not args.no_paid_search)
         web, url = res.web, res.website
+        rejected = res.rejected
         url_ok = bool(res.site and res.site.ok)
         d = _RecordSource(rec, res)
         images = sitereader.save_site_images(res.site.image_urls, ASSETS_DIR / slug) if url_ok else []
@@ -618,6 +656,23 @@ def main() -> int:
             print(f"! Logo: {r['note']}")
     else:
         logo_note = "no website was given, so none could be looked up."
+
+    # 3c. Fact candidates (F1): every value every source gives for team size,
+    # founding year, location and funding — with its source — so the YAML shows
+    # where a fact came from and the open questions show when sources disagree.
+    if res is not None:
+        fact_sources = research.sources(res)
+    else:
+        own = (facts.domain(site_pages[0][0]) if site_pages else None) or (facts.domain(url) if url else None)
+        fact_sources = [facts.Source("deck", f"deck:{d.path.name}", d.full_text)]
+        for page_url, page_text in site_pages:
+            fact_sources.append(facts.Source(facts.classify_url(page_url, own), page_url, page_text))
+        if web:
+            fact_sources.extend(research.web_sources(web, own))
+    candidates = facts.extract_candidates(facts.manual_sources(manual) + fact_sources, args.name)
+    split = facts.disagreements(candidates)
+    if split:
+        print("! Sources disagree: " + "; ".join(f"{k}: {', '.join(v)}" for k, v in split.items()))
 
     # 4. Draft — degrades to empty sections.
     drafted, llm_note, llm_ok = None, None, False
@@ -652,7 +707,12 @@ def main() -> int:
                                 images=images, url=url, url_ok=url_ok,
                                 llm_note=llm_note, lang=primary,
                                 website_text=extra, web=web, manual=manual, logo=logo,
-                                logo_source=logo_source, logo_note=logo_note, research_=res)}
+                                logo_source=logo_source, logo_note=logo_note, research_=res,
+                                candidates=candidates, fact_sources=fact_sources,
+                                rejected=rejected)}
+
+    if mismatch:
+        data[primary]["review"]["open_questions"].insert(0, mismatch)
 
     # 6. The other language: translated from it, never drafted separately.
     if llm_ok:
@@ -710,7 +770,9 @@ class _RecordSource:
 
     def source_lines(self) -> list:
         rec, res = self.rec, self.res
-        lines = [f"HubDrive database record: {rec.get('name')} (id {rec.get('id')}) — used as a lead only"]
+        lines = ([f"HubDrive database record: {rec.get('name')} (id {rec.get('id')}) — used as a lead only"]
+                 if rec.get("id") else ["No pitch deck or database record — built from the company website "
+                                        "and web research"])
         if res.article_url:
             lines.append(f"Source article: {res.article_url}")
         if res.site and res.site.ok:

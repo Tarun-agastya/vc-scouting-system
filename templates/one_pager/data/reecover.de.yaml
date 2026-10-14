@@ -12,7 +12,7 @@ name: REEcover
 website: https://www.reecover.ch/
 location: Zürich
 founded: '2023'
-team_size: k. A.
+team_size: '3'
 logo: assets/reecover/logo.png
 sections:
   loesung: >-
@@ -60,6 +60,78 @@ sources:
 - 'Logo: a logo image on the website'
 - 'Web search: https://www.linkedin.com/company/reecover'
 - 'Web search: https://axomap.com/maps/deeptech-recycling-startups'
+facts:
+  team_size:
+    value: '3'
+    reason: agreed
+    conflict: false
+    source:
+      kind: linkedin
+      url: https://www.linkedin.com/company/reecover
+      snippet: >-
+        chemistry and industrial impact, turning waste into resources for the [...] ## Employees
+        - Now: 3 ## Leadership - Maria Pujos, Co-Founder - Marie Perrin, Co-Founder [...]
+        - 2026
+  founded:
+    value: '2023'
+    reason: single
+    conflict: false
+    source:
+      kind: own_site
+      url: https://www.reecover.ch/technology
+      snippet: >-
+        About REEcover REEcover was born in 2023 in a research lab at ETH Zurich, in the scenery
+        of the Swiss mountains which yo
+  location:
+    value: Zürich
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_site
+      url: https://www.reecover.ch/technology
+      snippet: >-
+        About REEcover REEcover was born in 2023 in a research lab at ETH Zurich, in the scenery
+        of the Swiss mountains which you can see from the ETH Hönggerbe
+fact_candidates:
+  team_size:
+  - value: '3'
+    raw: 'Employees - Now: 3'
+    kind: linkedin
+    url: https://www.linkedin.com/company/reecover
+    snippet: >-
+      chemistry and industrial impact, turning waste into resources for the [...] ## Employees
+      - Now: 3 ## Leadership - Maria Pujos, Co-Founder - Marie Perrin, Co-Founder [...] -
+      2026
+    low: 3.0
+    high: 3.0
+  - value: 2–10
+    raw: 2-10 employees
+    kind: news
+    url: https://axomap.com/maps/deeptech-recycling-startups
+    snippet: >-
+      n ... 11-50 employees (LinkedIn; ~21 employees visible) ... Team size observed: 2-10
+      employees employees. REEcover Website: reecover.ch REEcover is an ETH Zurich startup
+      deve
+    low: 2.0
+    high: 10.0
+  founded:
+  - value: '2023'
+    raw: born in 2023
+    kind: own_site
+    url: https://www.reecover.ch/technology
+    snippet: >-
+      About REEcover REEcover was born in 2023 in a research lab at ETH Zurich, in the scenery
+      of the Swiss mountains which yo
+    low: 2023.0
+    high: 2023.0
+  location:
+  - value: Zurich
+    raw: 'City: Zurich'
+    kind: database
+    url: hubdrive://startup/8345fe3c-bbb1-5ee2-9f0c-c90ce4305e1a
+    snippet: >-
+      the jury and the audience. Industry: Packaging & Materials Business model: B2B City:
+      Zurich Country: Switzerland
 source_record:
   id: 8345fe3c-bbb1-5ee2-9f0c-c90ce4305e1a
   name: REEcover
@@ -83,8 +155,8 @@ review:
   status: draft
   open_questions:
   - >-
-    Team size not found in any source (deck, website, web search) — enter it in the 'Team
-    size' field (an approximate number is fine).
+    Section 'Target Group & Customers': '2026' comes only from linkedin.com, startup (third-party).
+    Check before export.
   - >-
     Images: 6 candidates were extracted to data/assets/reecover/. Pick two and enter them
     under 'visuals' as image: assets/reecover/<file> (in both language files).

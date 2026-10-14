@@ -71,6 +71,15 @@ def validate(data: dict, path: Path) -> list:
     if mehrwerte and not any(c.isdigit() for c in mehrwerte):
         problems.append(f"'{i18n.labels(lang)['sections']['mehrwerte']}' contains no number — spec requires a concrete figure")
 
+    # F6 export gate: when sources disagreed on a fact, a person must have
+    # checked it (setfact.py --confirm / "Facts checked" in the dashboard) or
+    # settled each value. A conflict nobody looked at is how Bliro's "6" shipped.
+    facts_ = data.get("facts") or {}
+    unsettled = [f for f, v in facts_.items() if isinstance(v, dict) and v.get("conflict")]
+    if unsettled and not (data.get("review") or {}).get("facts_confirmed"):
+        problems.append(f"sources disagreed on {', '.join(unsettled)} — check the facts and confirm "
+                        f"them ('Facts checked'), or settle each value, before export")
+
     visuals = data.get("visuals") or {}
     for key, _label in i18n.visuals(lang):
         slot = visuals.get(key) or {}

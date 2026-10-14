@@ -1,0 +1,117 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from 2025-07_Bytefabrik-Unternehmen-Produkt_EXTERN.pdf.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: bytefabrik_ai.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: KI-basierte Plattform für industrielle Datenanalysen
+name: ByteFabrik.AI
+website: https://bytefabrik.ai/
+location: Karlsruhe
+founded: k. A.
+team_size: k. A.
+logo: assets/bytefabrik_ai/logo.png
+sections:
+  loesung: >-
+    Bytefabrik.AI bietet eine IIoT-Anwendungsplattform zur Analyse von hochfrequenten Maschinendaten
+    und Prozessparametern. Die Lösung nutzt die Open-Source-Basis Apache StreamPipes, um Daten
+    aus verschiedenen Quellen wie SPS-Steuerungen und Sensoren zu sammeln, zu harmonisieren
+    und in Echtzeit auszuwerten. Über eine webbasierte Oberfläche können Unternehmen Anomalien
+    erkennen, die Ausbringung überwachen und KI-gestützte Analysen zur kontinuierlichen Produktionsverbesserung
+    durchführen.
+  mehrwerte: >-
+    Die Plattform ermöglicht eine signifikante Steigerung der Produktionseffizienz und Qualität.
+    In einem Kundenprojekt zur Montage von Fahrzeuggetrieben konnte die Anzahl der Nacharbeitsteile
+    durch die Nutzung der Software um mehr als 80 Prozent reduziert werden.
+  usp: >-
+    Im Gegensatz zu herkömmlichen MES-Systemen liegt der Fokus auf der direkten Verarbeitung
+    von hochfrequenten Steuerungsdaten und der Bereitstellung einer skalierbaren Dateninfrastruktur.
+    Die Plattform bietet zudem einen KI-basierten Manufacturing Analytics Copilot, der Prozessingenieure
+    bei der Identifikation kritischer Probleme unterstützt.
+  zielgruppe: >-
+    Die Zielgruppe umfasst Unternehmen im Bereich der industriellen Fertigung, insbesondere
+    solche mit komplexen Produktionslinien. Die Wirksamkeit der Lösung wird durch die Integration
+    in die Apache Software Foundation und die erfolgreiche Anwendung in der Getriebemontage
+    belegt.
+  geschaeftsmodell: >-
+    Das Unternehmen verkauft Softwarelizenzen für die Manufacturing Insights Module sowie
+    optionale Dienstleistungen für die Implementierung und Entwicklung unternehmensspezifischer
+    Erweiterungen.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: >-
+      Candidates in assets/bytefabrik_ai/: slide01_img1.jpg, slide01_img2.jpg, slide01_page.jpg,
+      slide02_img2.jpg, slide02_img4.jpg, slide02_img5.jpg … (+114 more)
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: >-
+      Candidates in assets/bytefabrik_ai/: slide01_img1.jpg, slide01_img2.jpg, slide01_page.jpg,
+      slide02_img2.jpg, slide02_img4.jpg, slide02_img5.jpg … (+114 more)
+sources:
+- 'Pitch deck: 2025-07_Bytefabrik-Unternehmen-Produkt_EXTERN.pdf (49 slides, PDF)'
+- >-
+  Content slides used: 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42,
+  44, 46, 47, 48, 49
+- 'Website: https://bytefabrik.ai/'
+- 'Logo: a logo image on the website'
+- >-
+  Web search: https://www.westcoastgermanmedia.com/unveiling-tomorrows-innovations-300-young-companies-showcase-cutting-edge-products-and-business-models-at-hannover-messe
+- >-
+  Web search: https://kit-gruenderschmiede.de/en/foundation-of-the-month-bytefabrik-ai
+- 'Web search: https://www.youtube.com/watch?v=OEA8eDsgE6c'
+- >-
+  Web search: https://www.linkedin.com/pulse/unlock-fast-eu-funding-seize-cascade-your-74zee
+- 'Web search: https://www.isolde-project.eu/node?page=2'
+- 'Web search: https://kipodcast.podigee.io/feed/mp3'
+- 'Web search: https://www.hannovermesse.de/en/side-events/speakers/index-2'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: Karlsruhe
+    reason: single
+    conflict: false
+    source:
+      kind: linkedin
+      url: https://www.linkedin.com/pulse/unlock-fast-eu-funding-seize-cascade-your-74zee
+      snippet: >-
+        our .... As a result, 10 companies received funding of up to €200,000 each. The Karlsruhe-based
+        start-up Bytefabrik.AI GmbH was selected to
+fact_candidates:
+  location:
+  - value: Karlsruhe
+    raw: Karlsruhe-based start-up
+    kind: linkedin
+    url: https://www.linkedin.com/pulse/unlock-fast-eu-funding-seize-cascade-your-74zee
+    snippet: >-
+      our .... As a result, 10 companies received funding of up to €200,000 each. The Karlsruhe-based
+      start-up Bytefabrik.AI GmbH was selected to
+review:
+  status: draft
+  open_questions:
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Images: 120 candidates were extracted to data/assets/bytefabrik_ai/. Pick two and enter
+    them under 'visuals' as image: assets/bytefabrik_ai/<file> (in both language files).
+  - >-
+    Logo taken automatically from a logo image on the website — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - >-
+    Web search added 7 third-party source(s) (2 Tavily credits). Facts from them come from
+    third parties — check them against the links under 'sources'.

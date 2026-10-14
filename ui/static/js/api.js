@@ -227,6 +227,8 @@ export const api = {
    * deck takes ~20-60s, and longer if an ingestion run is holding the GPU,
    * so this gets the same generous ceiling as the other LLM-bound calls.
    */
+  /** F6: settle a fact ({field, value}) or confirm the facts ({confirm: true}), no redraft. */
+  editOnePagerFacts: (slug, body) => post(`/onepager/${encodeURIComponent(slug)}/facts`, body),
   /** One-pagers from the HubDrive database: a background batch, one startup at a time. */
   onePagerBatch: () => get("/onepager/batch"),
   createOnePagersFromDb: (body) => post("/onepager/from-database", body),
@@ -240,7 +242,7 @@ export const api = {
   generateOnePager({ file, name, url, noLlm, force, draftLang = "de", webSearch = true,
                      paidSearch = true, location, founded, teamSize, notes, logo }) {
     const form = new FormData();
-    form.append("deck", file);
+    if (file) form.append("deck", file);
     form.append("name", name);
     if (url) form.append("url", url);
     form.append("no_llm", noLlm ? "true" : "false");
@@ -311,8 +313,8 @@ export const api = {
    * default) and show the counts before ever passing dryRun:false — an apply
    * merges records and takes a backup, so give it real headroom.
    */
-  dedupRun: (ids, { dryRun = true, includeReview = false, limit = 100 } = {}) =>
-    post("/dedup/run", { ids, dry_run: dryRun, include_review: includeReview, limit }, { timeout: 300000 }),
+  dedupRun: (ids, { dryRun = true, includeReview = true, limit = 300 } = {}) =>
+    post("/dedup/run", { ids, dry_run: dryRun, include_review: includeReview, limit }, { timeout: 900000 }),
   recheckSelected: (ids) => post("/verification/recheck-selected", { ids }),
   webVerifySelected: (ids) => post("/verification/web-verify-selected", { ids }),
 

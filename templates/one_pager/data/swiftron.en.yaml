@@ -1,0 +1,120 @@
+# GT Hub One-Pager (English) — DRAFT, generated from Swiftron_PitchDeck_DE_v4_-_Kunde.pdf.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: swiftron.de.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: B2B Transaction Foundation Model for predicting shopping carts
+name: Swiftron
+website: https://swiftron.eu/de
+location: Heilbronn
+founded: n/a
+team_size: n/a
+logo: assets/swiftron/logo.png
+sections:
+  loesung: >-
+    Swiftron offers a B2B Transaction Foundation Model based on a proprietary Transformer
+    architecture. The system uses the ALiT method to translate ERP raw data into cross-industry
+    vector spaces, thereby identifying patterns in anonymized transaction data. The model
+    calculates the exact content and timing of future shopping carts to predict orders precisely.
+  mehrwerte: >-
+    The system enables more precise prediction of shopping carts and reduces capital tied
+    up in inventory. Compared to conventional algorithms such as XGBoost, the model achieves
+    an increase in precision and recall of 800% over the industry standard.
+  usp: >-
+    Unlike conventional approaches that only analyze data in isolated tables, Swiftron learns
+    the behavior of entire markets through semantic product geometry. The architecture is
+    independent of US technologies, works with anonymized data, and enables integration into
+    existing tools within 30 minutes.
+  zielgruppe: >-
+    The target group includes companies in the B2B sector, especially SMEs with complex product
+    ranges. The validation of the model was carried out through joint academic projects and
+    business case studies as well as an exclusive validation partnership with companies from
+    non-competing industries.
+  geschaeftsmodell: >-
+    Swiftron sells the algorithmic engine as a prediction model, while the individual integration
+    into the customer's existing IT systems is carried out by external IT service providers.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    placeholder: >-
+      Candidates in assets/swiftron/: slide01_img1.jpg, slide01_page.jpg, slide02_img1.jpg,
+      slide02_img2.jpg, slide02_page.jpg, slide03_img1.jpg … (+40 more)
+  visual_how_it_works:
+    label: How the Solution Works
+    placeholder: >-
+      Candidates in assets/swiftron/: slide01_img1.jpg, slide01_page.jpg, slide02_img1.jpg,
+      slide02_img2.jpg, slide02_page.jpg, slide03_img1.jpg … (+40 more)
+sources:
+- 'Pitch deck: Swiftron_PitchDeck_DE_v4_-_Kunde.pdf (9 slides, PDF)'
+- 'Content slides used: 1, 2, 3, 4, 5, 6, 7, 8, 9'
+- 'Website: https://swiftron.eu/de'
+- 'Logo: the website''s apple-touch-icon'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: Heilbronn
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://swiftron.eu/de/legal_notice
+      snippet: >-
+        Angaben gemäß § 5 TMG: Gartenstraße 37 74072 Heilbronn Deutschland Vertreten durch
+        Geschäftsführer: Pit Ogermann Kontakt Telefon: +49-
+fact_candidates:
+  location:
+  - value: Heilbronn
+    raw: 74072 Heilbronn
+    kind: own_imprint
+    url: https://swiftron.eu/de/legal_notice
+    snippet: >-
+      Angaben gemäß § 5 TMG: Gartenstraße 37 74072 Heilbronn Deutschland Vertreten durch Geschäftsführer:
+      Pit Ogermann Kontakt Telefon: +49-
+  - value: Heilbronn
+    raw: 74072 Heilbronn
+    kind: own_imprint
+    url: https://swiftron.eu/fr/legal_notice
+    snippet: >-
+      es à l'article 5 de la TMG (loi allemande sur les télémédias) : Gartenstraße 37 74072
+      Heilbronn Allemagne Représenté par Directeur général (Geschäftsführer) : Pit Ogermann
+      Coo
+sources_rejected:
+- url: https://www.vdi-wissensforum.de/smartai/programm
+  reason: >-
+    names the company but none of its identity anchors (domain swiftron.eu; cities heilbronn;
+    words bestell, conform, contenu, daten, erstell, folie, geschäf, heilbro) — probably another
+    company with the same name, or a listing
+- url: >-
+    https://www.linkedin.com/posts/gitta-kutyniok-2606b215_ai-startups-entrepreneurship-activity-7457309106484379648-fNCl
+  reason: >-
+    names the company but none of its identity anchors (domain swiftron.eu; cities heilbronn;
+    words bestell, conform, contenu, daten, erstell, folie, geschäf, heilbro) — probably another
+    company with the same name, or a listing
+review:
+  status: draft
+  open_questions:
+  - Translated automatically from the Deutsch version — read it through before use.
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Images: 46 candidates were extracted to data/assets/swiftron/. Pick two and enter them
+    under 'visuals' as image: assets/swiftron/<file> (in both language files).
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - Web search found nothing clearly about Swiftron (2 Tavily credits).

@@ -7,36 +7,37 @@
 lang: en
 meta:
   page_label: Matchmaking Startups
-claim: AI assistant for automating sales workflows
+claim: AI platform for automating field sales processes
 name: Bliro
 website: https://www.bliro.io/
 location: Munich
 founded: '2022'
-team_size: '6'
+team_size: approx. 28
 logo: assets/bliro/logo.png
 sections:
   loesung: >-
-    Bliro offers an AI assistant for sales representatives that automates the entire workflow
-    from preparation to follow-up of customer appointments. The solution integrates into existing
-    CRM systems and enables the creation of visit reports, calendar maintenance, and sending
-    follow-up emails via voice. Additionally, online and on-site meetings are transcribed
-    in real-time and the corresponding data is automatically transferred to the CRM fields.
+    Bliro offers an AI platform for B2B field sales teams that automates the entire workflow
+    from preparation to follow-up of customer appointments. Through specialized voice agents
+    (Vicky and Tim), sales employees can receive briefings before appointments, submit debriefings
+    after the conversation, and dictate CRM entries as well as follow-up emails by voice.
+    The solution integrates natively into systems such as Salesforce, HubSpot, Microsoft Dynamics
+    365, and SAP.
   mehrwerte: >-
-    The use of the platform saves sales representatives an average of 6 to 8 hours per week.
-    Furthermore, the automation leads to an increase in the conversion rate by 22% and an
-    increase in the deal value by 11%.
+    The use of the platform saves sales employees an average of 6 to 8 hours per week. In
+    addition, customers report an increase in the conversion rate by 22% and an increase in
+    the deal value by 11%.
   usp: >-
-    In contrast to conventional solutions, Bliro offers seamless integration into systems
-    such as SAP or Salesforce without a complex IT project. The platform also enables autonomous,
-    anonymous coaching based on playbooks, which functions without physical accompaniment
-    or monitoring of the employees.
+    Unlike many competitors, Bliro combines proactive voice agents for voice control with
+    automatic live transcription in a single platform. Furthermore, no meeting bot is added
+    as a participant and no audio or video files are stored, making the solution particularly
+    data-friendly.
   zielgruppe: >-
-    The target group includes companies in the fields of B2B sales, recruiting, and customer
-    service. Confirmed customers include well-known companies such as igus, Telefónica, LANXESS,
-    and Stepstone.
+    The target group includes B2B field sales teams in industries with high CRM demand such
+    as sales, recruiting, and customer service. Existing customers include companies such
+    as igus, Telefónica, LANXESS, and Stepstone.
   geschaeftsmodell: >-
-    The company operates as a B2B software provider (SaaS) and sells its AI-powered sales
-    solution to companies in the business and productivity software sector.
+    Bliro acts as a B2B software provider (SaaS) and sells its AI platform for the automation
+    of sales processes and CRM maintenance.
 visuals:
   visual_solution:
     label: Visualisation of the Solution
@@ -51,13 +52,151 @@ sources:
   HubDrive database record: Bliro (id 85fd66e7-6c58-5a50-9199-a34ce410d273) — used as a lead
   only
 - >-
-  Website pages read: https://www.bliro.io/de, https://www.bliro.io/de/imprint, https://www.bliro.io/de/solutions/vertriebsleiter,
-  https://www.bliro.io/de/solutions/aussendienst, https://www.bliro.io/de/solutions/digitaler-vertrieb
+  Website pages read: https://www.bliro.io/de, https://www.bliro.io/de/imprint, https://www.bliro.io/de/fakten,
+  https://www.bliro.io/en/facts
 - 'Website: https://www.bliro.io/'
 - 'Logo: the website''s apple-touch-icon'
 - 'Web search: https://www.cbinsights.com/company/bliro'
 - 'Web search: https://www.linkedin.com/company/bliro-io'
 - 'Web search: https://pitchbook.com/profiles/company/510213-34'
+facts:
+  team_size:
+    value: ca. 28
+    reason: outranks
+    conflict: true
+    source:
+      kind: linkedin
+      url: https://www.linkedin.com/company/bliro-io
+      snippet: >-
+        Bliro - LinkedIn. ## Employees - Now: 28 ## Leadership - Maurice Schweitzer, Co-Founder
+        and CEO - Martin Thoma, CTO and
+    alternatives:
+    - value: '6'
+      kind: aggregator
+      url: https://pitchbook.com/profiles/company/510213-34
+    - value: 1–10
+      kind: database
+      url: hubdrive://startup/85fd66e7-6c58-5a50-9199-a34ce410d273
+  founded:
+    value: '2022'
+    reason: agreed
+    conflict: false
+    source:
+      kind: aggregator
+      url: https://www.cbinsights.com/company/bliro
+      snippet: >-
+        mmunication, automate repetitive tasks, and enhance decision-making. Meet Bliro Founded
+        in 2022 by Martin Thoma [...] When was Bliro founded? Bliro was founded in 2022. Where
+  location:
+    value: München
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://www.bliro.io/de/imprint
+      snippet: >-
+        bliro GmbH Schellingstraße 112 80798 München Handelsregister: HRB274887 Martin Thoma
+        Maurice Schweitzer +49 1588 8368727 hel
+fact_candidates:
+  team_size:
+  - value: 1–10
+    raw: 'Employees: 1-10'
+    kind: database
+    url: hubdrive://startup/85fd66e7-6c58-5a50-9199-a34ce410d273
+    snippet: >-
+      . Industry: B2B SaaS & Enterprise Software Business model: B2B Country: Germany Employees:
+      1-10 Funding stage: Growth-Stage
+    low: 1.0
+    high: 10.0
+  - value: '28'
+    raw: 'Employees - Now: 28'
+    kind: linkedin
+    url: https://www.linkedin.com/company/bliro-io
+    snippet: >-
+      Bliro - LinkedIn. ## Employees - Now: 28 ## Leadership - Maurice Schweitzer, Co-Founder
+      and CEO - Martin Thoma, CTO and
+    low: 28.0
+    high: 28.0
+  - value: '6'
+    raw: 6 total employees
+    kind: aggregator
+    url: https://pitchbook.com/profiles/company/510213-34
+    snippet: >-
+      o is headquartered in Munich, Germany. ### What is the size of bliro? bliro has 6 total
+      employees. ### What industry is bliro in? bliro’s primary industry is Business/Productivi
+    low: 6.0
+    high: 6.0
+  founded:
+  - value: '2022'
+    raw: Founded in 2022
+    kind: database
+    url: hubdrive://startup/85fd66e7-6c58-5a50-9199-a34ce410d273
+    snippet: >-
+      tegrates with various CRM systems and is DSGVO, ISO 27001, and SOC 2 certified. Founded
+      in 2022, Bliro has over 2,000 clients, including igus, Telefónica, LANXESS, and Stepsto
+    low: 2022.0
+    high: 2022.0
+  - value: '2022'
+    raw: Founded in 2022
+    kind: aggregator
+    url: https://www.cbinsights.com/company/bliro
+    snippet: >-
+      mmunication, automate repetitive tasks, and enhance decision-making. Meet Bliro Founded
+      in 2022 by Martin Thoma [...] When was Bliro founded? Bliro was founded in 2022. Where
+    low: 2022.0
+    high: 2022.0
+  - value: '2022'
+    raw: founded in 2022
+    kind: aggregator
+    url: https://pitchbook.com/profiles/company/510213-34
+    snippet: >-
+      iro 2026 Company Profile: Valuation, Funding & Investors | PitchBook. bliro was founded
+      in 2022. ### Where is bliro headquartered? bliro is headquartered in Munich, Germany.
+      #
+    low: 2022.0
+    high: 2022.0
+  location:
+  - value: München
+    raw: 80798 München
+    kind: own_imprint
+    url: https://www.bliro.io/de/imprint
+    snippet: >-
+      bliro GmbH Schellingstraße 112 80798 München Handelsregister: HRB274887 Martin Thoma
+      Maurice Schweitzer +49 1588 8368727 hel
+  - value: Munich
+    raw: based in Munich
+    kind: aggregator
+    url: https://www.cbinsights.com/company/bliro
+    snippet: >-
+      as sales, recruiting, and customer care centers. It was founded in 2022 and is based
+      in Munich, Germany. Headquarters Location Expert Collections containing Bliro Expert
+      Coll
+  - value: Munich
+    raw: 'Headquarters: Munich'
+    kind: linkedin
+    url: https://www.linkedin.com/company/bliro-io
+    snippet: >-
+      LinkedIn: · 1,927 followers Industry: Software Development Type: Privately Held Headquarters:
+      Munich, Germany Social Profiles: New Joiner Alert! 🚀 We're excited to welcome Nick Thu
+  - value: Munich
+    raw: headquartered in Munich
+    kind: aggregator
+    url: https://pitchbook.com/profiles/company/510213-34
+    snippet: >-
+      itchBook. bliro was founded in 2022. ### Where is bliro headquartered? bliro is headquartered
+      in Munich, Germany. ### What is the size of bliro? bliro has 6 total employees. ###
+      What
+  funding_total:
+  - value: USD 2.93M
+    raw: raised a total of $2.93M.
+    kind: aggregator
+    url: https://www.cbinsights.com/company/bliro
+    snippet: >-
+      round? Bliro's latest funding round is Seed VC. How much did Bliro raise? Bliro raised
+      a total of $2.93M. Who are the investors of Bliro? Investors of Bliro include Rockstart,
+      468 Capita
+    low: 2930000.0
+    high: 2930000.0
 source_record:
   id: 85fd66e7-6c58-5a50-9199-a34ce410d273
   name: Bliro
@@ -72,7 +211,7 @@ research:
   - location
   - team
   missing: []
-  website_found_via: an earlier run
+  website_found_via: your input
   searches:
     paid: 0
     cached: 1
@@ -82,9 +221,14 @@ review:
   open_questions:
   - Translated automatically from the Deutsch version — read it through before use.
   - >-
-    Section 'Benefits & Performance': figure(s) not in the deck: 6 (from a web search result
-    — third-party), 8 (from a web search result — third-party), 22 (from a web search result
-    — third-party), 11 (from a web search result — third-party). Check before use.
+    Team size: sources disagree — printed 'ca. 28' from LinkedIn, linkedin.com, the highest-ranked
+    source. Others say: 6 (an investor database (often outdated), pitchbook.com); 1–10 (the
+    HubDrive database record, startup). Confirm, or enter the right value in the 'Team size'
+    field.
+  - >-
+    Section 'Benefits & Performance': '6' comes only from linkedin.com (third-party); '8'
+    comes only from linkedin.com (third-party); '22' comes only from linkedin.com (third-party);
+    '11' comes only from linkedin.com (third-party). Check before export.
   - >-
     Images: 5 candidates were extracted to data/assets/bliro/. Pick two and enter them under
     'visuals' as image: assets/bliro/<file> (in both language files).
