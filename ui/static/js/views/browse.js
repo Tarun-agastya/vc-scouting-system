@@ -269,7 +269,7 @@ export default {
       // Deduplicate panel. `scope` is "all" or "selected"; `plan` is the last
       // dry-run for exactly the current scope+options (cleared when either
       // changes, so a stale preview can never be applied).
-      dedup: { open: false, scope: "all", includeReview: false, plan: null, busy: false, result: null },
+      dedup: { open: false, scope: "all", includeReview: true, plan: null, busy: false, result: null },
       selectedIds: new Set(), // Phase Q2/Q3: row-checkbox selection, shared by bulk verify/recheck + bulk interest marking
     };
 
@@ -371,8 +371,8 @@ export default {
             </div>
             <label class="row" style="gap:6px;cursor:pointer;font-size:12.5px">
               <input type="checkbox" id="dd-review" ${d.includeReview ? "checked" : ""}>
-              <span>Also queue the ones I can't merge automatically for review
-                <span class="dim">(near-name matches, and same-name pairs that conflict — adds to the Review Inbox)</span></span></label>
+              <span>Send the unclear ones to <strong>Review Inbox → 🔗 Duplicates</strong>
+                <span class="dim">(same name but two websites or cities, near-names like “Aisel” / “Aisel Health”) — each says why it wasn't merged</span></span></label>
 
             <div class="row" style="gap:8px">
               <button class="btn" id="dd-preview" ${d.busy ? "disabled" : ""}>${d.busy && !p ? "Scanning…" : "Preview"}</button>
@@ -392,9 +392,9 @@ export default {
                   ${p.merge_count > p.merge_preview.length ? `<div class="dim" style="font-size:12px">…and ${p.merge_count - p.merge_preview.length} more</div>` : ""}</div>` : ""}
                 <div class="row wrap" style="gap:10px;align-items:center">
                   <button class="btn btn--primary" id="dd-apply" ${d.busy || (!p.merge_count && !(d.includeReview && (p.near_count || heldTotal))) ? "disabled" : ""}>
-                    ${d.busy ? "Working…" : p.merge_count ? `Merge ${Math.min(p.merge_count, 100)} pair${Math.min(p.merge_count, 100) === 1 ? "" : "s"}${d.includeReview ? " + queue the rest" : ""}` : "Queue for review"}</button>
+                    ${d.busy ? "Working…" : p.merge_count ? `Merge ${Math.min(p.merge_count, 300)} pair${Math.min(p.merge_count, 300) === 1 ? "" : "s"}${d.includeReview ? " + queue the rest" : ""}` : "Queue for review"}</button>
                   <span class="dim" style="font-size:11.5px">Takes a backup first. Every merge can be undone (Review Inbox → Recent merges).
-                    ${p.merge_count > 100 ? "Up to 100 per click — run it again for the rest." : ""}</span>
+                    ${p.merge_count > 300 ? "Up to 300 per click — run it again for the rest." : ""}</span>
                 </div>
               </div>` : ""}
 
@@ -423,7 +423,7 @@ export default {
       if (d.busy) return;
       const p = d.plan;
       if (!dryRun && !confirmAction(
-        `Merge ${Math.min(p.merge_count, 100)} duplicate pair${p.merge_count === 1 ? "" : "s"}` +
+        `Merge ${Math.min(p.merge_count, 300)} duplicate pair${p.merge_count === 1 ? "" : "s"}` +
         `${d.scope === "selected" ? " (duplicates of your selected records)" : " across the whole database"}?\n\n` +
         `A backup is taken first and every merge can be undone from the Review Inbox.`)) return;
       d.busy = true; d.result = null;

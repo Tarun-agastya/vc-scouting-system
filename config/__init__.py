@@ -285,6 +285,9 @@ class Settings(BaseSettings):
     # Also refuses to run without a fresh backup, regardless of this flag.
     auto_merge_enabled: bool = False
     auto_merge_nightly_limit: int = 50
+    # Whole-database identical-name sweep after auto_merge (7 Oct 2026): the
+    # Deduplicate button's rule, run nightly. Merges per night (each re-embeds).
+    dedup_sweep_nightly_limit: int = 150
 
     # A4: a field earns auto-apply of a high-confidence model pick only when
     # humans have agreed with that field's picks this often, over this many

@@ -759,6 +759,13 @@ async def list_startups(
             if priority_industries else literal(0)
         )
         priority_score = priority_score + case((Startup.business_model == "B2B", 1), else_=0)
+        # Region (owner, 7 Oct 2026): DACH is the top priority, then the EU.
+        from sqlalchemy import func as _f
+        from processing import scope as _scope
+        _country = _f.lower(_f.coalesce(Startup.country, ""))
+        priority_score = priority_score + case(
+            (_country.in_(sorted(_scope.DACH | {"österreich"})), 2),
+            (_country.in_(sorted(_scope.EU)), 1), else_=0)
         priority_score = priority_score + case((Startup.is_gmbh.is_(True), 1), else_=0)
         startups = (
             query.order_by(priority_score.desc(), Startup.enrichment_score.desc(),

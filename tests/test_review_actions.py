@@ -39,7 +39,7 @@ def test_record_rejection_field_update_suppresses_every_proposed_field(make, db)
 
 def test_record_rejection_duplicate_records_known_different(make, db):
     r1, _ = make("Actions Dup A", website="pytest-actions-dupa.com", city="Paris")
-    r2, _ = make("Actions Dup B", website="pytest-actions-dupb.com", city="Tokyo")
+    r2, _ = make("Actions Dup B", website="pytest-actions-dupb.com", city="Lisbon")
     rev = DuplicateReview(
         review_type="possible_duplicate", master_id=r1, master_name="PYTEST Actions Dup A",
         incoming_id=r2, incoming_name="PYTEST Actions Dup B",

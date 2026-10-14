@@ -108,6 +108,8 @@ def plan(db, ids=None, include_review: bool = False) -> dict:
                     held_pairs.append({"keeper": keeper.name, "other": m.name, "why": why})
 
     near = _near_pairs(db, rows, by_name, in_scope)
+    seen_near = {frozenset((a.id, b.id)) for a, b, _ in near}
+    near += [t for t in _contained_pairs(db, by_name, in_scope) if frozenset((t[0].id, t[1].id)) not in seen_near]
 
     return {
         "scope": "selected" if scope_ids is not None else "all",
@@ -147,6 +149,55 @@ def _near_pairs(db, rows, by_name, in_scope):
                 continue
             out.append((ra, rb, float(matrix[i][j])))
     out.sort(key=lambda t: -t[2])
+    return out
+
+
+# One name inside the other: "Aisot" / "Aisot Technologies", "Alqem" /
+# "Deeptech Alqem". Fuzzy whole-name similarity scores these too low (the
+# extra word dilutes it), so the near-name pass never queued them (7 Oct 2026).
+# Never merged — queued, because the pattern also covers different companies
+# ("Allianz" / "GovTech Allianz"). A shorter name that is just a generic word
+# is skipped: such a record ("accelerator", "blockchain") is itself the problem.
+_GENERIC_NAMES = set("""
+accelerator accelerators blockchain startup startups exist happy gate blocks digital health energy
+mobility robotics labs lab capital ventures partners invest investment fund foundation hub campus
+innovation innovations network group holding ai tech technologies solutions systems consulting
+govtech defencetech fintech healthtech climatetech greentech proptech edtech insurtech biotech
+allgäu bayern munich münchen berlin germany deutschland europe schweiz switzerland
+""".split())
+CONTAINED_SCORE = 85.0          # shown as 0.85 similarity; below every fuzzy near pair
+
+
+def _contained_pairs(db, by_name, in_scope):
+    from collections import defaultdict
+
+    names = sorted(by_name)
+    by_first, by_last = defaultdict(list), defaultdict(list)
+    for n in names:
+        t = n.split()
+        by_first[t[0]].append(n)
+        by_last[t[-1]].append(n)
+    out, seen = [], set()
+    for n in names:
+        t = n.split()
+        if len(n.replace(" ", "")) < 4 or n in _GENERIC_NAMES:
+            continue
+        for other in by_first[t[0]] + by_last[t[-1]]:
+            o = other.split()
+            if other == n or len(o) <= len(t) or len(o) - len(t) > 2:
+                continue
+            if not (o[:len(t)] == t or o[-len(t):] == t):
+                continue
+            if not (any(in_scope(r) for r in by_name[n]) or any(in_scope(r) for r in by_name[other])):
+                continue
+            key = (n, other)
+            if key in seen:
+                continue
+            seen.add(key)
+            ra, rb = _oldest(by_name[n]), _oldest(by_name[other])
+            if _pair_blocked(db, ra, rb) or _existing_pending_review(db, ra, rb):
+                continue
+            out.append((ra, rb, CONTAINED_SCORE))
     return out
 
 
@@ -234,7 +285,11 @@ def run(ids=None, *, apply: bool = False, include_review: bool = False, limit: i
                 if not why.startswith("a person"):
                     staged += _stage_review(db, keeper, other, {"name_similarity": 1.0, "held_because": why}, 1.0)
             for a, b_, score in near[:limit]:
-                staged += _stage_review(db, a, b_, {"name_similarity": round(score / 100, 3)}, score / 100)
+                ev = {"name_similarity": round(score / 100, 3)}
+                if score == CONTAINED_SCORE:
+                    ev["held_because"] = (f"one name contains the other (“{a.name}” / “{b_.name}”) — "
+                                          f"often the same company with a longer legal or product name")
+                staged += _stage_review(db, a, b_, ev, score / 100)
             db.commit()
             p["staged_reviews"] = staged
         return p

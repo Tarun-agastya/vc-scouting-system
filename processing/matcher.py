@@ -399,6 +399,7 @@ def build_match_report(startup: dict, db, incoming_vector: Optional[List[float]]
     # here is non-destructive: it takes the exact_same_record path (fills
     # applied, conflicts staged as field_update), nothing inserted or deleted.
     normalized_in = normalize_company_name(name)
+    refused = None                      # (row, why) — identical name, rule said "not sure"
     if normalized_in:
         from processing.auto_merge import same_entity
         for row in (db.query(Startup)
@@ -411,6 +412,25 @@ def build_match_report(startup: dict, db, incoming_vector: Optional[List[float]]
                                     extract_domain(row.website or "") == idomain)
                 return MatchReport("exact_same_record", str(row.id), row.name, 1.0,
                                    "low", ev, f"same entity by rule: {why}")
+            if refused is None:
+                refused = (row, why)
+
+    # 7 Oct 2026: an IDENTICAL name the rule won't merge used to fall through to
+    # the fuzzy layers below — which can miss it entirely (vector blocking) and
+    # return no_match, inserting a silent duplicate with no review. Attio (one
+    # copy with attio.com, one without) and BLP Digital were created that way
+    # on 5 Oct. An identical name is ALWAYS at least a possible duplicate: a
+    # person decides, unless they already said "different company".
+    if refused is not None:
+        # (A "different company" mark is honoured by storage, which checks
+        # SuppressedMatch once the incoming record has an id.)
+        row, why = refused
+        _, ev = _score_pair(startup, row, 1.0,
+                            domain_match=bool(idomain) and
+                            extract_domain(row.website or "") == idomain)
+        ev = {**ev, "identical_name": True, "held_because": why}
+        return MatchReport("possible_duplicate", str(row.id), row.name, 1.0,
+                           "high", ev, f"identical name, not merged automatically: {why}")
 
     # ── Run all layers: block → score every candidate → best ─────────────────
     candidates = _block_candidates(startup, incoming_vector, db)

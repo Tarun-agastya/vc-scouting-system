@@ -284,7 +284,7 @@ def test_report_only_writes_reasoning_but_closes_nothing(make, db, monkeypatch):
 
 def test_duplicate_apply_suppresses_different_company(make, db, monkeypatch):
     r1, _ = make("Resolver Dup A", website="pytest-resolver-dupa.com", city="Paris")
-    r2, _ = make("Resolver Dup B", website="pytest-resolver-dupb.com", city="Tokyo")
+    r2, _ = make("Resolver Dup B", website="pytest-resolver-dupb.com", city="Lisbon")
     rev = DuplicateReview(
         review_type="possible_duplicate", master_id=r1, master_name="PYTEST Resolver Dup A",
         incoming_id=r2, incoming_name="PYTEST Resolver Dup B",

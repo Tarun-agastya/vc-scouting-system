@@ -318,7 +318,13 @@ async def review_counts(status: str = Query("pending"), db: Session = Depends(ge
         .all()
     )
     by_risk = {level or "none": n for level, n in rows}
-    return {"total": sum(by_risk.values()), "by_risk_level": by_risk}
+    by_type = dict(
+        db.query(DuplicateReview.review_type, func.count())
+        .filter(DuplicateReview.status == status)
+        .group_by(DuplicateReview.review_type)
+        .all()
+    )
+    return {"total": sum(by_risk.values()), "by_risk_level": by_risk, "by_review_type": by_type}
 
 
 @router.get("/resolver/last-run")

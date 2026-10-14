@@ -63,6 +63,7 @@ export default {
       <div class="stack">
         <div id="resolver-card"></div>
         <div class="kpis" id="counts"></div>
+        <div class="row wrap" id="type-tabs" style="gap:6px"></div>
         <div class="card">
           <div class="row wrap" style="gap:8px">
             <input class="input" id="f-q" placeholder="Filter by company…" style="max-width:200px" value="${esc(state.q)}">
@@ -112,7 +113,28 @@ export default {
 
     // Any filter change starts back at the first page — an offset from the
     // old filter's result set is meaningless against a new one.
-    function resetAndLoad() { state.offset = 0; loadList(); }
+    function resetAndLoad() { state.offset = 0; loadList(); renderTabs(); }
+
+    /* Sections (7 Oct 2026): duplicates get their own place, not a filter
+       option buried in a dropdown — the unclear identical-name pairs the
+       Deduplicate sweep holds back land here, each saying why. */
+    const tabsEl = el.querySelector("#type-tabs");
+    state.typeCounts = state.typeCounts || {};
+    function renderTabs() {
+      const c = state.typeCounts;
+      const tabs = [["", "Everything", Object.values(c).reduce((a, b) => a + b, 0)],
+                    ["possible_duplicate", "🔗 Duplicates", c.possible_duplicate || 0],
+                    ["field_update", "Field changes", c.field_update || 0],
+                    ["anomaly", "⚠️ Anomalies", c.anomaly || 0]];
+      tabsEl.innerHTML = tabs.map(([t, label, n]) => `
+        <button class="btn btn--sm ${state.type === t ? "btn--primary" : "btn--ghost"}" data-tab="${t}">
+          ${label} <span class="chip" style="margin-left:4px">${n}</span></button>`).join("");
+      tabsEl.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
+        state.type = b.dataset.tab;
+        el.querySelector("#f-type").value = state.type;
+        resetAndLoad();
+      }));
+    }
 
     el.querySelector("#f-status").addEventListener("change", (e) => { state.status = e.target.value; resetAndLoad(); });
     el.querySelector("#f-type").addEventListener("change", (e) => { state.type = e.target.value; resetAndLoad(); });
@@ -235,6 +257,8 @@ export default {
         // (which already used the true count.count()).
         const counts = await api.reviewCounts("pending");
         const c = counts.by_risk_level || {};
+        state.typeCounts = counts.by_review_type || {};
+        renderTabs();
         // Phase Y: also surface "N startups / M changes" so the grouped view's
         // count doesn't look contradictory next to the flat pending total.
         let groupsKpi = "";
@@ -1022,6 +1046,12 @@ export default {
               <div class="dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">${explanationLabel}</div>
               <div style="font-size:13px;line-height:1.5">${esc(explanation)}</div>
             </div>` : `<div class="dim" style="font-size:12px">No AI explanation yet — added nightly at 02:00</div>`}
+
+          ${rawEvidence.held_because ? `
+            <div class="card" style="border-color:var(--warning)">
+              <div class="dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Why this wasn't merged automatically</div>
+              <div style="font-size:13px;line-height:1.5">${/contains the other/.test(rawEvidence.held_because) ? "" : "Same name, but "}${esc(rawEvidence.held_because)}. Decide: merge if it is one company, keep separate if not.</div>
+            </div>` : ""}
 
           ${bodyHtml}
 

@@ -71,8 +71,12 @@ def test_apply_merges_into_the_oldest_and_leaves_an_undoable_snapshot(make, db):
         assert survivors == [ids[0]]                       # the OLDEST survives
         snaps = db.query(MergeSnapshot).filter(MergeSnapshot.keeper_id == ids[0]).all()
         assert len(snaps) == 2 and all(s.loser_row for s in snaps)
-        review = db.query(DuplicateReview).filter(DuplicateReview.master_id == ids[0]).first()
-        assert review.status == "approved" and review.evidence["auto_merge"]["via"] == "dedup-button"
+        # Several reviews name the keeper (one per merge, plus any the ingest
+        # staged) — `.first()` without ORDER BY made this test flaky (7 Oct 2026).
+        reviews = db.query(DuplicateReview).filter(DuplicateReview.master_id == ids[0]).all()
+        by_button = [r for r in reviews
+                     if r.status == "approved" and (r.evidence or {}).get("auto_merge", {}).get("via") == "dedup-button"]
+        assert len(by_button) == 2
     finally:
         _cleanup(db, ids)
 
@@ -123,12 +127,14 @@ def test_held_and_near_pairs_are_only_queued_when_asked(make, db):
     plain = dedup_run.run([a, b], apply=True, include_review=False)
     assert plain["near_count"] >= 1 and "staged_reviews" not in plain
     db.expire_all()
-    assert db.query(DuplicateReview).filter(DuplicateReview.source == "dedup_run").count() == 0
+    mine = (DuplicateReview.master_id.in_([a, b])) | (DuplicateReview.incoming_id.in_([a, b]))
+    # Scoped to this pair: the live database holds real cleanup reviews too.
+    assert db.query(DuplicateReview).filter(DuplicateReview.source == "dedup_run", mine).count() == 0
 
     asked = dedup_run.run([a, b], apply=True, include_review=True)
     assert asked["staged_reviews"] >= 1
     db.expire_all()
-    assert db.query(DuplicateReview).filter(DuplicateReview.source == "dedup_run").count() >= 1
+    assert db.query(DuplicateReview).filter(DuplicateReview.source == "dedup_run", mine).count() >= 1
     assert db.query(Startup).filter(Startup.id.in_([a, b])).count() == 2      # near names are NEVER merged
     # asking twice must not stack duplicate reviews
     again = dedup_run.run([a, b], apply=True, include_review=True)
@@ -165,3 +171,35 @@ def test_endpoint_defaults_to_a_dry_run_and_rejects_an_empty_selection(make, db)
     with pytest.raises(HTTPException) as e:
         asyncio.run(D.run_dedup(D.DedupRunRequest(ids=[])))
     assert e.value.status_code == 400
+
+
+def test_one_name_inside_the_other_is_queued_never_merged(make, db):
+    """'Aisot' / 'Aisot Technologies' (7 Oct 2026): whole-name fuzzy similarity
+    is too low, so these were never queued. Now queued for a person — not merged,
+    since 'Allianz' / 'GovTech Allianz' has the same shape."""
+    a, _ = make("Contained Zyxo", source_url=PAGE + "c1")
+    b, _ = make("Contained Zyxo Technologies", source_url=PAGE + "c2")
+    ids = [a, b]
+    for rid in ids:                                       # ignore anything the matcher staged itself
+        db.query(DuplicateReview).filter(DuplicateReview.master_id == rid).delete()
+    db.commit()
+    try:
+        p = dedup_run.plan(db, ids)
+        assert p["merge_count"] == 0
+        assert any({x["a"], x["b"]} == {db.query(Startup).get(a).name, db.query(Startup).get(b).name}
+                   for x in p["near_preview"])
+        r = dedup_run.run(ids, apply=True, include_review=True)
+        assert r["merged"] == 0 and r["staged_reviews"] >= 1
+        rev = db.query(DuplicateReview).filter(DuplicateReview.status == "pending",
+                                               DuplicateReview.master_id.in_(ids),
+                                               DuplicateReview.incoming_id.in_(ids)).first()
+        assert rev is not None and "contains the other" in (rev.evidence or {}).get("held_because", "")
+        db.expire_all()
+        assert db.query(Startup).filter(Startup.id.in_(ids)).count() == 2
+    finally:
+        _cleanup(db, ids)
+
+
+def test_a_generic_word_is_not_paired_with_every_name_containing_it():
+    from processing.dedup_run import _GENERIC_NAMES
+    assert {"accelerator", "blockchain", "allgäu"} <= _GENERIC_NAMES

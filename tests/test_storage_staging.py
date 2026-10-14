@@ -147,7 +147,7 @@ def test_shared_domain_not_merged(make, db):
     # two different companies on the same multi-tenant domain must stay separate
     r1, s1 = make("Shared Foods", website="linkedin.com/company/pytest-a", city="Paris",
                   description="vegan meal kits delivered weekly to homes")
-    r2, s2 = make("Shared Robots", website="linkedin.com/company/pytest-b", city="Tokyo",
+    r2, s2 = make("Shared Robots", website="linkedin.com/company/pytest-b", city="Lisbon",
                   description="industrial welding robots for automotive factories")
     assert r1 != r2                      # not merged
     assert s2 in ("new_master", "staged_anomaly", "staged_duplicate")
@@ -311,6 +311,25 @@ def test_same_name_conflicting_city_is_not_collapsed(make, db):
                   description="widget maker")
     rid2, status2 = make("Stage CityClash", city="Hamburg", description="widget maker")
     assert rid2 != rid or status2 == "staged_update"   # never silently absorbed as a no-op
+
+
+def test_identical_name_the_rule_wont_merge_is_always_a_review_never_silent(make, db):
+    """
+    7 Oct 2026: an identical name that same_entity refuses (here: one copy has a
+    website, the other none, and nothing else agrees — Attio's shape) used to
+    fall through to fuzzy matching, which could return no_match and insert a
+    second record with NO review. Attio and BLP Digital were duplicated that way.
+    It must now always reach a person as a possible duplicate.
+    """
+    rid, _ = make("Stage Attiolike", website="pytest-stage-attiolike.com", country="France",
+                  description="CRM for startups", source_url="https://pytest/feed-a")
+    rid2, status2 = make("Stage Attiolike", description="an AI-native CRM platform",
+                         source_url="https://pytest/feed-b")      # another page, nothing else agrees
+    assert rid2 != rid
+    assert status2 in ("staged_duplicate", "staged_anomaly")
+    rev = db.query(DuplicateReview).filter(DuplicateReview.master_id == rid,
+                                           DuplicateReview.review_type == "possible_duplicate").first()
+    assert rev is not None and (rev.evidence or {}).get("held_because")
 
 
 # ── sub_industry is never staged (30 Sep owner decision) ────────────────────

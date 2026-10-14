@@ -144,6 +144,23 @@ async def lifespan(app: FastAPI):
                 m.pop("_pairs", None)
                 record_resolver_run("auto_merge", m, t0)
                 logger.info(f"[AutoMerge] nightly: {m}")
+
+                # 7 Oct 2026: auto_merge_pending only sees pairs that already
+                # HAVE a pending review — and most duplicates never got one, so
+                # 173 identical-name groups (217 surplus records) piled up while
+                # it reported "eligible: 0". Sweep the whole database with the
+                # Deduplicate button's own rule: safe pairs merged (snapshot,
+                # undoable), the unclear ones queued as duplicate reviews.
+                from processing import dedup_run
+                t1 = _dt.utcnow()
+                sweep = await _aio.get_event_loop().run_in_executor(
+                    None, lambda: dedup_run.run(apply=True, include_review=True,
+                                                limit=settings.dedup_sweep_nightly_limit))
+                sweep = {k: v for k, v in sweep.items()
+                         if k in ("merged", "failed", "remaining", "staged_reviews", "near_count",
+                                  "merge_count", "blocked", "error", "busy")}
+                record_resolver_run("dedup_sweep", sweep, t1)
+                logger.info(f"[DedupSweep] nightly: {sweep}")
             started = _dt.utcnow()
             stats = await resolve_pending(limit=settings.resolver_nightly_limit, apply=True)
             record_resolver_run("resolve", stats, started)
