@@ -27,7 +27,7 @@ from pathlib import Path
 import yaml
 from pptx import Presentation
 from pptx.dml.color import RGBColor
-from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.util import Inches, Pt
 
@@ -46,11 +46,16 @@ def _in(px: float):
     return Inches(px / 96)
 
 
+def _pt(px: float) -> float:
+    return px * 0.75
+
+
 def _rgb(hex_color: str) -> RGBColor:
     return RGBColor.from_string(hex_color.lstrip("#").upper())
 
 
-LIME, BLACK, PURPLE, WHITE = (_rgb(c) for c in (brand.LIME, brand.BLACK, brand.PURPLE, brand.WHITE))
+BLACK, WHITE = _rgb("#000000"), _rgb("#FFFFFF")
+PURPLE, BORDER, PAGE_BG, LIME = (_rgb(c) for c in (brand.TEMPLATE_PURPLE, brand.BOX_BORDER, brand.PAGE_BG, "#DEF166"))
 # Fonts are referenced by name, not embedded (python-pptx can't embed fonts).
 # Work Sans is free: install it from templates/one_pager/assets/fonts/ on any
 # machine that edits these files, or PowerPoint substitutes a similar sans.
@@ -67,17 +72,18 @@ def _txbox(slide, x, y, w, h):
     return tb, tf
 
 
-def _run(p, text, *, size, bold=False, underline=False, color=BLACK, font=None):
+def _run(p, text, *, px, bold=False, italic=False, underline=False, color=BLACK, font=None):
     r = p.add_run()
     r.text = text
-    r.font.size = Pt(size)
+    r.font.size = Pt(_pt(px))
     r.font.bold = bold
+    r.font.italic = italic
     r.font.underline = underline
     r.font.color.rgb = color
     r.font.name = font or BODY_FONT
     # Tell the viewer this is a SANS-SERIF face (pitchFamily 34 = variable
     # pitch, "swiss" family). Without the hint, a machine lacking Work Sans
-    # substitutes Times — measured with macOS Quick Look; with it, Helvetica/Arial.
+    # substitutes Times — measured with macOS Quick Look.
     from pptx.oxml.ns import qn
     latin = r.font._rPr.find(qn("a:latin"))
     if latin is not None:
@@ -86,42 +92,26 @@ def _run(p, text, *, size, bold=False, underline=False, color=BLACK, font=None):
     return r
 
 
-def _set_corner(shape_or_pic, w, h) -> None:
-    """Corner radius = short side / 24 (style guide p.9). In DrawingML the
-    rounded-rectangle 'adj' is the radius as a fraction of the short side, in
-    1/100000ths, so it is the same 1/24 for every size."""
-    from pptx.oxml.ns import qn
-
-    sp_pr = shape_or_pic._element.spPr
-    geom = sp_pr.find(qn("a:prstGeom"))
-    if geom is None:
-        return
-    geom.set("prst", "roundRect")
-    av = geom.find(qn("a:avLst"))
-    if av is None:
-        av = geom.makeelement(qn("a:avLst"), {})
-        geom.append(av)
-    for gd in list(av):
-        av.remove(gd)
-    gd = av.makeelement(qn("a:gd"), {"name": "adj", "fmla": f"val {round(100000 / brand.CORNER_DIVISOR)}"})
-    av.append(gd)
-
-
-def _block(slide, x, y, w, h, *, fill):
-    """A brand rounded rectangle (style guide p.8 'Hintergrundfläche')."""
-    s = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, _in(x), _in(y), _in(w), _in(h))
+def _rect(slide, x, y, w, h, *, fill=None, line=None):
+    """A SQUARE-cornered rectangle — the template has no rounded corners."""
+    s = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, _in(x), _in(y), _in(w), _in(h))
     s.shadow.inherit = False
-    s.fill.solid()
-    s.fill.fore_color.rgb = fill
-    s.line.fill.background()
-    _set_corner(s, w, h)
+    if fill is None:
+        s.fill.background()
+    else:
+        s.fill.solid()
+        s.fill.fore_color.rgb = fill
+    if line is None:
+        s.line.fill.background()
+    else:
+        s.line.color.rgb = line
+        s.line.width = Pt(_pt(brand.BORDER_PX))
     return s
 
 
 def _fit_cover(src: Path, box_w: float, box_h: float, tmp_dir: Path) -> Path:
-    """Centre-crop `src` to the box aspect ratio so the picture fills its
-    rounded container (style guide p.8 'Bildcontainer'), matching the HTML's
-    object-fit: cover. The original on disk is never modified."""
+    """Centre-crop `src` to the box aspect ratio so the picture fills its box,
+    matching the HTML's object-fit: cover. The original is never modified."""
     from PIL import Image
 
     im = Image.open(src)
@@ -148,140 +138,150 @@ def _fit_cover(src: Path, box_w: float, box_h: float, tmp_dir: Path) -> Path:
     return out
 
 
-def _visual(slide, slot: dict, default_label: str, base_dir: Path, tmp_dir: Path, y: float, h: float):
-    """One image container: a real picture, masked to the brand rounded shape,
-    or the purple placeholder block carrying the label so an unfilled slot is
-    obviously unfilled."""
-    x, w = brand.RIGHT_X, brand.RIGHT_W
+def _visual(slide, slot: dict, key: str, label: str, lang: str, base_dir: Path, tmp_dir: Path,
+            y: float, box_px: float):
+    """One of the two boxes: the chosen picture (cropped to cover) in an olive
+    frame, or the purple placeholder with the template's own two lines."""
+    B = brand
+    x, w, h = B.BOX_X, B.BOX_W, B.BOX_H
     image = slot.get("image")
-    label = str(slot.get("label") or default_label)
-
     if image:
         src = (base_dir / str(image)).resolve()
         if src.exists():
             pic = _fit_cover(src, w, h, tmp_dir)
-            p = slide.shapes.add_picture(str(pic), _in(x), _in(y), _in(w), _in(h))
-            _set_corner(p, w, h)
+            slide.shapes.add_picture(str(pic), _in(x), _in(y), _in(w), _in(h))
+            _rect(slide, x, y, w, h, fill=None, line=BORDER)
             return
         print(f"      ! image not found, using placeholder: {src}")
 
-    _block(slide, x, y, w, h, fill=PURPLE)
-    tb, tf = _txbox(slide, x + 34, y + h / 2 - 44, w - 68, 88)
+    _rect(slide, x, y, w, h, fill=PURPLE, line=BORDER)
+    tb, tf = _txbox(slide, x + 30, y, w - 60, h)
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
     p = tf.paragraphs[0]
     p.alignment = PP_ALIGN.CENTER
-    _run(p, label, size=11.5, bold=True, color=WHITE)
-    if slot.get("placeholder"):
-        p2 = tf.add_paragraph()
-        p2.alignment = PP_ALIGN.CENTER
-        p2.space_before = Pt(6)
-        _run(p2, str(slot["placeholder"]), size=8, color=WHITE)
+    _run(p, str(slot.get("label") or label), px=box_px, color=WHITE)
+    p2 = tf.add_paragraph()
+    p2.alignment = PP_ALIGN.CENTER
+    _run(p2, i18n.visual_hints(lang).get(key, ""), px=box_px, color=WHITE)
 
 
-def _initials(name: str) -> str:
-    words = [w for w in str(name).replace("-", " ").split() if w]
-    return "".join(w[0] for w in words[:2]).upper() or "?"
+def build_slide(prs: Presentation, data: dict, base_dir: Path, tmp_dir: Path, draft: bool = False) -> None:
+    """
+    The same page as render.py, in the GT Hub ONE-PAGER TEMPLATE: header and
+    rule, purple claim, white card (name, Ort / Gründungsjahr / Teamgröße,
+    website link, logo in the corner, five sections), two purple boxes. Every
+    text block is a real, editable text box; every image a real picture.
+    """
+    from PIL import Image
 
-
-def build_slide(prs: Presentation, data: dict, base_dir: Path, tmp_dir: Path) -> None:
-    """The same page as render.py: GT Hub lockup top right, claim, lime
-    identity block (startup logo, name, meta line, website link), five
-    sections, two rounded image containers. Every text block is a real,
-    editable text box; every image a real picture."""
     B = brand
     slide = prs.slides.add_slide(prs.slide_layouts[6])          # blank layout
     bg = slide.background.fill
     bg.solid()
-    bg.fore_color.rgb = WHITE
+    bg.fore_color.rgb = PAGE_BG
 
     lang = i18n.lang_of(data)
     L = i18n.labels(lang)
     meta = data.get("meta") or {}
+    name = str(data.get("name") or "")
 
-    # ── top: page label, claim, GT Hub lockup ────────────────────────────────
-    logo_w = B.GT_LOGO_H / B.LOGO_ASPECT
-    text_w = B.PAGE_W - 2 * B.PAD_X - logo_w - 28
-    tb, tf = _txbox(slide, B.PAD_X, B.PAD_TOP, text_w, 16)
+    # ── header + rule ─────────────────────────────────────────────────────────
+    tb, tf = _txbox(slide, B.HDR_X0, B.HDR_TEXT_Y, 200, 14)
+    _run(tf.paragraphs[0], "GT Hub", px=B.HDR_FONT_PX, bold=True)
+    tb, tf = _txbox(slide, B.HDR_X1 - 400, B.HDR_TEXT_Y, 400, 14)
+    tf.paragraphs[0].alignment = PP_ALIGN.RIGHT
     label = str(meta.get("page_label") or L["page_label"])
     num = str(meta.get("page_number") or "")
-    _run(tf.paragraphs[0], f"{label}      {num}".rstrip(), size=9, bold=True)
+    _run(tf.paragraphs[0], f"{label}      {num}".rstrip(), px=B.HDR_FONT_PX, bold=True)
+    # A real line shape: a 1px-tall rectangle is dropped by some viewers.
+    rule = slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, _in(B.HDR_X0), _in(B.HDR_RULE_Y + 0.5),
+                                      _in(B.HDR_X1), _in(B.HDR_RULE_Y + 0.5))
+    rule.line.color.rgb = BLACK
+    rule.line.width = Pt(_pt(1))
 
-    tb, tf = _txbox(slide, B.PAD_X, B.PAD_TOP + 22, text_w, B.TOP_H - 22)
-    tf.vertical_anchor = MSO_ANCHOR.TOP
-    _run(tf.paragraphs[0], str(data.get("claim") or ""), size=22.5,
-         bold=not B.HEADLINE_IS_LICENSED, font=HEADLINE_FONT)
+    # ── claim: one line, bottom-aligned so every size shares a baseline ──────────
+    claim = str(data.get("claim") or "")
+    tb, tf = _txbox(slide, B.CLAIM_X, B.CLAIM_TOP, B.CLAIM_W, 56)
+    tf.vertical_anchor = MSO_ANCHOR.BOTTOM
+    tf.word_wrap = False
+    _run(tf.paragraphs[0], claim, px=B.fit_claim(claim), color=PURPLE, font=HEADLINE_FONT)
 
-    slide.shapes.add_picture(str(B.LOGO_PNG), _in(B.PAGE_W - B.PAD_X - logo_w), _in(B.PAD_TOP),
-                             _in(logo_w), _in(B.GT_LOGO_H))
+    # ── the white card ────────────────────────────────────────────────────────
+    _rect(slide, B.CARD_X, B.CARD_Y, B.CARD_W, B.CARD_H, fill=WHITE)
+    cx, cy = B.CARD_X + B.CARD_PAD, B.CARD_Y + B.CARD_PAD - 1
+    website = data.get("website")
+    metaline = (f"{L['location']}: {data.get('location') or L['unknown']} / "
+                f"{L['founded']}: {data.get('founded') or L['unknown']} / "
+                f"{L['team']}: {data.get('team_size') or L['unknown']}")
 
-    # ── identity block ────────────────────────────────────────────────────────
-    x0, y0 = B.PAD_X, B.COLS_TOP
-    _block(slide, x0, y0, B.LEFT_W, B.ID_H, fill=LIME)
-    tile_x, tile_y = x0 + 12, y0 + (B.ID_H - B.LOGO_TILE) / 2
+    tb, tf = _txbox(slide, cx, cy, B.ID_TEXT_W, 90)
+    _run(tf.paragraphs[0], name, px=B.NAME_PX, bold=True)
+    p = tf.add_paragraph()
+    p.space_before = Pt(2)
+    _run(p, metaline, px=B.META_PX, italic=True)
+    if website:
+        p = tf.add_paragraph()
+        p.space_before = Pt(4)
+        r = _run(p, B.display_url(website), px=B.WEB_PX, underline=True)
+        r.hyperlink.address = B.href(website)
 
+    # logo: top-right corner of the card
+    lx, ly = B.CARD_X + B.CARD_W - B.LOGO_W, B.CARD_Y
     logo = data.get("logo")
     lp = (base_dir / str(logo)).resolve() if logo else None
     if lp is not None and lp.exists():
-        tile_w = B.logo_tile_width(lp)
-        _block(slide, tile_x, tile_y, tile_w, B.LOGO_TILE, fill=WHITE)
-        from PIL import Image
+        _rect(slide, lx, ly, B.LOGO_W, B.LOGO_H, fill=WHITE, line=BORDER)
         iw, ih = Image.open(lp).size
-        inner_w, inner_h = tile_w - 16, B.LOGO_TILE - 16
-        scale = min(inner_w / iw, inner_h / ih)
-        w, h = iw * scale, ih * scale
-        slide.shapes.add_picture(str(lp), _in(tile_x + (tile_w - w) / 2), _in(tile_y + (B.LOGO_TILE - h) / 2),
+        inner_w, inner_h = B.LOGO_W - 16, B.LOGO_H - 16
+        k = min(inner_w / iw, inner_h / ih)
+        w, h = iw * k, ih * k
+        slide.shapes.add_picture(str(lp), _in(lx + (B.LOGO_W - w) / 2), _in(ly + (B.LOGO_H - h) / 2),
                                  _in(w), _in(h))
     else:
         if lp is not None:
             print(f"      ! logo not found: {lp}")
-        tile_w = B.LOGO_TILE
-        _block(slide, tile_x, tile_y, tile_w, B.LOGO_TILE, fill=BLACK)
-        tb, tf = _txbox(slide, tile_x, tile_y, tile_w, B.LOGO_TILE)
+        _rect(slide, lx, ly, B.LOGO_W, B.LOGO_H, fill=PURPLE, line=BORDER)
+        tb, tf = _txbox(slide, lx + 6, ly, B.LOGO_W - 12, B.LOGO_H)
         tf.vertical_anchor = MSO_ANCHOR.MIDDLE
         tf.paragraphs[0].alignment = PP_ALIGN.CENTER
-        _run(tf.paragraphs[0], _initials(data.get("name") or ""), size=18, bold=True, color=WHITE)
+        _run(tf.paragraphs[0], name, px=18, bold=True, color=WHITE)
 
-    text_x = tile_x + tile_w + 16
-    text_w = x0 + B.LEFT_W - 18 - text_x
-    tb, tf = _txbox(slide, text_x, y0 + 14, text_w, B.ID_H - 24)
-    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-    _run(tf.paragraphs[0], str(data.get("name") or ""), size=15.5, bold=True)
-    p = tf.add_paragraph()
-    p.space_before = Pt(2)
-    _run(p, (f"{L['location']}: {data.get('location') or L['unknown']} / "
-             f"{L['founded']}: {data.get('founded') or L['unknown']} / "
-             f"{L['team']}: {data.get('team_size') or L['unknown']}"), size=9)
-    website = data.get("website")
-    if website:
-        p = tf.add_paragraph()
-        p.space_before = Pt(3)
-        r = _run(p, B.display_url(website), size=9, underline=True)
-        r.hyperlink.address = B.href(website)
-
-    # ── five sections ─────────────────────────────────────────────────────────
+    # ── the five sections ───────────────────────────────────────────────────────
     # One text box on purpose: edited text reflows instead of overflowing a
-    # fixed frame, which is the whole point of the .pptx export. Auto-shrink on
-    # top, so an added sentence nudges the type down rather than spilling.
-    sec_y = y0 + B.ID_H + 12
-    tb, tf = _txbox(slide, x0 + 2, sec_y, B.LEFT_W - 4, B.COLS_TOP + B.COLS_H - sec_y)
-    tf.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
+    # fixed frame. The size is measured (brand.fit_sections) with extra safety
+    # for machines that substitute another font for Work Sans.
     sections = data.get("sections") or {}
-    for i, (key, heading) in enumerate(i18n.sections(lang)):
+    items = [(heading, " ".join(str(sections.get(key) or "").split())) for key, heading in i18n.sections(lang)]
+    top = B.sections_top(name, metaline, bool(website))
+    px = B.fit_sections(items, top=top, safety=0.92)
+    tb, tf = _txbox(slide, B.CARD_X + B.CARD_PAD, B.CARD_Y + top, B.SECTIONS_W, B.CARD_H - top - B.CARD_PAD)
+    tf.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
+    for i, (heading, text) in enumerate(items):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.line_spacing = 1.12
         if i:
-            p.space_before = Pt(8)
-        _run(p, heading, size=9.5, bold=True)
+            p.space_before = Pt(_pt(px * B.LINE_H))          # the template's blank line
+        _run(p, heading, px=px, bold=True, underline=True)
         pb = tf.add_paragraph()
-        pb.space_before = Pt(1.5)
-        _run(pb, " ".join(str(sections.get(key) or "").split()), size=8.7)
+        pb.line_spacing = 1.12
+        _run(pb, text, px=px)
 
-    # ── two image containers ───────────────────────────────────────────────────
+    # ── the two boxes ─────────────────────────────────────────────────────────
     visuals = data.get("visuals") or {}
-    slots = zip(i18n.visuals(lang),
-                (B.COLS_TOP, B.COLS_TOP + B.VIS_TOP_H + B.VIS_GAP),
-                (B.VIS_TOP_H, B.VIS_BOTTOM_H))
-    for (key, default_label), y, h in slots:
-        _visual(slide, visuals.get(key) or {}, default_label, base_dir, tmp_dir, y, h)
+    lines = [str(lbl) for _, lbl in i18n.visuals(lang)] + list(i18n.visual_hints(lang).values())
+    box_px = B.box_label_px(lines)
+    for (key, lbl), y in zip(i18n.visuals(lang), (B.BOX1_Y, B.BOX2_Y)):
+        _visual(slide, visuals.get(key) or {}, key, lbl, lang, base_dir, tmp_dir, y, box_px)
+
+    if draft:
+        # Same lime tab as the HTML draft (render.py .draft): unfinished pages
+        # are marked as such; delete the shape once the page is approved.
+        tab = _rect(slide, (B.PAGE_W - 370) / 2, 3, 370, 33, fill=_rgb("#DEF166"), line=_rgb(B.BOX_BORDER))
+        tf = tab.text_frame
+        tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+        p = tf.paragraphs[0]
+        p.alignment = PP_ALIGN.CENTER
+        _run(p, i18n.labels(lang)["draft"], px=19)
 
 
 def new_deck() -> Presentation:
@@ -295,6 +295,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Export GT Hub one-pagers to editable .pptx")
     ap.add_argument("data", nargs="+")
     ap.add_argument("--out-dir", default=None)
+    ap.add_argument("--draft", action="store_true",
+                    help="export even with open problems (they are printed as warnings) and stamp "
+                         "an ENTWURF/DRAFT tab on the slide")
     ap.add_argument("--combine", default=None,
                     help="write every page into ONE .pptx at this path instead of one file each")
     args = ap.parse_args()
@@ -311,19 +314,21 @@ def main() -> int:
             continue
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         problems = validate(data, path)
-        if problems:
+        if problems and not args.draft:
             print(f"  ✗ {path.name}: {len(problems)} problem(s)")
             for p in problems:
                 print(f"      - {p}")
             code = 1
             continue
+        if problems:
+            print(f"  ! {path.name}: exported as DRAFT with {len(problems)} open problem(s)")
 
         if combined is not None:
-            build_slide(combined, data, path.parent, tmp_dir)
+            build_slide(combined, data, path.parent, tmp_dir, draft=bool(problems))
             print(f"  ✓ {path.name} -> slide added")
         else:
             prs = new_deck()
-            build_slide(prs, data, path.parent, tmp_dir)
+            build_slide(prs, data, path.parent, tmp_dir, draft=bool(problems))
             out_dir = Path(args.out_dir).resolve() if args.out_dir else path.parent
             out_dir.mkdir(parents=True, exist_ok=True)
             out = out_dir / f"{path.stem}_onepager.pptx"

@@ -136,6 +136,16 @@ def upsert_startup(
     if scope.hub_or_association(name):
         logger.info(f"[Storage] skipped '{name}': hub/association, not a startup")
         return None, None
+    # Something a person deleted as "not a startup" (processing/exclusions.py).
+    from database.connection import SessionLocal as _S
+    from processing import exclusions
+    _db = _S()
+    try:
+        if exclusions.is_excluded(_db, name, startup.get("website")):
+            logger.info(f"[Storage] skipped '{name}': on the not-a-startup block list")
+            return None, None
+    finally:
+        _db.close()
 
     website = clean_company_website(startup.get("website") or "", name)
     domain = extract_domain(website)

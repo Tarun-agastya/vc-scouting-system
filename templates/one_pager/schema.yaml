@@ -50,8 +50,8 @@ logo:
   description: >
     The startup's own logo (relative to data/). generate.py fills it from your
     upload (assets/<slug>/logo_manual.png) or from the website's own markup
-    (assets/<slug>/logo.png, see logo_fetch.py). Without one, the page shows the
-    name's initials on a black tile.
+    (assets/<slug>/logo.png, see logo_fetch.py). It sits in the card's top-right
+    corner (110 x 90). Without one, that corner is a purple plate with the name.
 
 website:
   required: false

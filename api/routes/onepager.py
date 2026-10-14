@@ -34,7 +34,7 @@ import sys
 import tempfile
 import uuid
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import yaml
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
@@ -207,8 +207,70 @@ _batch: dict = {}                 # the current or last batch; one at a time
 _batch_task = None                # held so the event loop can't garbage-collect it mid-run
 
 
+def normalize_website(raw: str) -> str:
+    """What a person typed into a website box -> a clean https URL, or 422.
+    'kontext.security', 'www.kontext.security/' and 'https://kontext.security/'
+    are all accepted; a listing site (the page the startup was FOUND on) is not
+    the startup's own website and is refused, as at ingestion."""
+    from processing.deduplicator import extract_domain
+    from processing.storage import clean_company_website
+
+    url = (raw or "").strip()
+    if not url:
+        return ""
+    if not re.match(r"^https?://", url, re.I):
+        url = "https://" + url
+    domain = extract_domain(url)
+    if not domain or "." not in domain or re.search(r"\s", url):
+        raise HTTPException(status_code=422, detail=f"“{raw}” is not a website address.")
+    if not clean_company_website(url, ""):
+        raise HTTPException(status_code=422,
+                            detail=f"{domain} is a listing site HubDrive reads startups from, not the startup's own website.")
+    return url
+
+
+def save_website(startup_id: str, website: str) -> bool:
+    """Write a website a person entered onto the database record itself (the
+    same direct apply as a manual edit in Browse: a human IS the reviewer),
+    so the next one-pager, the next web-verify and the next dedup all use it.
+    True if the record changed."""
+    from datetime import datetime
+    from sqlalchemy.orm.attributes import flag_modified
+    from database.connection import SessionLocal
+    from database.models import Startup
+    from processing.storage import refresh_identity_fingerprint
+
+    db = SessionLocal()
+    try:
+        s = db.get(Startup, startup_id)
+        if s is None:
+            raise HTTPException(status_code=404, detail=f"no startup with id {startup_id}")
+        if (s.website or "").strip().rstrip("/") == website.rstrip("/"):
+            return False
+        s.website = website
+        # The fingerprint is unique: if another record already holds this
+        # name+domain, leave ours as it is (the dedup sweep will surface the pair).
+        old_fp = s.fingerprint
+        if refresh_identity_fingerprint(s, flag_modified) and s.fingerprint:
+            clash = db.query(Startup).filter(Startup.fingerprint == s.fingerprint,
+                                             Startup.id != s.id).first()
+            if clash is not None:
+                s.fingerprint = old_fp
+        history = list(s.source_history or [])
+        history.append({"source": "manual-edit", "source_name": "Website entered on the one-pager page",
+                        "fields": ["website"], "extracted_at": datetime.utcnow().isoformat()})
+        s.source_history = history
+        flag_modified(s, "source_history")
+        s.updated_at = datetime.utcnow()
+        db.commit()
+        return True
+    finally:
+        db.close()
+
+
 class FromDatabase(BaseModel):
     startup_ids: List[str]
+    websites: Dict[str, str] = {}      # startup id -> website typed by a person
     draft_lang: str = _FINAL_LANG
     web_search: bool = True
     paid_search: bool = True
@@ -255,6 +317,12 @@ async def create_from_database(body: FromDatabase):
     unknown = [i for i in ids if i not in names]
     if unknown:
         raise HTTPException(status_code=404, detail=f"Unknown startup id(s): {', '.join(unknown)}")
+    # Websites typed next to the selection: all validated first (nothing is
+    # saved if one is wrong), then written to the database records.
+    sites = {i: normalize_website(w) for i, w in (body.websites or {}).items()
+             if i in names and (w or "").strip()}
+    for i, w in sites.items():
+        save_website(i, w)
 
     import datetime as _dt
     _batch.clear()
@@ -550,7 +618,9 @@ async def regenerate_one_pager(
             source = ["--record", str(rec_path)]
         cmd = [sys.executable, str(_TOOL_DIR / "generate.py"), *source,
                "--name", name, "--draft-lang", draft_lang, "--force", "--manual-replace"]
-        website = (url or "").strip() or data.get("website")
+        website = normalize_website(url) if (url or "").strip() else data.get("website")
+        if website and record_id and website != data.get("website"):
+            save_website(record_id, website)     # a typed website belongs on the record too
         if website:
             cmd += ["--url", str(website)]
         cmd += _search_flags(web_search, paid_search)
@@ -619,6 +689,54 @@ async def translate_one_pager(slug: str, from_lang: str = _FINAL_LANG, force: bo
     return {"status": "ok", "log": proc.stdout, "draft": draft}
 
 
+def _slug_files(slug: str) -> dict:
+    """Everything on disk that belongs to one one-pager, for sizing and deleting."""
+    name = Path(slug).name
+    files = [p for p in _DATA_DIR.glob(f"{name}.*yaml*")
+             if p.name.startswith((f"{name}.de.", f"{name}.en.", f"{name}.yaml"))]
+    decks = sorted(_DECKS_DIR.glob(f"{name}.*")) if _DECKS_DIR.is_dir() else []
+    assets = _DATA_DIR / "assets" / name
+    return {"yaml": files, "decks": decks, "assets": assets if assets.is_dir() else None}
+
+
+def _size(paths, assets) -> int:
+    total = sum(p.stat().st_size for p in paths if p.is_file())
+    if assets:
+        total += sum(f.stat().st_size for f in assets.rglob("*") if f.is_file())
+    return total
+
+
+@router.get("/{slug}/disk")
+async def one_pager_disk(slug: str):
+    """What deleting this one-pager would remove — shown in the confirm dialog."""
+    _safe_yaml(slug, _FINAL_LANG)
+    f = _slug_files(slug)
+    return {"slug": slug, "bytes": _size(f["yaml"] + f["decks"], f["assets"]),
+            "files": len(f["yaml"]) + len(f["decks"]),
+            "has_deck": bool(f["decks"]), "has_images": f["assets"] is not None}
+
+
+@router.delete("/{slug}")
+async def delete_one_pager(slug: str):
+    """
+    Permanently delete a one-pager: both language files, the images extracted
+    from its deck or website, and the kept copy of the deck — to free the space.
+    The source (a database record, a website, a deck you still have) is not
+    touched, so it can simply be created again. Never deletes outside data/.
+    """
+    _safe_yaml(slug, _FINAL_LANG)                    # 404 if there is no such one-pager
+    f = _slug_files(slug)
+    freed = _size(f["yaml"] + f["decks"], f["assets"])
+    for p in f["yaml"] + f["decks"]:
+        p.unlink(missing_ok=True)
+    if f["assets"] is not None:
+        root = (_DATA_DIR / "assets").resolve()
+        if root in f["assets"].resolve().parents:    # belt and braces: stay inside data/assets/
+            shutil.rmtree(f["assets"], ignore_errors=True)
+    logger.info(f"[OnePager] deleted '{slug}' ({freed} bytes freed)")
+    return {"status": "deleted", "slug": slug, "freed_bytes": freed}
+
+
 @router.get("/{slug}/preview", response_class=HTMLResponse)
 async def preview_one_pager(slug: str, lang: str = _FINAL_LANG):
     """
@@ -644,12 +762,15 @@ async def preview_one_pager(slug: str, lang: str = _FINAL_LANG):
 
 
 @router.get("/{slug}/pptx")
-async def download_pptx(slug: str, lang: str = _FINAL_LANG):
-    """Export one language version (German by default) to editable PowerPoint."""
+async def download_pptx(slug: str, lang: str = _FINAL_LANG, draft: bool = False):
+    """Export one language version (German by default) to editable PowerPoint.
+    A page with open problems is refused (422, the problems listed) unless
+    draft=true, which exports it anyway with a DRAFT tab on the slide."""
     src = _safe_yaml(slug, lang)
     out_dir = Path(tempfile.mkdtemp(prefix="onepager_pptx_"))
     proc = await _run_async(
-        [sys.executable, str(_TOOL_DIR / "export_pptx.py"), str(src), "--out-dir", str(out_dir)],
+        [sys.executable, str(_TOOL_DIR / "export_pptx.py"), str(src), "--out-dir", str(out_dir),
+         *(["--draft"] if draft else [])],
         _RENDER_TIMEOUT_S,
     )
     built = out_dir / f"{src.stem}_onepager.pptx"

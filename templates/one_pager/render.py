@@ -71,6 +71,19 @@ def validate(data: dict, path: Path) -> list:
     if mehrwerte and not any(c.isdigit() for c in mehrwerte):
         problems.append(f"'{i18n.labels(lang)['sections']['mehrwerte']}' contains no number — spec requires a concrete figure")
 
+    # The card clips what does not fit. Refuse rather than print a page with
+    # cut-off text (outward-facing): shorten the sections.
+    if not any("missing required section" in p for p in problems):
+        L = i18n.labels(lang)
+        meta_plain = " / ".join([f"{L['location']}: {data.get('location') or L['unknown']}",
+                                 f"{L['founded']}: {data.get('founded') or L['unknown']}",
+                                 f"{L['team']}: {data.get('team_size') or L['unknown']}"])
+        items = [(h, " ".join(str(sections.get(k) or "").split())) for k, h in i18n.sections(lang)]
+        if brand.sections_overflow(items, top=brand.sections_top(str(data.get("name") or ""), meta_plain,
+                                                                   bool(data.get("website")))):
+            problems.append("the five sections are too long for the template's card even at the smallest "
+                            f"type size ({brand.BODY_MIN_PX:g}px) — text would be cut off; shorten them")
+
     # F6 export gate: when sources disagreed on a fact, a person must have
     # checked it (setfact.py --confirm / "Facts checked" in the dashboard) or
     # settled each value. A conflict nobody looked at is how Bliro's "6" shipped.
@@ -140,107 +153,98 @@ def _font_faces(base_dir: Path, embed: bool) -> str:
     return "\n  ".join(faces)
 
 
-def _r(short_side: float) -> str:
-    """Corner radius per the style guide: short side / 24 (brand.corner_radius)."""
-    return f"{brand.corner_radius(short_side):.1f}px"
-
-
-def _visual_box(slot: dict, default_label: str, base_dir: Path, height: int, embed: bool) -> str:
-    label = html.escape(str(slot.get("label") or default_label))
-    radius = _r(min(height, brand.RIGHT_W))
+def _visual_box(slot: dict, key: str, label: str, lang: str, base_dir: Path, top: int, embed: bool) -> str:
+    """One of the template's two boxes. A picture fills it (cropped to cover);
+    without one it is the purple placeholder with the template's own wording."""
+    B = brand
+    pos = f"left:{B.BOX_X}px;top:{top}px;width:{B.BOX_W}px;height:{B.BOX_H}px"
+    label = html.escape(str(slot.get("label") or label))
     image = slot.get("image")
     if image:
-        # Style guide p.8 "Bildcontainer": the rounded shape is the image's mask.
         src = _img_src(image, base_dir, embed)
-        return (
-            f'<figure class="vbox vbox--img" style="height:{height}px;border-radius:{radius}">'
-            f'<img src="{html.escape(src)}" alt="{label}">'
-            f"</figure>"
-        )
-    placeholder = html.escape(str(slot.get("placeholder") or ""))
-    return (
-        f'<figure class="vbox vbox--ph" style="height:{height}px;border-radius:{radius}">'
-        f'<span class="vbox__label">{label}</span>'
-        f'<span class="vbox__hint">{placeholder}</span>'
-        f"</figure>"
-    )
-
-
-def _initials(name: str) -> str:
-    words = [w for w in str(name).replace("-", " ").split() if w]
-    return "".join(w[0] for w in words[:2]).upper() or "?"
+        return (f'<figure class="vbox vbox--img" style="{pos}">'
+                f'<img src="{html.escape(src)}" alt="{label}"></figure>')
+    hint = html.escape(i18n.visual_hints(lang).get(key, ""))
+    return (f'<figure class="vbox vbox--ph" style="{pos}">'
+            f'<span>{label}</span><span>{hint}</span></figure>')
 
 
 def render(data: dict, base_dir: Path, *, embed: bool = False, draft_mark: bool = False) -> str:
     """
-    One GT Hub one-pager as a self-contained 16:9 HTML page, following
-    241023_GTHub_Styleguide.pdf (all tokens and geometry from brand.py):
-      * the real GT Hub lockup (logo + name), top right;
-      * Work Sans throughout; the claim in the headline face;
-      * a lime identity block with the startup's own logo, name, location /
-        founding year / team, and its website as a link;
-      * images in rounded containers, placeholders as purple blocks;
-      * every corner radius = that element's short side / 24.
-    Only print-safe colour pairs from the guide's p.6 are used: black on
-    white/lime/grey, white on black/purple. (Lime-on-black and purple-on-white
-    are "digital only" there, and a one-pager gets printed.)
+    One GT Hub one-pager as a self-contained 16:9 HTML page, in the GT Hub
+    ONE-PAGER TEMPLATE (brand.py has every measurement):
+      * header: "GT Hub", the page label and number, a rule underneath;
+      * the claim, one line of large purple type;
+      * a white card: startup name, "Ort / Gründungsjahr / Teamgröße", website,
+        the logo in the top-right corner, and the five sections;
+      * two equal purple boxes (pictures once chosen).
+    The body type shrinks from the template's 16px until the five sections fit
+    the card (brand.fit_sections, measured with the real font).
     """
+    B = brand
     lang = i18n.lang_of(data)
     L = i18n.labels(lang)
     meta = data.get("meta") or {}
     page_label = html.escape(str(meta.get("page_label") or L["page_label"]))
     page_number = html.escape(str(meta.get("page_number") or ""))
 
-    name = html.escape(str(data.get("name") or ""))
-    claim = html.escape(str(data.get("claim") or ""))
+    raw_name = str(data.get("name") or "")
+    name = html.escape(raw_name)
+    claim_text = str(data.get("claim") or "")
+    claim = html.escape(claim_text)
     metaline = " / ".join([
         f"{L['location']}: {html.escape(str(data.get('location') or L['unknown']))}",
         f"{L['founded']}: {html.escape(str(data.get('founded') or L['unknown']))}",
         f"{L['team']}: {html.escape(str(data.get('team_size') or L['unknown']))}",
     ])
-
     website = data.get("website")
     website_html = (
-        f'<a class="web" href="{html.escape(brand.href(website))}">'
-        f'{html.escape(brand.display_url(website))}</a>' if website else ""
-    )
+        # target=_blank: in the dashboard the page sits in an iframe, and most
+        # company sites refuse to be framed (X-Frame-Options / frame-ancestors)
+        # — the link must open the site in its own tab, never inside the frame.
+        f'<a class="web" href="{html.escape(B.href(website))}" target="_blank" rel="noopener noreferrer">'
+        f'{html.escape(B.display_url(website))}</a>'
+        if website else "")
 
     logo = data.get("logo")
     if logo:
-        tile_w = brand.logo_tile_width(base_dir / str(logo))
-        logo_html = (f'<div class="id__logo" style="flex-basis:{tile_w}px">'
-                     f'<img src="{html.escape(_img_src(logo, base_dir, embed))}" alt="{name}"></div>')
+        logo_html = (f'<div class="logo"><img src="{html.escape(_img_src(logo, base_dir, embed))}" '
+                     f'alt="{name}"></div>')
     else:
-        logo_html = f'<div class="id__logo id__logo--text">{html.escape(_initials(data.get("name") or ""))}</div>'
+        logo_html = f'<div class="logo logo--text"><span>{name}</span></div>'
 
     sections = data.get("sections") or {}
+    items = [(heading, " ".join(str(sections.get(key) or "").split())) for key, heading in i18n.sections(lang)]
+    meta_plain = " / ".join([
+        f"{L['location']}: {data.get('location') or L['unknown']}",
+        f"{L['founded']}: {data.get('founded') or L['unknown']}",
+        f"{L['team']}: {data.get('team_size') or L['unknown']}"])
+    secs_top = B.sections_top(raw_name, meta_plain, bool(website))
+    body_px = B.fit_sections(items, top=secs_top)
     section_html = "".join(
-        f'<section class="sec"><h3>{html.escape(heading)}</h3>'
-        f'<p>{_para(sections.get(key) or "")}</p></section>'
-        for key, heading in i18n.sections(lang)
-    )
+        f'<section class="sec"><h3>{html.escape(h)}</h3><p>{html.escape(t)}</p></section>' for h, t in items)
 
     visuals = data.get("visuals") or {}
     visual_html = "".join(
-        _visual_box(visuals.get(key) or {}, label, base_dir, h, embed)
-        for (key, label), h in zip(i18n.visuals(lang), (brand.VIS_TOP_H, brand.VIS_BOTTOM_H))
-    )
+        _visual_box(visuals.get(key) or {}, key, label, lang, base_dir, top, embed)
+        for (key, label), top in zip(i18n.visuals(lang), (B.BOX1_Y, B.BOX2_Y)))
 
-    # Opt-in only. The watermark is our own bookkeeping, not part of the GT Hub
-    # format, so it must never appear on a page destined for the real deck. The
-    # audit trail lives in the YAML (`review.status` + `open_questions`).
+    # Opt-in only: a lime tab at the top centre — where the template carries its
+    # own "TEMPLATE" tab — on pages not yet approved. Our bookkeeping, never part
+    # of the format; the audit trail lives in the YAML (`review`).
     status = ((data.get("review") or {}).get("status") or "").lower()
-    draft_ribbon = (
-        '<div class="draft">' + html.escape(L["draft"]) + '</div>'
-        if (draft_mark and status != "approved") else ""
-    )
+    draft_ribbon = (f'<div class="draft">{html.escape(L["draft"])}</div>'
+                    if (draft_mark and status != "approved") else "")
 
-    headline = ("'PP Neue Machina', " if brand.HEADLINE_IS_LICENSED else "") + "'Work Sans', Arial, sans-serif"
-    # Without the licensed headline face, Work Sans SemiBold with tighter
-    # tracking is the closest stand-in for Neue Machina's squared grotesk.
-    headline_weight = 400 if brand.HEADLINE_IS_LICENSED else 600
+    headline = ("'PP Neue Machina', " if B.HEADLINE_IS_LICENSED else "") + "'Work Sans', Arial, sans-serif"
+    # One size for both box titles: the largest (<= 23px) at which the longest
+    # line, hint included, stays on one line (the template's does).
+    lines = [str(label) for _, label in i18n.visuals(lang)] + list(i18n.visual_hints(lang).values())
+    box_px = B.box_label_px(lines)
+    number_html = f"<span>{page_number}</span>" if page_number else ""
+    claim_px = B.fit_claim(claim_text)
+    ink = "#000000"
 
-    B = brand
     return f"""<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8">
 <title>{name} — GT Hub One-Pager</title>
@@ -248,77 +252,66 @@ def render(data: dict, base_dir: Path, *, embed: bool = False, draft_mark: bool 
   {_font_faces(base_dir, embed)}
   @page {{ size: 338.7mm 190.5mm; margin: 0; }}
   * {{ box-sizing: border-box; }}
-  html, body {{ margin: 0; padding: 0; background: #E6E6E6; }}
-  body {{ font-family: 'Work Sans', Arial, Helvetica, sans-serif; color: {B.BLACK}; }}
-  .slide {{
-    position: relative; width: {B.PAGE_W}px; height: {B.PAGE_H}px; margin: 24px auto;
-    background: {B.WHITE}; padding: {B.PAD_TOP}px {B.PAD_X}px {B.PAD_BOTTOM}px;
-    overflow: hidden;
-  }}
-  @media print {{ html, body {{ background: {B.WHITE}; }} .slide {{ margin: 0; }} }}
+  html, body {{ margin: 0; padding: 0; background: #CFCFCF; }}
+  body {{ font-family: 'Work Sans', Arial, Helvetica, sans-serif; color: {ink}; }}
+  .slide {{ position: relative; width: {B.PAGE_W}px; height: {B.PAGE_H}px; margin: 24px auto;
+            background: {B.PAGE_BG}; overflow: hidden; }}
+  @media print {{ html, body {{ background: #fff; }} .slide {{ margin: 0; }} }}
+  .abs {{ position: absolute; }}
 
-  .top {{ display: flex; justify-content: space-between; align-items: flex-start;
-          gap: 28px; height: {B.TOP_H}px; }}
-  .label {{ font-size: 12px; font-weight: 600; letter-spacing: .02em; display: flex; gap: 18px; }}
-  .claim {{ font-family: {headline}; font-weight: {headline_weight}; font-size: 30px;
-            line-height: 1.1; letter-spacing: -.02em; margin: 8px 0 0; text-wrap: balance; }}
-  .gtlogo {{ flex: 0 0 auto; height: {B.GT_LOGO_H}px; }}
-  .gtlogo svg {{ height: {B.GT_LOGO_H}px; width: auto; display: block; }}
+  .hdr {{ position: absolute; left: {B.HDR_X0}px; width: {B.HDR_X1 - B.HDR_X0}px; top: {B.HDR_TEXT_Y}px;
+          display: flex; justify-content: space-between; font-size: {B.HDR_FONT_PX}px;
+          font-weight: 600; line-height: 1; }}
+  .hdr__r {{ display: flex; gap: 40px; }}
+  .rule {{ position: absolute; left: {B.HDR_X0}px; width: {B.HDR_X1 - B.HDR_X0}px; top: {B.HDR_RULE_Y}px;
+           height: 1px; background: {ink}; }}
+  .claim {{ position: absolute; left: {B.CLAIM_X}px; top: {B.CLAIM_TOP}px; margin: 0; width: {B.CLAIM_W}px;
+            height: 56px; display: flex; align-items: flex-end;   /* one baseline, whatever the size */
+            font-family: {headline}; font-weight: 400; font-size: {claim_px}px; line-height: 1.1;
+            letter-spacing: -.01em; color: {B.TEMPLATE_PURPLE}; white-space: nowrap; }}
 
-  .cols {{ position: absolute; left: {B.PAD_X}px; top: {B.COLS_TOP}px; right: {B.PAD_X}px;
-           height: {B.COLS_H}px; display: flex; gap: {B.COL_GAP}px; }}
-  .left {{ flex: 0 0 {B.LEFT_W}px; display: flex; flex-direction: column; min-width: 0; }}
+  .card {{ position: absolute; left: {B.CARD_X}px; top: {B.CARD_Y}px; width: {B.CARD_W}px;
+           height: {B.CARD_H}px; background: #fff; padding: {B.CARD_PAD - 1}px {B.CARD_PAD}px; overflow: hidden; }}
+  .id {{ padding-right: {B.LOGO_W + 8}px; }}
+  .id h2 {{ margin: 0; font-size: {B.NAME_PX}px; font-weight: 700; line-height: 1.15; }}
+  .meta {{ margin: 3px 0 0; font-size: {B.META_PX}px; font-style: italic; line-height: 1.25; }}
+  .web {{ display: inline-block; margin-top: 5px; font-size: {B.WEB_PX}px; color: {ink};
+          text-decoration: underline; text-underline-offset: 2px; }}
+  .logo {{ position: absolute; right: 0; top: 0; width: {B.LOGO_W}px; height: {B.LOGO_H}px;
+           border: {B.BORDER_PX}px solid {B.BOX_BORDER}; background: #fff; padding: 6px;
+           display: flex; align-items: center; justify-content: center; overflow: hidden; }}
+  .logo img {{ max-width: 100%; max-height: 100%; object-fit: contain; display: block; }}
+  .logo--text {{ background: {B.TEMPLATE_PURPLE}; color: #fff; text-align: center;
+                 font-size: 18px; font-weight: 600; line-height: 1.15; }}
+  .secs {{ position: absolute; left: {B.CARD_PAD}px; right: {B.CARD_PAD}px; top: {secs_top:.1f}px;
+           font-size: {body_px}px; line-height: {B.LINE_H}; }}
+  .sec {{ margin: 0 0 {B.LINE_H}em; }}
+  .sec:last-child {{ margin-bottom: 0; }}
+  .sec h3 {{ margin: 0; font-size: 1em; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }}
+  .sec p {{ margin: 0; }}
 
-  .id {{ background: {B.LIME}; border-radius: {_r(B.ID_H)}; height: {B.ID_H}px;
-         padding: 12px 18px 12px 12px; display: flex; gap: 16px; align-items: center; }}
-  .id__logo {{ flex: 0 0 {B.LOGO_TILE}px; height: {B.LOGO_TILE}px; background: {B.WHITE};
-               border-radius: {_r(B.LOGO_TILE)}; display: flex; align-items: center;
-               justify-content: center; padding: 8px; overflow: hidden; }}
-  .id__logo img {{ max-width: 100%; max-height: 100%; object-fit: contain; display: block; }}
-  .id__logo--text {{ background: {B.BLACK}; color: {B.WHITE}; font-weight: 600; font-size: 24px; }}
-  .id__text {{ min-width: 0; }}
-  .id h2 {{ font-size: 21px; font-weight: 600; margin: 0 0 3px; line-height: 1.15; }}
-  .meta {{ font-size: 12px; margin: 0; }}
-  .web {{ font-size: 12px; color: {B.BLACK}; text-decoration: underline;
-          text-underline-offset: 2px; display: inline-block; margin-top: 4px; }}
-
-  .sec {{ margin-top: 11px; }}
-  .sec h3 {{ font-size: 12.5px; font-weight: 600; margin: 0 0 2px; }}
-  .sec p {{ font-size: 11.6px; line-height: 1.42; margin: 0; }}
-
-  .vis {{ flex: 1; display: flex; flex-direction: column; gap: {B.VIS_GAP}px; min-width: 0; }}
-  .vbox {{ margin: 0; overflow: hidden; flex: 0 0 auto; display: flex;
-           align-items: center; justify-content: center; }}
+  .vbox {{ position: absolute; margin: 0; border: {B.BORDER_PX}px solid {B.BOX_BORDER}; overflow: hidden; }}
   .vbox--img img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
-  .vbox--ph {{ flex-direction: column; gap: 8px; text-align: center;
-               background: {B.PURPLE}; color: {B.WHITE}; padding: 18px 26px; }}
-  .vbox__label {{ font-size: 15px; font-weight: 600; }}
-  .vbox__hint {{ font-size: 11px; max-width: 82%; line-height: 1.4; }}
+  .vbox--ph {{ background: {B.TEMPLATE_PURPLE}; color: #fff; display: flex; flex-direction: column;
+               align-items: center; justify-content: center; text-align: center; padding: 0 28px;
+               font-size: {box_px}px; line-height: 1.3; }}
 
-  .draft {{ position: absolute; top: 0; left: 50%; transform: translateX(-50%);
-            background: {B.BLACK}; color: {B.WHITE}; font-size: 10.5px; font-weight: 600;
-            letter-spacing: .12em; padding: 4px 20px; border-radius: 0 0 4px 4px; }}
+  .draft {{ position: absolute; left: 50%; top: 3px; transform: translateX(-50%); width: 370px; height: 33px;
+            background: #DEF166; border: {B.BORDER_PX}px solid {B.BOX_BORDER}; font-size: 19px;
+            display: flex; align-items: center; justify-content: center; }}
 </style></head>
 <body>
 <div class="slide">
   {draft_ribbon}
-  <div class="top">
-    <div>
-      <div class="label"><span>{page_label}</span><span>{page_number}</span></div>
-      <h1 class="claim">{claim}</h1>
-    </div>
-    <div class="gtlogo">{brand.logo_svg_markup()}</div>
+  <div class="hdr"><span>GT Hub</span><span class="hdr__r"><span>{page_label}</span>{number_html}</span></div>
+  <div class="rule"></div>
+  <h1 class="claim">{claim}</h1>
+  <div class="card">
+    <div class="id"><h2>{name}</h2><p class="meta">{metaline}</p>{website_html}</div>
+    {logo_html}
+    <div class="secs">{section_html}</div>
   </div>
-  <div class="cols">
-    <div class="left">
-      <div class="id">
-        {logo_html}
-        <div class="id__text"><h2>{name}</h2><p class="meta">{metaline}</p>{website_html}</div>
-      </div>
-      <div class="secs">{section_html}</div>
-    </div>
-    <div class="vis">{visual_html}</div>
-  </div>
+  {visual_html}
 </div>
 </body></html>"""
 

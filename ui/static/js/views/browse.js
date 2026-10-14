@@ -307,6 +307,9 @@ export default {
           <span style="width:1px;height:20px;background:var(--border)"></span>
           <button class="btn btn--sm" id="sel-recheck" title="Re-run the deterministic + AI verification pass on exactly these startups, even if already verified">🔁 Recheck selected</button>
           <button class="btn btn--sm" id="sel-web-verify" title="Search the live web to verify/correct these startups — results stage in the Review Inbox, tagged to this batch">🌐 Web-verify selected</button>
+          <span style="width:1px;height:20px;background:var(--border)"></span>
+          <button class="btn btn--sm" id="sel-delete" title="Permanently delete the selected startups (a copy of each is kept in backups/deletions)">🗑 Delete selected</button>
+          <button class="btn btn--sm" id="sel-delete-block" title="Delete them AND never add them again — for entries that are not startups (incubators, associations, large companies…)">🚫 Not startups — delete &amp; block</button>
           <span class="grow"></span>
           <button class="btn btn--ghost btn--sm" id="sel-clear">Clear selection</button>
         </div>`;
@@ -327,6 +330,26 @@ export default {
       selectionToolbar.querySelector("#sel-clear-interest").addEventListener("click", () => markInterest(null));
       selectionToolbar.querySelector("#sel-recheck").addEventListener("click", () => runSelectedVerification("recheck"));
       selectionToolbar.querySelector("#sel-web-verify").addEventListener("click", () => runSelectedVerification("web-verify"));
+      const deleteSelected = async (block) => {
+        const ids = [...state.selectedIds];
+        const names = ids.slice(0, 6).map((id) => state.lastRows.find((r) => r.id === id)?.name).filter(Boolean);
+        const list = names.length ? `\n\n${names.join(", ")}${ids.length > names.length ? ` … and ${ids.length - names.length} more` : ""}` : "";
+        if (!confirmAction(block
+          ? `Delete ${ids.length} startup${ids.length === 1 ? "" : "s"} AND never add ${ids.length === 1 ? "it" : "them"} again?${list}\n\nUse this for entries that are not startups. A copy of each record is kept in backups/deletions.`
+          : `Permanently delete ${ids.length} startup${ids.length === 1 ? "" : "s"}?${list}\n\nA copy of each record is kept in backups/deletions. They can come back if a source lists them again.`)) return;
+        try {
+          const res = await api.bulkDeleteStartups(ids, block);
+          const n = res.deleted.length;
+          toast(`Deleted ${n} startup${n === 1 ? "" : "s"}${block ? " — blocked from being added again" : ""}` +
+                `${res.failed.length ? `; ${res.failed.length} failed` : ""}`, res.failed.length ? "error" : undefined);
+          state.selectedIds.clear();
+          load();
+        } catch (err) {
+          toast(`Delete failed: ${err.message}`, "error");
+        }
+      };
+      selectionToolbar.querySelector("#sel-delete").addEventListener("click", () => deleteSelected(false));
+      selectionToolbar.querySelector("#sel-delete-block").addEventListener("click", () => deleteSelected(true));
       selectionToolbar.querySelector("#sel-clear").addEventListener("click", () => {
         state.selectedIds.clear();
         renderResults();
@@ -1169,10 +1192,12 @@ export default {
       });
 
       cell.querySelector("#delete-btn").addEventListener("click", async () => {
-        if (!confirmAction(`Permanently delete "${s.name}"? This cannot be undone.`)) return;
+        if (!confirmAction(`Permanently delete "${s.name}"? A copy of the record is kept in backups/deletions.`)) return;
+        // Deleting alone lets the next crawl bring it straight back (DZ.S, 14 Oct 2026).
+        const block = confirmAction(`Is "${s.name}" NOT a startup (an incubator, a large company, an association…)?\n\nOK = never add it again.\nCancel = just delete it this once.`);
         try {
-          await api.deleteStartup(id);
-          toast(`Deleted "${s.name}"`);
+          await api.deleteStartup(id, block);
+          toast(block ? `Deleted "${s.name}" — it won't be added again` : `Deleted "${s.name}"`);
           state.expandedId = null;
           load();
         } catch (err) {

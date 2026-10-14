@@ -425,6 +425,8 @@ def translate_data(src: dict, dst: str, *, src_label: str = "") -> tuple:
         if manual.get(k):
             out[k] = str(manual[k])
     out["claim"] = tr.get("claim") or ""
+    if len(out["claim"]) > llm_mod.CLAIM_MAX:          # a translation can run longer than its source
+        out["claim"] = llm_mod.shorten_claim(out["claim"], dst)
     out["sections"] = {k: tr.get(k) or "" for k in i18n.SECTION_KEYS}
 
     meta = dict(out.get("meta") or {})
@@ -700,6 +702,10 @@ def main() -> int:
                 print("! Draft failed — the YAML files are still written")
             else:
                 llm_ok = True
+                if len(drafted.get("claim") or "") > llm_mod.CLAIM_MAX:
+                    before = len(drafted["claim"])
+                    drafted["claim"] = llm_mod.shorten_claim(drafted["claim"], primary)
+                    print(f"• Claim shortened: {before} -> {len(drafted['claim'])} characters")
                 print("✓ Draft written")
 
     # 5. Ground and assemble the drafted language.

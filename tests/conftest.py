@@ -20,7 +20,7 @@ def _purge():
     """Delete every PYTEST-namespaced startup + its dependent review/suppression
     /change-log rows + Qdrant points. Safe: only touches PYTEST-prefixed data."""
     from database.connection import SessionLocal
-    from database.models import (DecisionAudit, DuplicateReview, FieldChange,
+    from database.models import (DecisionAudit, DuplicateReview, ExcludedEntity, FieldChange,
                                  Startup, SuppressedMatch)
     from vector_db.qdrant_store import qdrant_store
 
@@ -44,6 +44,10 @@ def _purge():
         # asserting "this field changed once" pass alone and fail in the
         # full suite, and quietly leaked test rows into a real audit table.
         db.query(FieldChange).filter(FieldChange.startup_id.in_(ids)).delete(
+            synchronize_session=False)
+        # Block-list entries a test created (processing/exclusions.py) — left
+        # alone they would block the same PYTEST name in every later run.
+        db.query(ExcludedEntity).filter(ExcludedEntity.name.like(f"{PREFIX}%")).delete(
             synchronize_session=False)
         # The trust ledger (A4) is written by a flush hook on ANY review a
         # person resolves — test reviews included — under the same
@@ -96,3 +100,13 @@ def make():
         return upsert_startup(payload, source=source, source_url=url,
                               published_date=fields.get("published_date"))
     return _make
+
+
+
+@pytest.fixture(autouse=True)
+def _deletions_never_hit_the_real_backup_folder(tmp_path, monkeypatch):
+    """processing/exclusions.py appends a copy of every deleted record to
+    backups/deletions/. A test that deletes (even a PYTEST record) must write
+    that copy to a temp dir, never into the real folder."""
+    from processing import exclusions
+    monkeypatch.setattr(exclusions, "EXPORT_DIR", tmp_path / "deletions")

@@ -1,0 +1,199 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from Kontext.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: kontext.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Runtime-Security-Plattform für KI-Agenten
+name: Kontext
+website: https://kontext.security/
+location: München
+founded: k. A.
+team_size: k. A.
+logo: assets/kontext/logo.png
+sections:
+  loesung: >-
+    Kontext bietet eine Plattform zur Laufzeit-Sicherheit für KI-Agenten in Unternehmensumgebungen.
+    Das System überwacht die Aktivitäten von KI-Agenten in Echtzeit, bewertet diese gegen
+    Sicherheitsrichtlinien und blockiert unbefugte Aktionen vor deren Ausführung. Zudem dokumentiert
+    die Plattform jede Entscheidung und bietet Funktionen zur Identifizierung von Agenten
+    sowie zur Verwaltung der damit verbundenen Kosten.
+  mehrwerte: >-
+    Die Plattform ermöglicht es Unternehmen, Sicherheitsrisiken durch unkontrollierte KI-Aktionen
+    zu minimieren und die Transparenz über den Zugriff auf interne Daten zu erhöhen. Zudem
+    reduziert die integrierte Spend Management Funktion unnötige Kosten durch die Identifizierung
+    von Verschwendung bei der Nutzung von KI-Agenten.
+  usp: >-
+    Im Gegensatz zu herkömmlichen Zugriffskontrollen, die lediglich allgemeine Berechtigungen
+    prüfen, bewertet Kontext jede spezifische Aktion eines Agenten zum Zeitpunkt der Ausführung.
+    Die Plattform ermöglicht es IT-Teams, Agenten zunächst im Beobachtungsmodus zu analysieren,
+    bevor sie aktive Sicherheitsbeschränkungen implementieren.
+  zielgruppe: >-
+    Die Lösung richtet sich an IT-Sicherheitsteams und Unternehmen, die KI-Agenten wie Coding-Assistenten
+    oder maßgeschneiderte Agenten in Cloud-Umgebungen und auf Endpunkten einsetzen. Die Plattform
+    wurde bereits mit 4 Millionen US-Dollar an Finanzierung durch Investoren wie 42CAP, a16z
+    CSX und HTGF zur Skalierung unterstützt.
+  geschaeftsmodell: >-
+    Das Unternehmen verfolgt ein B2B-Geschäftsmodell und bietet seine Sicherheitsplattform
+    als Dienstleistung für Unternehmen an.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: 'Candidates in assets/kontext/: web01.jpg'
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: 'Candidates in assets/kontext/: web01.jpg'
+sources:
+- >-
+  HubDrive database record: Kontext (id 39f456f6-7907-5da4-8f81-31ced0e4c2e3) — used as a
+  lead only
+- >-
+  Website pages read: https://kontext.security/, https://kontext.security/imprint, https://kontext.security/about,
+  https://kontext.security/departments/security-teams, https://kontext.security/careers
+- 'Website: https://kontext.security/'
+- 'Logo: the website''s apple-touch-icon'
+facts:
+  team_size:
+    value: null
+    reason: weak
+    conflict: false
+    source:
+      kind: database
+      url: hubdrive://startup/39f456f6-7907-5da4-8f81-31ced0e4c2e3
+      snippet: >-
+        ials. Industry: Cybersecurity Business model: B2B City: Munich Country: Germany Employees:
+        11-50
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: München
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://kontext.security/imprint
+      snippet: >-
+        GmbH, the company behind Kontext. Cobrowser Technology GmbH, Ungererstrasse 44, 80802
+        Muenchen, Germany. Managing directors: Jens Ernstberger and Michel Osswald. Contact:
+        inf
+fact_candidates:
+  team_size:
+  - value: 11–50
+    raw: 'Employees: 11-50'
+    kind: database
+    url: hubdrive://startup/39f456f6-7907-5da4-8f81-31ced0e4c2e3
+    snippet: >-
+      ials. Industry: Cybersecurity Business model: B2B City: Munich Country: Germany Employees:
+      11-50
+    low: 11.0
+    high: 50.0
+  location:
+  - value: Munich
+    raw: 'City: Munich'
+    kind: database
+    url: hubdrive://startup/39f456f6-7907-5da4-8f81-31ced0e4c2e3
+    snippet: >-
+      operate using company credentials. Industry: Cybersecurity Business model: B2B City:
+      Munich Country: Germany Employees: 11-50
+  - value: Muenchen
+    raw: 80802 Muenchen
+    kind: own_imprint
+    url: https://kontext.security/imprint
+    snippet: >-
+      GmbH, the company behind Kontext. Cobrowser Technology GmbH, Ungererstrasse 44, 80802
+      Muenchen, Germany. Managing directors: Jens Ernstberger and Michel Osswald. Contact:
+      inf
+  funding_total:
+  - value: USD 4M
+    raw: Raises $4M
+    kind: own_site
+    url: https://kontext.security/
+    snippet: >-
+      Kontext Raises $4M to Stop AI Agents From Going Rogue at Work Kontext raises $4 million
+      led by 42CA
+    low: 4000000.0
+    high: 4000000.0
+sources_rejected:
+- url: https://startupintros.com/orgs/kontext
+  reason: >-
+    names the company but none of its identity anchors (domain kontext.security; cities muenchen,
+    munich, münchen; words access, actions, activit, agent, agents, control, decisio, discove)
+    — probably another company with the same name, or a listing
+- url: https://www.linkedin.com/in/kiskandrej
+  reason: >-
+    names the company but none of its identity anchors (domain kontext.security; cities muenchen,
+    munich, münchen; words access, actions, activit, agent, agents, control, decisio, discove)
+    — probably another company with the same name, or a listing
+- url: >-
+    https://www.adweek.com/programmatic/pitch-deck-kontext-raises-10-million-funding-ads-in-ai-chatbots
+  reason: >-
+    names the company but none of its identity anchors (domain kontext.security; cities muenchen,
+    munich, münchen; words access, actions, activit, agent, agents, control, decisio, discove)
+    — probably another company with the same name, or a listing
+- url: >-
+    https://www.m13.co/article/meet-kontext-redefining-the-future-of-ads-in-generative-ai
+  reason: >-
+    names the company but none of its identity anchors (domain kontext.security; cities muenchen,
+    munich, münchen; words access, actions, activit, agent, agents, control, decisio, discove)
+    — probably another company with the same name, or a listing
+- url: >-
+    https://tracxn.com/d/companies/kontext/__x1Z80VBFdesKb4VfrjMEdqYj0w9hIH5B-Ydpx2R4QEY
+  reason: >-
+    names the company but none of its identity anchors (domain kontext.security; cities muenchen,
+    munich, münchen; words access, actions, activit, agent, agents, control, decisio, discove)
+    — probably another company with the same name, or a listing
+- url: https://rocketreach.co/kontext-e-competitors_b5fca5f9f62aa999
+  reason: >-
+    names the company but none of its identity anchors (domain kontext.security; cities muenchen,
+    munich, münchen; words access, actions, activit, agent, agents, control, decisio, discove)
+    — probably another company with the same name, or a listing
+- url: >-
+    https://tracxn.com/d/companies/kontext-ai/__bXANIBKJBPeHIeVwXphVpJi8sqHcgfiWu3w3cuD5dms
+  reason: >-
+    names the company but none of its identity anchors (domain kontext.security; cities muenchen,
+    munich, münchen; words access, actions, activit, agent, agents, control, decisio, discove)
+    — probably another company with the same name, or a listing
+source_record:
+  id: 39f456f6-7907-5da4-8f81-31ced0e4c2e3
+  name: Kontext
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - founded
+  - location
+  missing:
+  - team
+  website_found_via: database
+  searches:
+    paid: 0
+    cached: 3
+    free: 0
+review:
+  status: draft
+  open_questions:
+  - >-
+    Team size: only the HubDrive database record, startup says '11–50' — too unreliable to
+    print on its own. If it is right, enter it in the 'Team size' field.
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Section 'Benefits & Performance' has no concrete figure — the sources gave none the model
+    could use. Add one in 'Your input' (e.g. tonnes, %, cost saving); the PowerPoint export
+    requires it.
+  - >-
+    Images: 1 candidates were extracted to data/assets/kontext/. Pick two and enter them under
+    'visuals' as image: assets/kontext/<file> (in both language files).
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - Web search found nothing clearly about Kontext (no paid credits).

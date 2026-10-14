@@ -52,30 +52,56 @@ box.
 
 ---
 
-## 1. Layout
+## 1. Layout — THE GT HUB ONE-PAGER TEMPLATE
 
-16:9 landscape (matches the deck it lives in). Three bands:
+> **This is the owner's template (supplied 14 Oct 2026) and it is the format.**
+> Every number below was measured from the template image and lives in
+> `brand.py`; `render.py` (HTML) and `export_pptx.py` (PowerPoint) both read it,
+> so the two cannot drift. It replaced the earlier layout built from the style
+> guide alone (lime identity block, rounded corners, GT Hub logo lockup).
+
+16:9 landscape, 1280 x 720 px (13.333 x 7.5 in), square corners throughout:
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│ GT Hub                                    Matchmaking-Startups  N │  header rule
-├──────────────────────────────────────────────────────────────────┤
-│ 1-Satz Value Proposition / Claim                    (violet, XL)  │  claim
+│ GT Hub                                    Matchmaking-Startups  N │  header, 1px rule under it
+│ 1-Satz Value Proposition / Claim              (purple #7258F8, 46px) │  claim, one line
 ├────────────────────────────────┬─────────────────────────────────┤
-│ Startup-Name          [ logo ] │ ┌─────────────────────────────┐ │
-│ Ort / Gründung / Team (italic) │ │ Visualisierung der Lösung   │ │
-│                                │ └─────────────────────────────┘ │
-│ Lösung & Funktionalität        │                                 │
-│ Mehrwerte & Leistungen         │ ┌─────────────────────────────┐ │
-│ USP & Abgrenzung …             │ │ So funktioniert die Lösung  │ │
-│ Zielgruppe & Kunden            │ │                             │ │
-│ Geschäftsmodell                │ └─────────────────────────────┘ │
+│ Startup-Name         ┌────────┐│ ┌─────────────────────────────┐ │
+│ Ort: … / Gründungsjahr: … /    ││ │ Visualisierung der Lösung   │ │
+│ Teamgröße: …   (italic)│ Logo   ││ │ (z.B. Produktübersicht)     │ │
+│ website                └────────┘│ └─────────────────────────────┘ │
+│ Lösung & Funktionalität          │ ┌─────────────────────────────┐ │
+│ Mehrwerte & Leistungen           │ │ So funktioniert die Lösung  │ │
+│ USP & Abgrenzung vom Wettbewerb  │ │ (z.B. Funktionsumfang / …)  │ │
+│ Zielgruppe & Kunden              │ └─────────────────────────────┘ │
+│ Geschäftsmodell                  │      two equal boxes            │
 └────────────────────────────────┴─────────────────────────────────┘
-      left card ~48%                    right column ~48%
+   white card, 608 x 599                  600 x 292 each
 ```
 
-- **Left** — one white card, thin border, holding name + meta + the five sections.
-- **Right** — two stacked image boxes, roughly 40/60 height split.
+- **Page** `#F5F5F5`. **Header**: "GT Hub" left; the page label (and number) right;
+  a 1px black rule beneath. A lime "ENTWURF" tab at the top centre (where the
+  template carries its "TEMPLATE" tab) marks a page that is not yet approved.
+- **Claim**: one line of large regular type in the template purple, 46px, shrinking
+  (never below 26px) so a longer claim stays on one line, all on one baseline.
+- **Left**: a white card, no border. Name (24px bold), then `Ort / Gründungsjahr /
+  Teamgröße` (English: `Location / Founded / Team size`) in italic, then the
+  website as a link. The **logo sits in the card's top-right corner** (110 x 90):
+  the startup's own logo on white, or — without one — a purple plate with its name.
+  Below: the five sections, heading bold and underlined, a paragraph, a blank line.
+- **Right**: two equal purple boxes with a 2px olive (`#5E662B`) border. Until a
+  picture is chosen each shows its title and the template's example line. A picture
+  fills the box, cropped to cover.
+- **Type**: Work Sans (bundled, free). The template's headline face, PP Neue
+  Machina, is a paid font and is **not** bundled — drop a licensed file at
+  `assets/fonts/PPNeueMachina-Regular.woff2` and both outputs use it.
+- **Text fitting**: the template shows ~3 short lines per section at 16px; real
+  one-pagers carry 30–50 words, so the body type shrinks from 16px (never below
+  10px) until all five sections fit the card — measured with the real font
+  (`brand.fit_sections`). Text that cannot fit even at 10px **blocks export**
+  (`render.validate`): the card clips overflow, and a page with cut-off text
+  must not go out. A wrapped meta line pushes the sections down.
 - The **final, exported page is German** — the audience is German-speaking
   matchmaking partners. Every one-pager also has an **English twin** for reading
   and sharing internally (see §1a). A page is always entirely one language.
@@ -108,21 +134,11 @@ data/<slug>.en.yaml   lang: en   ← translated from the German one
 
 ## 1b. GT Hub style guide and your input
 
-**The look follows 241023_GTHub_Styleguide.pdf**, with every token in
-`brand.py` (colors, type, logo, page geometry) shared by `render.py` and
-`export_pptx.py`, so the HTML and the PowerPoint can't drift:
-
-- The real GT Hub lockup (logo + name) top right, pulled from the style guide
-  PDF as vector paths (`tools/extract_logo.py`), not redrawn.
-- Colors: lime `#D7F159`, black, purple `#7C57FC`, white, grey `#BBBBBB`. Only
-  the guide's print-safe pairs (p.6): black on white/lime/grey, white on
-  black/purple.
-- Type: Work Sans (bundled, free) for body and sublines. The headline face,
-  PP Neue Machina, is a paid font and is **not** bundled; drop a licensed file
-  at `assets/fonts/PPNeueMachina-Regular.woff2` and both outputs use it.
-- Rounded rectangles everywhere, radius = the element's short side / 24 (p.9).
-- The lime identity block carries the startup's logo, name, location /
-  founding year / team, and its website as a link.
+**Brand**: the page follows the one-pager template (§1); `brand.py` also holds the
+style guide's tokens (241023_GTHub_Styleguide.pdf: colors, the real logo as vector
+paths via `tools/extract_logo.py`, the corner-radius rule) for other GT Hub
+materials. The template's header uses the plain "GT Hub" label rather than the
+logo lockup; the lockup assets stay available in `assets/`.
 
 **Your input beats every source.** The dashboard's "Your input" (or the CLI's
 `--location --founded --team-size --notes --logo`) is stored under `manual:`:
@@ -259,23 +275,24 @@ shows **the actual thing you get** — either the product range or a real screen
 A screenshot of the working software is the strongest possible bottom box.
 
 In YAML each slot takes either an `image:` path or, when the asset isn't in hand
-yet, a `placeholder:` string naming the exact slide to drop in. The renderer draws
-a labelled dashed box for placeholders so an unfinished page is obviously
-unfinished rather than quietly wrong.
+yet, a `placeholder:` string (a note for the person finishing the page: which files
+are the candidates). The page itself shows the template's purple box with its
+title and example line, so an unfinished page is obviously unfinished.
 
 ## 5. Colors & type
 
 | Token | Value | Use |
 |---|---|---|
-| Accent violet | `#6C5CE7` | Claim headline, image-box fill, logo plate |
-| Ink | `#111111` | Body text, headings |
-| Page ground | `#F2F2F2` | Slide background |
-| Card | `#FFFFFF` | Left card, image frames |
-| Hairline | `#111111` @ 1px | Header rule, card border |
+| Template purple | `#7258F8` | Claim, the two boxes, the no-logo plate |
+| Olive | `#5E662B` | 2px border on the boxes and logo box |
+| Page ground | `#F5F5F5` | Slide background |
+| Card | `#FFFFFF` | Left card, logo box |
+| Ink | `#000000` | Body text, header, rule |
+| Draft tab | `#DEF166` | "ENTWURF" tab (the template's lime) |
 
-Type: one sans family throughout (Arial/Helvetica in PowerPoint; the renderer uses
-a system stack). Claim ~34px, startup name ~19px bold, meta ~12px italic,
-section heading ~12.5px bold underlined, body ~12px.
+Sizes at 1280 x 720: claim 46px regular (shrinks to fit), name 24px bold, meta
+16px italic, website 12.5px, section heading and body 16px → fitted (§1), box titles
+23px → fitted so each stays on one line, header 10.5px bold.
 
 ## 6. The generator
 

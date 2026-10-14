@@ -46,7 +46,12 @@ LABELS = {
         "unknown": "n/a",
         "location": "Location",
         "founded": "Founded",
-        "team": "Team",
+        "team": "Team size",
+        # The template's example lines under the two image boxes' titles.
+        "visual_hints": {
+            "visual_solution": "(e.g. product overview)",
+            "visual_how_it_works": "(e.g. scope of functions / product variants / etc.)",
+        },
         "draft": "DRAFT — not approved",
     },
     "de": {
@@ -65,8 +70,12 @@ LABELS = {
         "page_label": "Matchmaking-Startups",
         "unknown": "k. A.",
         "location": "Ort",
-        "founded": "Gründung",
-        "team": "Team",
+        "founded": "Gründungsjahr",
+        "team": "Teamgröße",
+        "visual_hints": {
+            "visual_solution": "(z.B. Produktübersicht)",
+            "visual_how_it_works": "(z.B. Funktionsumfang / Produktvarianten / etc.)",
+        },
         "draft": "ENTWURF — nicht freigegeben",
     },
 }
@@ -90,6 +99,10 @@ def sections(lang: str) -> list:
 def visuals(lang: str) -> list:
     heads = labels(lang)["visuals"]
     return [(k, heads[k]) for k in VISUAL_KEYS]
+
+
+def visual_hints(lang: str) -> dict:
+    return labels(lang)["visual_hints"]
 
 
 def is_unknown(value) -> bool:

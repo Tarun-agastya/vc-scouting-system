@@ -59,7 +59,7 @@ export default {
 
   async mount(el) {
     const state = { drafts: [], selected: null, lang: FINAL, busy: false,
-                    picked: new Map(), maxBatch: 5, batchRunning: false, lastBatchId: null };
+                    picked: new Map(), sites: new Map(), ticked: new Set(), maxBatch: 5, batchRunning: false, lastBatchId: null };
 
     el.innerHTML = `
       <div class="stack">
@@ -139,7 +139,7 @@ export default {
       if (!rows.length) { box.innerHTML = `<div class="dim" style="font-size:12px">No startup matches “${esc(term)}”.</div>`; return; }
       box.innerHTML = `<div class="stack" style="gap:2px;max-width:640px">${rows.map((r) => `
           <label class="row" style="gap:8px;font-size:13px;padding:3px 6px;border-radius:6px;cursor:pointer">
-            <input type="checkbox" data-pick="${esc(r.id)}" data-name="${esc(r.name)}" ${state.picked.has(r.id) ? "checked" : ""}>
+            <input type="checkbox" data-pick="${esc(r.id)}" data-name="${esc(r.name)}" data-site="${esc(r.website || "")}" ${state.picked.has(r.id) ? "checked" : ""}>
             <strong>${esc(r.name)}</strong>
             <span class="dim">${esc([r.city, r.country].filter(Boolean).join(", ") || "—")} · ${esc(r.industry || "no industry")}</span>
           </label>`).join("")}</div>`;
@@ -151,6 +151,7 @@ export default {
             return;
           }
           state.picked.set(cb.dataset.pick, cb.dataset.name);
+          if (!state.sites.has(cb.dataset.pick)) state.sites.set(cb.dataset.pick, { orig: cb.dataset.site, value: cb.dataset.site });
         } else {
           state.picked.delete(cb.dataset.pick);
         }
@@ -165,7 +166,23 @@ export default {
           <span style="font-size:12px;font-weight:600">Selected ${n} of ${state.maxBatch}:</span>
           ${[...state.picked].map(([id, name]) => `<span class="chip">${esc(name)}
              <button class="btn btn--ghost btn--sm" data-unpick="${esc(id)}" title="Remove" style="padding:0 4px;margin-left:2px">×</button></span>`).join("")}
+        </div>
+        <div class="stack" style="gap:4px;margin-top:6px;max-width:640px">
+          ${[...state.picked].map(([id, name]) => {
+            const site = state.sites.get(id) || { orig: "", value: "" };
+            return `<label class="row" style="gap:8px;font-size:12px;align-items:center">
+              <span style="min-width:120px;font-weight:600">${esc(name)}</span>
+              <input class="input" data-site="${esc(id)}" value="${esc(site.value)}" style="flex:1;max-width:340px"
+                     placeholder="${site.orig ? "Website" : "Website — none on record, add it if you know it"}"
+                     title="Used to read the company's own pages and find its logo. Saved on the database record too.">
+              ${site.orig ? "" : `<span class="chip chip--warning" title="Without a website the tool has to guess one from a web search; common names often match the wrong company">no website on record</span>`}
+            </label>`;
+          }).join("")}
         </div>` : "";
+      box.querySelectorAll("[data-site]").forEach((inp) => inp.addEventListener("input", () => {
+        const cur = state.sites.get(inp.dataset.site) || { orig: "", value: "" };
+        state.sites.set(inp.dataset.site, { ...cur, value: inp.value });
+      }));
       box.querySelectorAll("[data-unpick]").forEach((b) => b.addEventListener("click", () => {
         state.picked.delete(b.dataset.unpick);
         renderPicked();
@@ -184,10 +201,14 @@ export default {
         web_search: dbCard.querySelector("#db-web").checked,
         paid_search: dbCard.querySelector("#db-paid").checked,
         force: dbCard.querySelector("#db-force").checked,
+        websites: Object.fromEntries([...state.picked.keys()]
+          .map((id) => [id, (state.sites.get(id)?.value || "").trim()])
+          .filter(([id, v]) => v && v !== (state.sites.get(id)?.orig || ""))),
       };
       try {
         const res = await api.createOnePagersFromDb(body);
         state.picked.clear();
+        state.sites.clear();
         dbCard.querySelector("#db-results").innerHTML = "";
         dbCard.querySelector("#db-q").value = "";
         showBatch(res);
@@ -448,22 +469,27 @@ export default {
         <div class="card__head">
           <span class="card__title">One-pagers</span>
           <span class="chip">${state.drafts.length}</span>
+          <span class="grow"></span>
+          <span id="op-bulk" style="display:flex;gap:8px;align-items:center"></span>
         </div>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Startup</th><th>Claim (Deutsch)</th><th>Versions</th><th>Updated</th><th></th></tr></thead>
+            <thead><tr><th style="width:28px"><input type="checkbox" id="op-tick-all" title="Select all"></th><th>Startup</th><th>Claim (Deutsch)</th><th>Versions</th><th>Updated</th><th></th></tr></thead>
             <tbody>
               ${state.drafts.map((d) => `
                 <tr data-slug="${esc(d.slug)}" style="cursor:pointer">
+                  <td><input type="checkbox" class="op-tick" data-slug="${esc(d.slug)}" data-name="${esc(d.name)}" ${state.ticked.has(d.slug) ? "checked" : ""}></td>
                   <td><strong>${esc(d.name)}</strong></td>
                   <td class="truncate dim" style="max-width:280px">${esc(d.claim, "—")}</td>
                   <td style="white-space:nowrap">${LANGS.map((l) => versionChip(d, l)).join(" ")}</td>
                   <td class="dim">${fmt.dateTime(new Date(d.updated_at * 1000).toISOString())}</td>
                   <td style="white-space:nowrap">
                     <button class="btn btn--ghost btn--sm" data-act="preview" data-slug="${esc(d.slug)}">Preview</button>
+                    <button class="btn btn--ghost btn--sm" data-act="delete" data-slug="${esc(d.slug)}" data-name="${esc(d.name)}"
+                            title="Delete this one-pager and free its disk space">🗑</button>
                     ${d.versions[FINAL]
-                      ? `<a class="btn btn--ghost btn--sm" href="${api.onePagerPptxUrl(d.slug, FINAL)}" download
-                            title="Editable PowerPoint, Deutsch (final version)">PPTX (DE)</a>`
+                      ? `<button class="btn btn--ghost btn--sm" data-act="pptx" data-slug="${esc(d.slug)}" data-lang="${FINAL}"
+                            title="Editable PowerPoint, Deutsch (final version)">PPTX (DE)</button>`
                       : ""}
                   </td>
                 </tr>`).join("")}
@@ -471,6 +497,32 @@ export default {
           </table>
         </div>`;
 
+      const bulk = listCard.querySelector("#op-bulk");
+      const tickAll = listCard.querySelector("#op-tick-all");
+      const syncBulk = () => {
+        state.ticked = new Set([...state.ticked].filter((slug) => state.drafts.some((d) => d.slug === slug)));
+        const n = state.ticked.size;
+        tickAll.checked = n > 0 && n === state.drafts.length;
+        tickAll.indeterminate = n > 0 && n < state.drafts.length;
+        bulk.innerHTML = n ? `<strong style="font-size:12px">${n} selected</strong>
+          <button class="btn btn--sm" id="op-delete-sel" title="Delete the selected one-pagers and free their disk space">🗑 Delete selected</button>` : "";
+        bulk.querySelector("#op-delete-sel")?.addEventListener("click", deleteSelectedOnePagers);
+      };
+      listCard.querySelectorAll(".op-tick").forEach((cb) => {
+        cb.addEventListener("click", (e) => e.stopPropagation());
+        cb.addEventListener("change", () => { cb.checked ? state.ticked.add(cb.dataset.slug) : state.ticked.delete(cb.dataset.slug); syncBulk(); });
+      });
+      tickAll.addEventListener("change", () => {
+        listCard.querySelectorAll(".op-tick").forEach((cb) => { cb.checked = tickAll.checked; });
+        state.ticked = new Set(tickAll.checked ? state.drafts.map((d) => d.slug) : []);
+        syncBulk();
+      });
+      syncBulk();
+
+      listCard.querySelectorAll('[data-act="delete"]').forEach((b) =>
+        b.addEventListener("click", (e) => { e.stopPropagation(); deleteOnePager(b.dataset.slug, b.dataset.name); }));
+      listCard.querySelectorAll('[data-act="pptx"]').forEach((b) =>
+        b.addEventListener("click", (e) => { e.stopPropagation(); downloadPptx(b.dataset.slug, b.dataset.lang, b); }));
       listCard.querySelectorAll('[data-act="preview"]').forEach((b) =>
         b.addEventListener("click", (e) => { e.stopPropagation(); select(b.dataset.slug); }));
       listCard.querySelectorAll("tr[data-slug]").forEach((tr) =>
@@ -508,9 +560,10 @@ export default {
             <span class="row" style="gap:4px">${toggle}</span>
             <span class="grow"></span>
             ${translateBtn}
+            <button class="btn btn--ghost btn--sm" id="op-delete" title="Delete this one-pager and free its disk space">🗑 Delete</button>
             ${has(cur) ? `
               <a class="btn btn--ghost btn--sm" href="${api.onePagerPreviewUrl(slug, cur)}" target="_blank" rel="noopener">Open in new tab</a>
-              <a class="btn btn--ghost btn--sm" href="${api.onePagerPptxUrl(slug, cur)}" download>Download PowerPoint (${LANG_SHORT[cur]})</a>` : ""}
+              <button class="btn btn--ghost btn--sm" data-act="pptx" data-slug="${esc(slug)}" data-lang="${cur}">Download PowerPoint (${LANG_SHORT[cur]})</button>` : ""}
           </div>
           <div class="dim" style="font-size:12px;margin-bottom:8px">
             Edit the YAML file <code>templates/one_pager/data/${esc(slug)}.${cur}.yaml</code> —
@@ -537,6 +590,9 @@ export default {
         b.addEventListener("click", () => useFact(slug, b.dataset.usefact, b.dataset.value, b)));
       const fo = previewEl.querySelector("#facts-ok");
       if (fo) fo.addEventListener("click", () => confirmFacts(slug, fo));
+      previewEl.querySelectorAll('[data-act="pptx"]').forEach((b) =>
+        b.addEventListener("click", () => downloadPptx(b.dataset.slug, b.dataset.lang, b)));
+      previewEl.querySelector("#op-delete")?.addEventListener("click", () => deleteOnePager(slug, d ? d.name : slug));
       const rb = previewEl.querySelector("#rg-go");
       if (rb) rb.addEventListener("click", () => regenerate(slug, rb));
       previewEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -685,6 +741,89 @@ export default {
       } finally {
         loadBudget();
       }
+    }
+
+    function megabytes(n) { return n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`; }
+
+    /* Permanently removes both language files, the extracted images and the
+       kept deck. The source (a database record, a website, your own deck) is
+       untouched, so the one-pager can be created again. */
+    /* A plain download link showed nothing when the export was refused (open
+       problems on the page, e.g. unconfirmed facts) — the 422 was swallowed.
+       Fetch it instead, say why, and offer to export it as a marked draft. */
+    async function downloadPptx(slug, lang, btn, draft = false) {
+      const label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Exporting…";
+      try {
+        const res = await fetch(api.onePagerPptxUrl(slug, lang, draft));
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try { detail = (await res.json()).detail || detail; } catch { /* keep the status */ }
+          const problems = String(detail).split("\n").map((l) => l.trim()).filter((l) => l.startsWith("-")).map((l) => l.replace(/^-\s*/, ""));
+          if (res.status === 422 && problems.length && !draft) {
+            if (confirmAction(`This one-pager can't be exported as final yet:\n\n• ${problems.join("\n• ")}\n\n` +
+                              `Download it as a DRAFT anyway? The slide gets an "ENTWURF" tab you can delete once it is fixed.`)) {
+              btn.disabled = false; btn.textContent = label;
+              return downloadPptx(slug, lang, btn, true);
+            }
+            return;
+          }
+          toast(String(detail).slice(0, 300), "error");
+          return;
+        }
+        const blob = await res.blob();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${slug}_onepager_${lang}${draft ? "_draft" : ""}.pptx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        toast(draft ? "Downloaded as draft" : "Downloaded");
+      } catch (err) {
+        toast(`Download failed: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+    }
+
+    /* Several at once: the same delete as the single button, one after the
+       other, then ONE refresh. A failure on one doesn't stop the rest. */
+    async function deleteSelectedOnePagers() {
+      const picked = state.drafts.filter((d) => state.ticked.has(d.slug));
+      if (!picked.length) return;
+      const names = picked.slice(0, 8).map((d) => d.name).join(", ") + (picked.length > 8 ? ` … and ${picked.length - 8} more` : "");
+      if (!confirmAction(`Delete ${picked.length} one-pager${picked.length === 1 ? "" : "s"}?\n\n${names}\n\n` +
+          `Removes both language versions, the extracted images and any saved deck of each. ` +
+          `This cannot be undone — but each can be created again from its source.`)) return;
+      let freed = 0, ok = 0;
+      const failed = [];
+      for (const d of picked) {
+        try { freed += (await api.deleteOnePager(d.slug)).freed_bytes || 0; ok++; state.ticked.delete(d.slug); }
+        catch (err) { failed.push(`${d.name}: ${err.message}`); }
+      }
+      const gone = picked.filter((d) => !state.ticked.has(d.slug)).map((d) => d.slug);
+      if (gone.includes(state.selected)) { state.selected = null; previewEl.innerHTML = ""; }
+      toast(`Deleted ${ok} one-pager${ok === 1 ? "" : "s"} — freed ${megabytes(freed)}${failed.length ? `; ${failed.length} failed: ${failed[0]}` : ""}`,
+            failed.length ? "error" : undefined);
+      await loadList();
+    }
+
+    async function deleteOnePager(slug, name) {
+      let disk = null;
+      try { disk = await api.onePagerDisk(slug); } catch { /* still allow the delete */ }
+      const what = disk
+        ? `Frees ${megabytes(disk.bytes)}: both language versions${disk.has_images ? ", the extracted images" : ""}${disk.has_deck ? " and the saved copy of the pitch deck" : ""}.`
+        : "Removes both language versions, the extracted images and the saved deck.";
+      if (!confirmAction(`Delete the one-pager for "${name}"?\n\n${what}\nThis cannot be undone — but it can be created again from its source.`)) return;
+      try {
+        const res = await api.deleteOnePager(slug);
+        toast(`Deleted "${name}" — freed ${megabytes(res.freed_bytes)}`);
+        if (state.selected === slug) { state.selected = null; previewEl.innerHTML = ""; }
+        await loadList();
+      } catch (err) { toast(err.message, "error"); }
     }
 
     async function translate(slug, from, to, exists, btn) {

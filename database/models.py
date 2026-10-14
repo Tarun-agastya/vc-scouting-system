@@ -665,3 +665,25 @@ class RegionalCompany(Base):
     last_verified_at = Column(DateTime)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+
+class ExcludedEntity(Base):
+    """
+    Something that is NOT a startup and must never be ingested again (14 Oct
+    2026). DZ.S — the broadband company DZS, listed on an incubator's network
+    page — was deleted and re-created again and again: deleting a record only
+    removes it, and the next crawl of the same page finds the same name.
+
+    Matched by normalised name (always) and by the company's own domain (when
+    it has one). upsert_startup skips a match before anything is stored. A
+    person can list these and "allow again" if a block was a mistake.
+    """
+    __tablename__ = "excluded_entities"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    normalized_name = Column(String(300), index=True, nullable=False)
+    domain = Column(String(300), index=True, nullable=True)
+    name = Column(String(500))                       # as it was written, for display
+    reason = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)

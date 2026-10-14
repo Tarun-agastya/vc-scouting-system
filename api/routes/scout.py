@@ -495,8 +495,31 @@ async def startup_history(startup_id: str, limit: int = 60, field: str = None,
             "history": history_for(db, startup_id, limit, field=field)}
 
 
+@router.get("/excluded")
+async def list_excluded(db: Session = Depends(get_db)):
+    """Names/domains on the not-a-startup block list (processing/exclusions.py)."""
+    from database.models import ExcludedEntity
+    rows = db.query(ExcludedEntity).order_by(ExcludedEntity.created_at.desc()).all()
+    return {"excluded": [{"id": str(r.id), "name": r.name, "domain": r.domain, "reason": r.reason,
+                          "created_at": r.created_at.isoformat() if r.created_at else None} for r in rows]}
+
+
+@router.delete("/excluded/{entity_id}")
+async def allow_again(entity_id: str, db: Session = Depends(get_db)):
+    """Take an entry off the block list: it may be ingested again from the next crawl."""
+    from database.models import ExcludedEntity
+    r = db.query(ExcludedEntity).filter(ExcludedEntity.id == entity_id).first()
+    if r is None:
+        raise HTTPException(status_code=404, detail="Not on the block list")
+    name = r.name
+    db.delete(r)
+    db.commit()
+    return {"status": "allowed", "name": name}
+
+
 @router.delete("/startup/{startup_id}")
-async def delete_startup(startup_id: str, confirm: bool = False, db: Session = Depends(get_db)):
+async def delete_startup(startup_id: str, confirm: bool = False, block: bool = False,
+                         db: Session = Depends(get_db)):
     """
     Permanently delete a startup from PostgreSQL and Qdrant (manual, staff-driven).
 
@@ -504,9 +527,6 @@ async def delete_startup(startup_id: str, confirm: bool = False, db: Session = D
     deleting. With confirm=true it removes the row + its Qdrant point, cleans up
     any related review/suppression rows, and logs the deletion.
     """
-    from database.models import DuplicateReview, SuppressedMatch
-    from vector_db.qdrant_store import qdrant_store
-
     s = db.query(Startup).filter(Startup.id == startup_id).first()
     if not s:
         raise HTTPException(status_code=404, detail="Startup not found")
@@ -519,25 +539,56 @@ async def delete_startup(startup_id: str, confirm: bool = False, db: Session = D
                         "industry": s.industry, "country": s.country},
         }
 
-    name = s.name
-    # Clean up orphaned reviews / suppressions referencing this record
-    db.query(DuplicateReview).filter(
-        (DuplicateReview.master_id == startup_id) | (DuplicateReview.incoming_id == startup_id)
-    ).delete(synchronize_session=False)
-    db.query(SuppressedMatch).filter(
-        (SuppressedMatch.master_id == startup_id) | (SuppressedMatch.other_id == startup_id)
-    ).delete(synchronize_session=False)
+    from processing import exclusions
+    done = exclusions.remove_startup(
+        db, startup_id, block=block,
+        reason="Not a startup — deleted from Browse" if block else "")
+    logger.info(f"[Scout] DELETED startup '{s.name}' ({startup_id}) — manual/staff action, block={block}")
+    return {"status": "deleted", "id": startup_id, "name": done["name"] if done else s.name, "blocked": block}
 
-    db.delete(s)
-    db.commit()
 
-    try:
-        qdrant_store.delete_startup(startup_id)
-    except Exception as exc:
-        logger.warning(f"[Scout] Qdrant delete failed for {startup_id}: {exc}")
+class BulkDelete(BaseModel):
+    ids: List[str]
+    block: bool = False          # also keep them from being ingested again ("not a startup")
 
-    logger.info(f"[Scout] DELETED startup '{name}' ({startup_id}) — manual/staff action")
-    return {"status": "deleted", "id": startup_id, "name": name}
+
+MAX_BULK_DELETE = 500
+
+
+@router.post("/startups/bulk-delete")
+async def bulk_delete_startups(body: BulkDelete, db: Session = Depends(get_db)):
+    """
+    Delete the startups a person ticked in Browse — the same removal as the
+    single DELETE /startup/{id} (row, search-index point, reviews and
+    suppressions; a copy of each record goes to backups/deletions), once per
+    id. One failing record never stops the rest; the result lists both.
+    """
+    from processing import exclusions
+
+    ids = list(dict.fromkeys(i.strip() for i in body.ids if i and i.strip()))
+    if not ids:
+        raise HTTPException(status_code=422, detail="Select at least one startup.")
+    if len(ids) > MAX_BULK_DELETE:
+        raise HTTPException(status_code=422, detail=f"At most {MAX_BULK_DELETE} at a time.")
+    deleted, missing, failed = [], [], []
+    for sid in ids:
+        try:
+            done = exclusions.remove_startup(
+                db, sid, block=body.block,
+                reason="Not a startup — deleted from Browse (selection)" if body.block else "")
+        except Exception as exc:
+            db.rollback()
+            logger.error(f"[Scout] bulk delete {sid}: {type(exc).__name__}: {exc}")
+            failed.append({"id": sid, "error": f"{type(exc).__name__}: {exc}"})
+            continue
+        if done is None:
+            missing.append(sid)
+        else:
+            deleted.append({"id": sid, "name": done["name"]})
+    logger.info(f"[Scout] BULK DELETED {len(deleted)} startup(s), block={body.block}, "
+                f"{len(missing)} already gone, {len(failed)} failed")
+    return {"status": "deleted", "deleted": deleted, "missing": missing, "failed": failed,
+            "blocked": body.block}
 
 
 def _domain_label(source: Optional[str], source_url: Optional[str]) -> str:

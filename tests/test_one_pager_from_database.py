@@ -169,6 +169,7 @@ def test_the_api_refuses_more_than_max_batch():
     body = route.FromDatabase(startup_ids=[f"id{i}" for i in range(route.MAX_BATCH + 1)])
     with pytest.raises(HTTPException) as e:
         asyncio.run(route.create_from_database(body))
+    asyncio.set_event_loop(asyncio.new_event_loop())
     assert e.value.status_code == 422 and f"At most {route.MAX_BATCH}" in e.value.detail
 
 
@@ -286,3 +287,48 @@ def test_a_redirected_site_still_counts_as_the_companys_own():
     assert [s.kind for s in srcs] == ["own_imprint"]
     import facts
     assert [c.value for c in facts.extract_candidates(srcs, "Blinkin")["location"]] == ["Baiern"]
+
+
+# ── a website typed by a person ───────────────────────────────────────────────
+
+@pytest.mark.parametrize("typed,clean", [
+    ("kontext.security", "https://kontext.security"),
+    ("  https://kontext.security/ ", "https://kontext.security/"),
+    ("www.kontext.security", "https://www.kontext.security"),
+])
+def test_a_typed_website_is_cleaned(typed, clean):
+    from api.routes import onepager as route
+    assert route.normalize_website(typed) == clean
+
+
+@pytest.mark.parametrize("typed", ["not a site", "kontext"])
+def test_a_typed_non_website_is_refused(typed):
+    from fastapi import HTTPException
+    from api.routes import onepager as route
+    with pytest.raises(HTTPException) as e:
+        route.normalize_website(typed)
+    assert e.value.status_code == 422
+
+
+def test_a_listing_site_is_not_accepted_as_the_startups_website():
+    from fastapi import HTTPException
+    from api.routes import onepager as route
+    with pytest.raises(HTTPException) as e:
+        route.normalize_website("https://www.munich-startup.de/")
+    assert "listing site" in e.value.detail
+
+
+def test_a_bad_website_stops_the_batch_before_anything_is_saved(monkeypatch):
+    import asyncio
+    from fastapi import HTTPException
+    from api.routes import onepager as route
+
+    saved = []
+    monkeypatch.setattr(route, "_batch_names", lambda ids: {i: "X" for i in ids})
+    monkeypatch.setattr(route, "save_website", lambda i, w: saved.append((i, w)))
+    monkeypatch.setattr(route, "_batch", {})
+    body = route.FromDatabase(startup_ids=["a", "b"], websites={"a": "good.example", "b": "not a site"})
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(route.create_from_database(body))
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    assert e.value.status_code == 422 and saved == []

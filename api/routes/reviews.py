@@ -177,40 +177,6 @@ def _merge_records(db, keeper: Startup, loser: Startup, incoming_data: dict) -> 
     db.commit()
 
 
-def _delete_startup_row(db, startup_id, keep_review_id) -> Optional[dict]:
-    """
-    Permanently remove one Startup row: its Qdrant point, any OTHER pending
-    review referencing it (that review's subject just vanished, so it's
-    moot — not left dangling on a record that no longer exists), and the
-    row itself. `keep_review_id` is excluded from the moot-review cleanup —
-    the caller resolves that one itself. Returns {"id", "name"} or None if
-    the row was already gone.
-    """
-    from vector_db.qdrant_store import qdrant_store
-
-    row = db.query(Startup).filter(Startup.id == startup_id).first()
-    if row is None:
-        return None
-    name = row.name
-
-    db.query(DuplicateReview).filter(
-        (DuplicateReview.master_id == startup_id) | (DuplicateReview.incoming_id == startup_id),
-        DuplicateReview.id != keep_review_id,
-        DuplicateReview.status == "pending",
-    ).delete(synchronize_session=False)
-    db.query(SuppressedMatch).filter(
-        (SuppressedMatch.master_id == startup_id) | (SuppressedMatch.other_id == startup_id)
-    ).delete(synchronize_session=False)
-
-    db.delete(row)
-    try:
-        qdrant_store.delete_startup(str(startup_id))
-    except Exception as exc:
-        logger.warning(f"[Reviews] Qdrant delete failed for {startup_id}: {exc}")
-
-    return {"id": str(startup_id), "name": name}
-
-
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 def _filtered_reviews(db, *, status, review_type, risk_level, q, run_id, evidence_level):
@@ -1272,10 +1238,27 @@ async def bulk_resolve_grouped(request: GroupedBulkResolveRequest, db: Session =
     }
 
 
+@router.post("/grouped/{master_id}/delete")
+async def delete_grouped_startup(master_id: str, block: bool = Query(True), db: Session = Depends(get_db)):
+    """
+    Delete the startup a grouped Review Inbox entry is about — "this is not a
+    startup" (DZ.S, 14 Oct 2026). All its pending changes go with it. With
+    block=true (default) its name and domain are also put on the block list so
+    the next crawl does not bring it back.
+    """
+    from processing import exclusions
+    done = exclusions.remove_startup(db, master_id, block=block,
+                                     reason="Not a startup — deleted from the Review Inbox")
+    if done is None:
+        raise HTTPException(status_code=410, detail="That record is already gone")
+    return {"status": "deleted", **done}
+
+
 @router.post("/{review_id}/delete")
 async def delete_review_data(
     review_id: str,
     target: str = Query(..., description='"incoming" | "master" | "both"'),
+    block: bool = Query(False, description="also stop the deleted record(s) being ingested again"),
     db: Session = Depends(get_db),
 ):
     """
@@ -1314,13 +1297,15 @@ async def delete_review_data(
                    "(field_update reviews only have a master) — use target=master",
         )
 
+    from processing import exclusions
+    why = "Not a startup — deleted from the Review Inbox"
     deleted = []
     if target in ("incoming", "both"):
-        d = _delete_startup_row(db, r.incoming_id, keep_review_id=review_id)
+        d = exclusions.remove_startup(db, r.incoming_id, block=block, reason=why, keep_review_id=review_id)
         if d:
             deleted.append({"role": "incoming", **d})
     if target in ("master", "both") and r.master_id:
-        d = _delete_startup_row(db, r.master_id, keep_review_id=review_id)
+        d = exclusions.remove_startup(db, r.master_id, block=block, reason=why, keep_review_id=review_id)
         if d:
             deleted.append({"role": "master", **d})
 

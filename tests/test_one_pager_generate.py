@@ -311,7 +311,7 @@ def test_unknown_marker_maps_between_languages(pdf_deck, monkeypatch):
 
 
 @pytest.mark.parametrize("lang,headings,meta", [
-    ("de", ["Lösung & Funktionalität", "Geschäftsmodell"], "Gründung: 2021"),
+    ("de", ["Lösung & Funktionalität", "Geschäftsmodell"], "Gründungsjahr: 2021"),
     ("en", ["Solution & Functionality", "Business Model"], "Founded: 2021"),
 ])
 def test_render_uses_the_files_language_throughout(pdf_deck, tmp_path, lang, headings, meta):
@@ -401,6 +401,13 @@ def test_preview_renders_an_incomplete_draft_but_export_still_refuses(pdf_deck, 
     assert "ENTWURF" in (tmp_path / "x.de_onepager.html").read_text(encoding="utf-8")
     assert run(str(tool / "render.py"), str(src), "--check").returncode == 1
     assert run(str(tool / "export_pptx.py"), str(src), "--out-dir", str(tmp_path)).returncode == 1
+    # ...unless asked for as a draft: exported, and the slide carries the ENTWURF tab.
+    d = run(str(tool / "export_pptx.py"), str(src), "--draft", "--out-dir", str(tmp_path))
+    assert d.returncode == 0 and "DRAFT" in d.stdout
+    from pptx import Presentation
+    texts = [sh.text_frame.text for sh in Presentation(str(tmp_path / "x.de_onepager.pptx")).slides[0].shapes
+             if sh.has_text_frame]
+    assert any("ENTWURF" in t for t in texts)
 
 
 # ── Your input, website, logo, team approximations ────────────────────────────
@@ -471,23 +478,75 @@ def test_website_and_logo_reach_the_yaml_and_the_page(pdf_deck, tmp_path):
     page = render_mod.render(data, tmp_path, embed=True)
     assert 'href="https://www.onox.de/"' in page and ">onox.de</a>" in page
     assert "data:image/png;base64" in page
-    assert 'aria-label="GT Hub"' in page, "the GT Hub lockup (logo + name) is on every page"
+    assert ">GT Hub</span>" in page, "the template's header label is on every page"
 
 
 def test_no_logo_is_flagged_and_gets_an_initials_tile(pdf_deck, tmp_path):
     data = _build(pdf_deck, _DRAFT_DE, lang="de")
     assert "logo" not in data
     assert any(q.startswith("No logo") for q in data["review"]["open_questions"])
-    assert '>O</div>' in render_mod.render(data, tmp_path)
+    page = render_mod.render(data, tmp_path)
+    assert 'class="logo logo--text"' in page and "<span>ONOX</span>" in page   # purple plate with the name
 
 
-def test_page_follows_the_style_guide(pdf_deck, tmp_path):
+def test_page_follows_the_gt_hub_template(pdf_deck, tmp_path):
+    """The owner's one-pager template (14 Oct 2026), measured: grey page, square
+    white card, two purple boxes with an olive border, a purple claim."""
     import brand
     page = render_mod.render(_build(pdf_deck, _DRAFT_DE, lang="de"), tmp_path, embed=True)
-    for token in (brand.LIME, brand.PURPLE, "font-family: 'Work Sans'", "font/ttf;base64"):
+    for token in ("#F5F5F5", "#7258F8", "#5E662B", "font-family: 'Work Sans'", "font/ttf;base64"):
         assert token in page
-    assert "#6C5CE7" not in page, "the old non-brand violet is gone"
-    assert brand.corner_radius(1080) == 45, "style guide p.9's worked example"
+    assert "border-radius" not in page, "the template has square corners"
+    assert "#6C5CE7" not in page and "#D7F159" not in page, "the old layouts' colours are gone"
+    assert page.count('class="vbox') == 2 and 'class="rule"' in page
+    # the template's own geometry, as measured from its image
+    assert (brand.CARD_W, brand.CARD_H) == (608, 599) and (brand.BOX_W, brand.BOX_H) == (600, 292)
+
+
+def test_the_template_text_fits_at_the_templates_own_sizes():
+    """Calibration: the template's claim at 46px and its Lorem ipsum at ~16px."""
+    import brand, i18n
+    assert brand.fit_claim("1-Satz Value Proposition / Claim") == 46
+    lorem = ("Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor "
+             "invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam")
+    items = [(h, lorem) for _, h in i18n.sections("de")]
+    assert 14.5 <= brand.fit_sections(items, top=100) <= 16
+
+
+def test_long_text_shrinks_to_fit_and_never_overflows_the_card(pdf_deck, tmp_path):
+    import brand, i18n
+    long = " ".join(["Ein langer erklärender Satz über das Produkt und seine Kunden."] * 7)
+    items = [(h, long) for _, h in i18n.sections("de")]
+    px = brand.fit_sections(items, top=110)
+    assert brand.BODY_MIN_PX <= px < 12 and not brand.sections_overflow(items, top=110)
+    lines = sum(1 + brand.wrapped_lines(t, px, brand.SECTIONS_W * 0.97) for _, t in items) + len(items) - 1
+    assert lines * brand.LINE_H * px <= brand.CARD_H - 110 - brand.CARD_PAD + 1
+
+
+def test_text_that_cannot_fit_even_at_the_smallest_size_blocks_export(pdf_deck, tmp_path):
+    """The card clips overflow; a page with cut-off text must not be exported."""
+    huge = " ".join(["Ein langer erklärender Satz über das Produkt und seine Kunden."] * 40)
+    data = _build(pdf_deck, dict(_DRAFT_DE, loesung=huge, mehrwerte=huge + " 11 t", usp=huge,
+                                 zielgruppe=huge, geschaeftsmodell=huge), lang="de")
+    problems = render_mod.validate(data, tmp_path / "x.yaml")
+    assert any("too long for the template" in p for p in problems)
+    assert not any("too long" in p for p in render_mod.validate(_build(pdf_deck, _DRAFT_DE, lang="de"), tmp_path / "x.yaml"))
+
+
+def test_a_wrapping_meta_line_pushes_the_sections_down():
+    """LIGARO's '2023 (Forschungsstart)' wraps; its website collided with the first heading."""
+    import brand
+    short = brand.sections_top("X", "Ort: Ulm / Gründungsjahr: 2021 / Teamgröße: 6", True)
+    wrapped = brand.sections_top("LIGARO", "Ort: Hannover / Gründungsjahr: 2023 (Forschungsstart) / Teamgröße: 6", True)
+    assert wrapped > short
+
+
+def test_the_template_labels():
+    import i18n
+    de, en = i18n.labels("de"), i18n.labels("en")
+    assert (de["location"], de["founded"], de["team"]) == ("Ort", "Gründungsjahr", "Teamgröße")
+    assert (en["location"], en["founded"], en["team"]) == ("Location", "Founded", "Team size")
+    assert i18n.visual_hints("de")["visual_solution"] == "(z.B. Produktübersicht)"
 
 
 def test_regeneration_keeps_your_input_until_you_replace_it(pdf_deck, tmp_path, monkeypatch):
@@ -526,3 +585,26 @@ def test_a_deck_about_another_company_is_flagged():
     assert warn and "'Blinkin'" in warn and "BauGrund Süd" in warn
     assert gen.deck_name_mismatch("Blinkin", text, "Blinkin_fuer_Baugrund_Su_d.pdf") is None
     assert gen.deck_name_mismatch("ONOX", "ONOX baut Traktoren.", "ONOX_Pitch_Deck_2026.pdf") is None
+
+
+# ── claim length (FORMAT.md: one line, <= 70 characters) ─────────────────────
+
+def test_a_claim_within_the_limit_is_left_alone(monkeypatch):
+    monkeypatch.setattr(llm_mod, "_chat", lambda *a, **k: pytest.fail("no model call needed"))
+    assert llm_mod.shorten_claim("Modulare Anlagen für erneuerbares Erdgas", "de") == \
+        "Modulare Anlagen für erneuerbares Erdgas"
+
+
+def test_an_over_long_claim_is_shortened_and_a_failed_shortening_keeps_the_original(monkeypatch):
+    long_claim = "KI-gestütztes Leitsystem zur Sicherung von Expertenwissen im Mittelstand"   # 72
+    answers = iter([{"claim": long_claim}, {"claim": "KI-Leitsystem für Expertenwissen im Mittelstand."}])
+    monkeypatch.setattr(llm_mod, "_chat", lambda *a, **k: next(answers))
+    assert llm_mod.shorten_claim(long_claim, "de") == "KI-Leitsystem für Expertenwissen im Mittelstand"
+    monkeypatch.setattr(llm_mod, "_chat", lambda *a, **k: None)                 # model down
+    assert llm_mod.shorten_claim(long_claim, "de") == long_claim
+
+
+def test_shortening_may_not_invent_a_figure(monkeypatch):
+    long_claim = "Plattform für die Automatisierung von Vertriebsprozessen im deutschen Außendienst"
+    monkeypatch.setattr(llm_mod, "_chat", lambda *a, **k: {"claim": "Plattform für 30 % schnelleren Vertrieb"})
+    assert llm_mod.shorten_claim(long_claim, "de") == long_claim

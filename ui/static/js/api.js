@@ -94,7 +94,14 @@ export const api = {
   editStartup: (id, changes) => patch(`/scout/startup/${id}`, changes),
   /** Phase Q3: bulk Interested/Not Interested marking. status: "interested" | "not_interested" | null (clears back to unset). */
   markInterest: (ids, status) => post("/scout/mark-interest", { ids, status }),
-  deleteStartup: (id) => del(`/scout/startup/${id}`, { confirm: "true" }),
+  /** block=true: also stop it being ingested again ("not a startup"). */
+  bulkDeleteStartups: (ids, block = false) => post("/scout/startups/bulk-delete", { ids, block }, { timeout: 120000 }),
+  deleteStartup: (id, block = false) => del(`/scout/startup/${id}`, { confirm: "true", block: block ? "true" : "false" }),
+  /** Review Inbox: delete the startup a grouped entry is about (and block it by default). */
+  deleteGroupedStartup: (masterId, block = true) =>
+    post(`/reviews/grouped/${encodeURIComponent(masterId)}/delete?block=${block}`),
+  listExcluded: () => get("/scout/excluded"),
+  allowExcluded: (id) => del(`/scout/excluded/${encodeURIComponent(id)}`),
   /* Phase 2: what CHANGED about a record, as opposed to source_history's
      record of where it was seen. */
   startupHistory: (id, limit = 60) => get(`/scout/startup/${id}/history`, { limit }),
@@ -168,7 +175,7 @@ export const api = {
   bulkApproveReviews: (ids) => post("/reviews/bulk-approve", { ids }),
   bulkRejectReviews: (ids) => post("/reviews/bulk-reject", { ids }),
   /** target: "incoming" | "master" | "both" — neither merge nor keep, just remove the data */
-  deleteReview: (id, target) => post(`/reviews/${id}/delete?target=${target}`),
+  deleteReview: (id, target, block = false) => post(`/reviews/${id}/delete?target=${target}&block=${block}`),
   /** Exact SQL-aggregated risk-level breakdown (Phase Z-4) — never disagrees
    *  with the Pending KPI tile the way a capped client-side sample could. */
   reviewCounts: (status = "pending") => get("/reviews/counts", { status }),
@@ -215,7 +222,8 @@ export const api = {
   /** Rendered preview + editable PowerPoint are plain URLs (iframe / download).
    *  German is the final, exported version, hence the default. */
   onePagerPreviewUrl: (slug, lang = "de") => `/onepager/${encodeURIComponent(slug)}/preview?lang=${lang}`,
-  onePagerPptxUrl: (slug, lang = "de") => `/onepager/${encodeURIComponent(slug)}/pptx?lang=${lang}`,
+  onePagerPptxUrl: (slug, lang = "de", draft = false) =>
+    `/onepager/${encodeURIComponent(slug)}/pptx?lang=${lang}${draft ? "&draft=true" : ""}`,
   /** (Re)create one language version from the other with the local model. */
   translateOnePager: (slug, fromLang, force = false) =>
     post(`/onepager/${encodeURIComponent(slug)}/translate?from_lang=${fromLang}&force=${force}`, null,
@@ -227,6 +235,8 @@ export const api = {
    * deck takes ~20-60s, and longer if an ingestion run is holding the GPU,
    * so this gets the same generous ceiling as the other LLM-bound calls.
    */
+  onePagerDisk: (slug) => get(`/onepager/${encodeURIComponent(slug)}/disk`),
+  deleteOnePager: (slug) => del(`/onepager/${encodeURIComponent(slug)}`),
   /** F6: settle a fact ({field, value}) or confirm the facts ({confirm: true}), no redraft. */
   editOnePagerFacts: (slug, body) => post(`/onepager/${encodeURIComponent(slug)}/facts`, body),
   /** One-pagers from the HubDrive database: a background batch, one startup at a time. */

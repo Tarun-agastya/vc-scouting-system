@@ -64,6 +64,7 @@ export default {
         <div id="resolver-card"></div>
         <div class="kpis" id="counts"></div>
         <div class="row wrap" id="type-tabs" style="gap:6px"></div>
+        <div id="blocked-box"></div>
         <div class="card">
           <div class="row wrap" style="gap:8px">
             <input class="input" id="f-q" placeholder="Filter by company…" style="max-width:200px" value="${esc(state.q)}">
@@ -787,6 +788,8 @@ export default {
           <div class="row wrap" style="gap:10px">
             <button class="btn btn--primary" id="apply-group-btn">✅ Apply all selections</button>
             <span class="dim" style="font-size:12px;align-self:center">Applies every pick above at once and closes all ${entry.review_count} pending change${entry.review_count === 1 ? "" : "s"} for this startup.</span>
+            ${entry.master_missing ? "" : `<button class="btn btn--ghost btn--danger" id="not-startup-btn" style="margin-left:auto"
+                title="Delete this record and its pending changes, and never ingest it again">🚫 Not a startup — delete</button>`}
           </div>
         </div>`;
 
@@ -822,6 +825,63 @@ export default {
 
       detailEl.querySelectorAll("[data-history-toggle]").forEach((btn) =>
         btn.addEventListener("click", () => toggleFieldHistory(entry, btn)));
+      detailEl.querySelector("#not-startup-btn")?.addEventListener("click", () => notAStartup(entry));
+    }
+
+    /* "This is not a startup": delete it, its pending changes, and put it on
+       the block list so the next crawl doesn't bring it back (DZ.S, 14 Oct
+       2026 — deleted and re-inserted again and again). */
+    async function notAStartup(entry) {
+      if (state.busy) return;
+      if (!confirmAction(
+        `Delete "${entry.master_name}" and never add it again?\n\n` +
+        `It is removed from the database together with its ${entry.review_count} pending change${entry.review_count === 1 ? "" : "s"}, ` +
+        `and its name and website are put on a block list so the crawler skips it from now on. ` +
+        `(A copy of the record is kept in backups/deletions. You can allow it again from "Blocked" in this page.)`)) return;
+      state.busy = true;
+      try {
+        await api.deleteGroupedStartup(entry.master_id, true);
+        toast(`"${entry.master_name}" deleted and blocked`);
+        state.selectedId = null;
+        await loadCounts();
+        await loadList();
+        loadBlocked();
+      } catch (err) {
+        toast(`Delete failed: ${err.message}`, "error");
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    /* The block list: what was deleted as "not a startup", with a way back. */
+    async function loadBlocked() {
+      const box = el.querySelector("#blocked-box");
+      if (!box) return;
+      let res;
+      try { res = await api.listExcluded(); } catch { return; }
+      const rows = res.excluded || [];
+      if (!rows.length) { box.innerHTML = ""; return; }
+      const wasOpen = box.querySelector("details")?.open;
+      box.innerHTML = `
+        <details ${wasOpen ? "open" : ""} style="border:1px solid var(--border);border-radius:8px;padding:8px 12px">
+          <summary style="cursor:pointer;font-size:13px">🚫 Blocked — not startups
+            <span class="chip" style="margin-left:6px">${rows.length}</span>
+            <span class="dim" style="font-size:12px"> · never ingested again</span></summary>
+          <div class="stack" style="gap:4px;margin-top:8px">
+            ${rows.map((r) => `<div class="row" style="gap:10px;font-size:13px">
+              <strong>${esc(r.name)}</strong>
+              <span class="dim">${esc(r.domain || "no website")} · ${fmt.dateTime(r.created_at)}</span>
+              <button class="btn btn--ghost btn--sm" style="margin-left:auto" data-allow="${esc(r.id)}" data-allow-name="${esc(r.name)}">Allow again</button>
+            </div>`).join("")}
+          </div>
+        </details>`;
+      box.querySelectorAll("[data-allow]").forEach((b) => b.addEventListener("click", async () => {
+        try {
+          await api.allowExcluded(b.dataset.allow);
+          toast(`"${b.dataset.allowName}" can be ingested again`);
+          loadBlocked();
+        } catch (err) { toast(err.message, "error"); }
+      }));
     }
 
     /* ── Per-field history, loaded on demand ─────────────────────────────── */
@@ -1094,11 +1154,14 @@ export default {
     }
 
     async function act(kind, reviewId, target, recordName) {
+      let block = false;
       const id = reviewId || state.selectedId;
       if (state.busy || !id) return;
       if (kind === "delete") {
         const label = recordName ? `"${recordName}"` : "this record";
-        if (!confirmAction(`Permanently delete ${label}? This removes it from the database entirely — not a merge, not a reject. This cannot be undone.`)) return;
+        if (!confirmAction(`Permanently delete ${label}? This removes it from the database entirely — not a merge, not a reject. A copy is kept in backups/deletions.`)) return;
+        // Deleting alone lets the next crawl bring it straight back.
+        block = confirmAction(`Is ${label} NOT a startup (an incubator, a large company, an association…)?\n\nOK = never add it again.\nCancel = just delete it this once.`);
       }
       if (kind === "undo-merge") {
         const label = recordName ? `"${recordName}"` : "the merged-away record";
@@ -1109,12 +1172,13 @@ export default {
         if (kind === "approve") await api.approveReview(id);
         else if (kind === "reject") await api.rejectReview(id);
         else if (kind === "undo-merge") await api.undoMerge(id);
-        else await api.deleteReview(id, target);
+        else await api.deleteReview(id, target, block);
+        if (kind === "delete") loadBlocked();
         toast(
           kind === "approve" ? "Approved" :
           kind === "reject" ? "Rejected — won't be flagged again" :
           kind === "undo-merge" ? "Merge undone — record restored" :
-          "Deleted"
+          (block ? "Deleted and blocked — won't be added again" : "Deleted")
         );
         await loadCounts();
         await loadList();
@@ -1155,6 +1219,7 @@ export default {
 
     // Poll the list (not the detail — avoid yanking focus/scroll from an open
     // detail panel) so new reviews appear without a manual refresh.
+    loadBlocked();
     const stopPoll = poll(() => { loadCounts(); loadList(true); }, 10000);
 
     return () => {

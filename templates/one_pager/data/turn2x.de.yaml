@@ -1,0 +1,242 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from TURN2X.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: turn2x.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Modulare Anlagen für zertifizierbares erneuerbares Erdgas
+name: TURN2X
+website: https://turn2x.com/
+location: Munich
+founded: '2022'
+team_size: '28'
+logo: assets/turn2x/logo.png
+sections:
+  loesung: >-
+    TURN2X produziert erneuerbares Erdgas (RNG) durch die Kombination von grünem Wasserstoff
+    und biogenem CO2 in modularen Anlagen. Der Prozess nutzt Elektrolyse zur Wasserstoffgewinnung
+    und einen speziellen Honigwabenreaktor zur Methanisierung. Das resultierende Gas ist chemisch
+    identisch mit fossilem Erdgas und kann über bestehende Pipeline-Infrastrukturen an industrielle
+    Abnehmer geliefert werden.
+  mehrwerte: >-
+    Die Technologie ermöglicht den Ersatz von fossilem Erdgas durch eine klimaneutrale Alternative.
+    Das Unternehmen hat bereits über 25 Millionen Euro an Fördermitteln und Eigenkapital mobilisiert
+    und plant, bis 2031 den Äquivalenten von 10 % des deutschen Gasbedarfs mit erneuerbarem
+    Erdgas zu decken.
+  usp: >-
+    Im Gegensatz zu herkömmlichen Festbettreaktoren nutzt TURN2X einen metallischen Honigwabenreaktor
+    mit katalytisch beschichteten Kanälen. Diese Konstruktion ermöglicht eine deutlich schnellere
+    Wärmeabfuhr und erlaubt flexiblere Lastanpassungen an die Verfügbarkeit erneuerbarer Energien,
+    was die wirtschaftliche Rentabilität der Produktion erhöht.
+  zielgruppe: >-
+    Die Zielgruppe umfasst energieintensive Industrien, Versorgungsunternehmen und den maritimen
+    Sektor. Das Unternehmen hat bereits eine erste kommerzielle Anlage in Spanien in Betrieb
+    genommen und arbeitet mit Partnern wie Titan Clean Fuels zusammen, um den Schifffahrtssektor
+    zu dekarbonisieren.
+  geschaeftsmodell: >-
+    TURN2X verkauft zertifizierbares, erneuerbares Erdgas (RNG) an industrielle Großabnehmer
+    und nutzt die bestehende Gasinfrastruktur für die Distribution.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: 'Candidates in assets/turn2x/: web01.jpg, web02.jpg, web03.jpg'
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: 'Candidates in assets/turn2x/: web01.jpg, web02.jpg, web03.jpg'
+sources:
+- >-
+  No pitch deck or database record — built from the company website and web research
+- 'Website pages read: https://turn2x.com/, https://turn2x.com/about/'
+- 'Website: https://turn2x.com/'
+- 'Logo: the website''s apple-touch-icon'
+- 'Web search: https://de.linkedin.com/in/philip-kessler'
+- >-
+  Web search: https://www.munich-startup.de/en/news/munich-e-methane-startup-turn2x-secures-e20-million-for-expansion
+- >-
+  Web search: https://www.verve.vc/blog/with-climate-change-we-face-a-momentous-problem
+- >-
+  Web search: https://www.eu-startups.com/2023/06/munich-based-turn2x-secures-e4-3-million-to-expand-production-of-renewable-natural-gas-across-europe
+- 'Web search: https://startupintros.com/orgs/turn2x'
+- 'Web search: https://www.h2ub.com/news/hydroverse-success-story-turn2x'
+- 'Web search: https://pitchbook.com/profiles/company/530129-35'
+- 'Web search: https://www.linkedin.com/company/turn2x'
+- >-
+  Web search: https://euhydrogenweek.eu/wp-content/uploads/2023/12/H2UB-Start-up-pitches-1.pdf
+facts:
+  team_size:
+    value: '28'
+    reason: agreed
+    conflict: false
+    source:
+      kind: linkedin
+      url: https://www.linkedin.com/company/turn2x
+      snippet: >-
+        pe: Privately Held Headquarters: Munich, Bavaria, Germany Social Profiles: ## Employees
+        - Now: 28 ## Leadership - Dominik Schollenberger, Chief Technical Officer - Pascal
+        Klüve
+  founded:
+    value: '2022'
+    reason: agreed
+    conflict: false
+    source:
+      kind: news
+      url: >-
+        https://www.munich-startup.de/en/news/munich-e-methane-startup-turn2x-secures-e20-million-for-expansion
+      snippet: >-
+        €20 Million for Expansion | Munich Startup Platform. Infobox Turn2X Turn2X was founded
+        in 2022 by Philip Kessler, Dominik Schollenberger, and Benedikt Stolz. Kessler had
+        prev
+  location:
+    value: Munich
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_site
+      url: https://turn2x.com/about/
+      snippet: >-
+        h bringing unique expertise and energy to our mission. While our headquarter is located
+        in Munich’s dynamic Werksviertel district, a vibrant startup ecosystem, we embrace
+        a hybr
+fact_candidates:
+  team_size:
+  - value: '28'
+    raw: 28 total employees
+    kind: aggregator
+    url: https://pitchbook.com/profiles/company/530129-35
+    snippet: >-
+      n2X is headquartered in Munich, Germany. What is the size of Turn2X? Turn2X has 28 total
+      employees. What industry is Turn2X in? Turn2X's
+    low: 28.0
+    high: 28.0
+  - value: '28'
+    raw: 'Employees
+
+      - Now: 28'
+    kind: linkedin
+    url: https://www.linkedin.com/company/turn2x
+    snippet: >-
+      pe: Privately Held Headquarters: Munich, Bavaria, Germany Social Profiles: ## Employees
+      - Now: 28 ## Leadership - Dominik Schollenberger, Chief Technical Officer - Pascal Klüve
+    low: 28.0
+    high: 28.0
+  founded:
+  - value: '2022'
+    raw: founded in 2022
+    kind: news
+    url: >-
+      https://www.munich-startup.de/en/news/munich-e-methane-startup-turn2x-secures-e20-million-for-expansion
+    snippet: >-
+      €20 Million for Expansion | Munich Startup Platform. Infobox Turn2X Turn2X was founded
+      in 2022 by Philip Kessler, Dominik Schollenberger, and Benedikt Stolz. Kessler had prev
+    low: 2022.0
+    high: 2022.0
+  - value: '2022'
+    raw: Founded in 2022
+    kind: news
+    url: >-
+      https://www.eu-startups.com/2023/06/munich-based-turn2x-secures-e4-3-million-to-expand-production-of-renewable-natural-gas-across-europe
+    snippet: >-
+      , even though it can actually be produced in a CO2-neutral way,” he says. [...] Founded
+      in 2022, TURN2X’s technology is based on Schollenberger’s research, which he conducted
+    low: 2022.0
+    high: 2022.0
+  - value: '2022'
+    raw: Founded in 2022
+    kind: aggregator
+    url: https://startupintros.com/orgs/turn2x
+    snippet: >-
+      Turn2x: Funding, Team & Investors. Founded in 2022 by Philip Kessler, Dominik Schollenberger,
+      and Benedikt Stolz, Turn2x emerged f
+    low: 2022.0
+    high: 2022.0
+  location:
+  - value: Munich
+    raw: located in Munich
+    kind: own_site
+    url: https://turn2x.com/about/
+    snippet: >-
+      h bringing unique expertise and energy to our mission. While our headquarter is located
+      in Munich’s dynamic Werksviertel district, a vibrant startup ecosystem, we embrace a
+      hybr
+  - value: Munich
+    raw: headquartered in Munich
+    kind: aggregator
+    url: https://pitchbook.com/profiles/company/530129-35
+    snippet: >-
+      Turn2X - Valuation, Funding & Investors. Turn2X is headquartered in Munich, Germany.
+      What is the size of Turn2X? Turn2X has 28 total employees. What indus
+  - value: Munich
+    raw: 'Headquarters: Munich'
+    kind: linkedin
+    url: https://www.linkedin.com/company/turn2x
+    snippet: >-
+      ,037 followers Industry: Renewable Energy Power Generation Type: Privately Held Headquarters:
+      Munich, Bavaria, Germany Social Profiles: ## Employees - Now: 28 ## Leadership - Do
+  funding_total:
+  - value: EUR 25M
+    raw: raised >25M EUR
+    kind: own_site
+    url: https://turn2x.com/
+    snippet: >-
+      an gas demand 2024 Project start for largest RNG plant in the world 2024 TURN2X raised
+      >25M EUR (grants + equity) 2024 Inauguration of first commercial plant in Spain 2023
+      Nex
+    low: 25000000.0
+    high: 25000000.0
+  - value: EUR 20M
+    raw: Secures €20 Million
+    kind: news
+    url: >-
+      https://www.munich-startup.de/en/news/munich-e-methane-startup-turn2x-secures-e20-million-for-expansion
+    snippet: >-
+      Munich E-Methane Startup Turn2x Secures €20 Million for Expansion | Munich Startup Platform.
+      Infobox Turn2X Turn2X was founded in 20
+    low: 20000000.0
+    high: 20000000.0
+  - value: EUR 4.3M
+    raw: secures €4.3 million
+    kind: news
+    url: >-
+      https://www.eu-startups.com/2023/06/munich-based-turn2x-secures-e4-3-million-to-expand-production-of-renewable-natural-gas-across-europe
+    snippet: >-
+      Munich-based TURN2X secures €4.3 million to expand production of renewable natural gas
+      across Europe | EU-Startups. Back
+    low: 4300000.0
+    high: 4300000.0
+sources_rejected:
+- url: https://docs.cpuc.ca.gov/PublishedDocs/SupDoc/A2209006/8473/577938173.pdf
+  reason: >-
+    names the company but none of its identity anchors (domain turn2x.com; cities muenchen,
+    munich, münchen; words climate, dominik, energy, first, fossil, founder, industr, karlsru)
+    — probably another company with the same name, or a listing
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - location
+  missing:
+  - founded
+  - team
+  website_found_via: your input
+  searches:
+    paid: 3
+    cached: 0
+    free: 0
+review:
+  status: draft
+  open_questions:
+  - >-
+    Images: 3 candidates were extracted to data/assets/turn2x/. Pick two and enter them under
+    'visuals' as image: assets/turn2x/<file> (in both language files).
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - >-
+    Web search added 9 third-party source(s) (3 Tavily credits). Facts from them come from
+    third parties — check them against the links under 'sources'.

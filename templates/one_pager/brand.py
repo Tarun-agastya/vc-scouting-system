@@ -74,6 +74,7 @@ def logo_svg_markup() -> str:
 
 
 # ── The rounded-rectangle rule (style guide p.9) ────────────────────────────────
+# Kept for other GT Hub materials. The one-pager template uses SQUARE corners.
 # "Eckenradius = kurze Formatseite / 24" — every rounded container's corner
 # radius is a fixed fraction of its OWN shorter side, not a flat pixel value,
 # so a small card and a full-page block read as the same brand shape at any
@@ -87,43 +88,136 @@ def corner_radius(short_side: float) -> float:
 
 
 # ── Page geometry, shared by render.py and export_pptx.py ───────────────────────
-# One 16:9 page, in CSS pixels (1280 x 720). export_pptx.py divides by 96 to get
-# inches, so the HTML preview and the PowerPoint are the same layout by
-# construction rather than by two people keeping two sets of numbers in step.
+# THE GT HUB ONE-PAGER TEMPLATE (supplied by the owner, 14 Oct 2026; it
+# replaces the layout first built from the style guide alone). Every number
+# below was MEASURED from the template image (1357 x 762) and scaled to our
+# 1280 x 720 page (x 0.9433) — not eyeballed.
+#
+# One 16:9 page in CSS pixels. export_pptx.py divides by 96 to get inches, so
+# the HTML preview and the PowerPoint are the same layout by construction.
 PAGE_W, PAGE_H = 1280, 720
-PAD_X, PAD_TOP, PAD_BOTTOM = 34, 26, 28
-TOP_H = 84                 # page label + claim (room for a two-line claim)
-GT_LOGO_H = 72             # GT Hub lockup, top right
-COLS_TOP = PAD_TOP + TOP_H + 14
-COLS_H = PAGE_H - PAD_BOTTOM - COLS_TOP
-LEFT_W = 640               # identity block + five sections
-COL_GAP = 18
-RIGHT_X = PAD_X + LEFT_W + COL_GAP
-RIGHT_W = PAGE_W - PAD_X - RIGHT_X
-ID_H = 96                  # the lime identity block (logo, name, meta, website)
-LOGO_TILE = 72             # the startup's logo sits on a white tile inside it
-LOGO_TILE_MAX_W = 176      # ...which widens for a wide wordmark (up to this)
+PAGE_BG = "#F5F5F5"
+TEMPLATE_PURPLE = "#7258F8"     # the template's purple (boxes and claim)
+BOX_BORDER = "#5E662B"          # dark olive, 2px round the purple boxes
+BORDER_PX = 2
+
+# Header: "GT Hub" left, "Matchmaking-Startups  <n>" right, a 1px rule under both.
+HDR_X0, HDR_X1 = 37, 1241
+HDR_TEXT_Y = 17                  # top of the 10.5px header text
+HDR_RULE_Y = 36
+HDR_FONT_PX = 10.5
+
+# Claim: one line of large regular type in the template purple.
+CLAIM_X, CLAIM_TOP = 37, 44
+CLAIM_MAX_PX, CLAIM_MIN_PX = 46, 26       # 46 = the template's size
+CLAIM_W = HDR_X1 - CLAIM_X
+
+# Left white card, square corners, no border.
+CARD_X, CARD_Y, CARD_W, CARD_H = 29, 109, 608, 599
+CARD_PAD = 10
+NAME_PX, META_PX, WEB_PX = 24, 16, 12.5
+LOGO_W, LOGO_H = 110, 90                   # top-right of the card, flush with its corner
+ID_GAP = 14                                # between the name block and the first section
+
+# Right column: two equal purple boxes with an olive border.
+BOX_X, BOX_W = 652, 600
+BOX1_Y, BOX_H = 109, 292
+BOX2_Y = 416
+BOX_LABEL_PX = 23
+
+# Sections: heading (bold, underlined) + paragraph, one blank line between.
+BODY_MAX_PX, BODY_MIN_PX = 16, 10.0      # 16 = the template's size
+LINE_H = 1.33
+SECTIONS_W = CARD_W - 2 * CARD_PAD
+ID_TEXT_W = CARD_W - 2 * CARD_PAD - LOGO_W - 8   # name / meta / website sit left of the logo box
 
 
-def logo_tile_width(image_path) -> int:
+def _measure(weight: int):
+    from PIL import ImageFont
+    return ImageFont.truetype(str(WORK_SANS[weight]), 100)
+
+
+def text_width(text: str, px: float, weight: int = 400) -> float:
+    """Rendered width of `text` in Work Sans at `px` (measured with the real font)."""
+    return _measure(weight).getlength(text) * px / 100.0
+
+
+def wrapped_lines(text: str, px: float, width: float, weight: int = 400) -> int:
+    """How many lines `text` takes when word-wrapped to `width` at `px`."""
+    f = _measure(weight)
+    space = f.getlength(" ")
+    lines, cur = 1, 0.0
+    for word in str(text).split():
+        w = f.getlength(word)
+        if cur and cur + space + w > width * 100.0 / px:
+            lines, cur = lines + 1, w
+        else:
+            cur = cur + (space if cur else 0.0) + w
+    return lines
+
+
+def fit_claim(text: str) -> float:
+    """Largest claim size (<= the template's 46px) that keeps it on one line."""
+    t = str(text or "")
+    if not t:
+        return CLAIM_MAX_PX
+    size = CLAIM_MAX_PX
+    while size > CLAIM_MIN_PX and text_width(t, size) > CLAIM_W * 0.985:
+        size -= 0.5
+    return size
+
+
+def box_label_px(lines) -> float:
+    """One size for both purple boxes' titles: the largest (<= 23px) at which
+    the longest line, hint included, stays on one line (the template's does)."""
+    px = BOX_LABEL_PX
+    while px > 14 and max(text_width(t, px) for t in lines) > (BOX_W - 2 * BORDER_PX - 2 * 28) * 0.99:
+        px -= 0.5
+    return px
+
+
+def id_block_height(name: str, meta: str, has_website: bool) -> float:
+    """Height of the name + meta (+ website) block. A long meta line wraps
+    (LIGARO's "2023 (Forschungsstart)") and the sections must start below it."""
+    meta_lines = wrapped_lines(meta, META_PX, ID_TEXT_W * 0.96)
+    h = NAME_PX * 1.15 + 3 + meta_lines * META_PX * 1.25
+    if has_website:
+        h += 5 + WEB_PX * 1.3
+    return h
+
+
+def sections_top(name: str, meta: str, has_website: bool) -> float:
+    """Where (inside the card) the first section starts: below the name block,
+    and never above the bottom of the logo box (the template's gap)."""
+    return max(id_block_height(name, meta, has_website) + CARD_PAD, LOGO_H + 10) + ID_GAP - 4
+
+
+def sections_overflow(items, *, top: float = 100.0, safety: float = 0.97) -> bool:
+    """True when the text does NOT fit the card even at the smallest size — the
+    card would clip it, so the page must not be exported until it is shortened."""
+    width = SECTIONS_W * safety
+    lines = sum(1 + wrapped_lines(t, BODY_MIN_PX, width) for _, t in items) + max(len(items) - 1, 0)
+    return lines * LINE_H * BODY_MIN_PX > CARD_H - top - CARD_PAD
+
+
+def fit_sections(items, *, top: float = 100.0, safety: float = 0.97) -> float:
     """
-    Width of the white tile for a startup logo: square for a square mark,
-    wider for a wordmark, so a wide logo isn't shrunk to a sliver (LIGARO's
-    wordmark was unreadable in a square tile). Falls back to square if the
-    image can't be read.
+    Largest body size (<= the template's 16px, >= BODY_MIN_PX) at which every
+    (heading, text) in `items` fits the card. The template shows ~3 short lines
+    per section; real one-pagers carry 30-50 words, so the type shrinks to fit
+    — measured with the real font, so HTML and PowerPoint agree. `safety`
+    narrows the usable width a little because renderers wrap slightly
+    differently.
     """
-    try:
-        from PIL import Image
-
-        with Image.open(image_path) as im:
-            w, h = im.size
-        inner_h = LOGO_TILE - 16                       # 8px padding each side
-        return int(max(LOGO_TILE, min(LOGO_TILE_MAX_W, inner_h * w / max(1, h) + 16)))
-    except Exception:
-        return LOGO_TILE
-VIS_GAP = 14
-VIS_TOP_H = round((COLS_H - VIS_GAP) * 0.40)   # 40/60: "how it works" gets more room
-VIS_BOTTOM_H = COLS_H - VIS_GAP - VIS_TOP_H
+    width = SECTIONS_W * safety
+    avail = CARD_H - top - CARD_PAD
+    size = BODY_MAX_PX
+    while size > BODY_MIN_PX:
+        lines = sum(1 + wrapped_lines(t, size, width) for _, t in items) + max(len(items) - 1, 0)
+        if lines * LINE_H * size <= avail:
+            return size
+        size -= 0.25
+    return BODY_MIN_PX
 
 
 def display_url(url: str) -> str:

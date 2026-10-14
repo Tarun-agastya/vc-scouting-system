@@ -312,7 +312,50 @@ def draft(name: str, deck_text: str, extra_text: str = "", lang: str = "en",
     return None if out is None else _normalise(out, lang)
 
 
-def _chat(system: str, user: str, *, num_predict: int) -> Optional[dict]:
+# FORMAT.md: the claim fits one line — at most 70 characters. The drafting
+# prompt says so, but the model overshoots on roughly one draft in five
+# (Bliro 74, REVAMP 72, Turn2X 72 — Oct 2026), and an over-long claim blocks
+# the export. shorten_claim() asks again for the claim alone.
+CLAIM_MAX = 70
+_CLAIM_SCHEMA = {"type": "object", "properties": {"claim": {"type": "string"}}, "required": ["claim"]}
+_SHORTEN_SYSTEM = {
+    "de": ("Du kürzt Claims für One-Pager. Ein Claim ist eine Nominalphrase, kein Satz: "
+           "kein Verb, kein Punkt am Ende. Bedeutung und Fachbegriffe bleiben erhalten; "
+           "keine neuen Fakten, keine Zahlen hinzufügen."),
+    "en": ("You shorten one-pager claims. A claim is a noun phrase, not a sentence: no verb, "
+           "no full stop. Keep the meaning and the key terms; add no new facts and no numbers."),
+}
+
+
+def shorten_claim(claim: str, lang: str) -> str:
+    """The claim within CLAIM_MAX characters, or the original if the model can't
+    produce one that fits (validate() then still flags it). Never raises."""
+    claim = (claim or "").strip()
+    if len(claim) <= CLAIM_MAX:
+        return claim
+    system = _SHORTEN_SYSTEM.get(lang, _SHORTEN_SYSTEM["en"])
+    current = claim
+    # The model can't count characters: asked for 70 it returns the 72-character
+    # original unchanged (REVAMP). Ask for a tighter target, accept up to CLAIM_MAX.
+    for target in (CLAIM_MAX - 10, CLAIM_MAX - 20):
+        ask = (f"Kürze diesen Claim auf höchstens {target} Zeichen (jetzt {len(current)}):\n{current}"
+               if lang == "de" else
+               f"Shorten this claim to at most {target} characters (now {len(current)}):\n{current}")
+        out = _chat(system, ask, num_predict=120, schema=_CLAIM_SCHEMA)
+        cand = " ".join(str((out or {}).get("claim") or "").split()).rstrip(".").strip()
+        if not cand:
+            break
+        # A shorter claim must not invent a figure the original didn't have.
+        if set(re.findall(r"\d+", cand)) - set(re.findall(r"\d+", claim)):
+            continue
+        if len(cand) <= CLAIM_MAX:
+            return cand
+        if len(cand) < len(current):
+            current = cand
+    return claim
+
+
+def _chat(system: str, user: str, *, num_predict: int, schema: Optional[dict] = None) -> Optional[dict]:
     """One constrained-JSON call, 2 attempts. Parsed dict, or None. Never raises."""
     payload = {
         "model": MODEL,
@@ -322,7 +365,7 @@ def _chat(system: str, user: str, *, num_predict: int) -> Optional[dict]:
         ],
         "stream": False,
         "think": False,
-        "format": _SCHEMA,
+        "format": schema or _SCHEMA,
         "options": {"temperature": 0, "num_ctx": NUM_CTX, "num_predict": num_predict},
     }
 
