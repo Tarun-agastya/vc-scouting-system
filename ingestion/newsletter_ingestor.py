@@ -18,6 +18,9 @@ _MARKER_FLUSH_EVERY = 5
 
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _STATE_PATH  = os.path.join(_PROJECT_ROOT, "credentials", "newsletter_state.json")
+# A newsletter whose extraction keeps failing is retried this many runs, then
+# marked done with an ERROR in the log (see run_ingestion).
+MAX_RETRIES  = 3
 
 
 def _decode_header_value(raw: Optional[str]) -> str:
@@ -119,6 +122,8 @@ class NewsletterIngestor:
         if isinstance(raw.get("processed_message_ids"), list):
             state["processed_message_ids"] = [str(x) for x in raw["processed_message_ids"]]
             state["legacy_ids"] = [str(x) for x in (raw.get("legacy_ids") or [])]
+            if isinstance(raw.get("retry_counts"), dict):
+                state["retry_counts"] = {str(k): int(v) for k, v in raw["retry_counts"].items()}
             return state
 
         # Pre-16-Aug format: {"processed_ids": [...], "uidvalidity": ...} — a
@@ -243,6 +248,10 @@ class NewsletterIngestor:
 
             new_ids: list = []
             total_startups = 0
+            # Message-ID -> failed attempts so far (27 Oct 2026): a message whose
+            # extraction failed (model timeout, IMAP hiccup) is retried on the
+            # next runs instead of being marked done and silently lost.
+            retries: dict = dict(state.get("retry_counts") or {})
 
             def _persist_markers() -> None:
                 """
@@ -261,9 +270,10 @@ class NewsletterIngestor:
                 far past this mailbox's size, so in practice nothing is ever
                 forgotten — the cap only stops unbounded growth.
                 """
-                if not new_ids:
+                if not new_ids and retries == (state.get("retry_counts") or {}):
                     return
                 state["processed_message_ids"] = (list(done) + new_ids)[-2000:]
+                state["retry_counts"] = retries
                 self._save_state(state)
 
             try:
@@ -275,17 +285,30 @@ class NewsletterIngestor:
                         )
                         break
 
-                    count = self._process_message(uid)
+                    count, complete = self._process_message(uid)
                     total_startups += count
                     if progress is not None:
                         progress.processed += 1
+                    mid = uid_to_mid.get(uid)
+                    if mid and not complete:
+                        # Part of it failed. Leave it unmarked so the next run
+                        # tries again (re-storing the parts that worked is a
+                        # no-op), up to MAX_RETRIES, then give up loudly.
+                        retries[mid] = retries.get(mid, 0) + 1
+                        if retries[mid] < MAX_RETRIES:
+                            logger.warning(f"[Gmail] {mid}: extraction incomplete — will retry "
+                                           f"(attempt {retries[mid]} of {MAX_RETRIES})")
+                            _persist_markers()
+                            continue
+                        logger.error(f"[Gmail] {mid}: still incomplete after {MAX_RETRIES} attempts — "
+                                     f"marking done; check this newsletter by hand")
                     # Record the marker even when a message yielded zero
                     # startups: "we looked at this and it had nothing" is
                     # exactly as important to remember as a successful
                     # extraction, or every empty newsletter gets re-parsed by
                     # the LLM on every single run.
-                    mid = uid_to_mid.get(uid)
                     if mid:
+                        retries.pop(mid, None)
                         new_ids.append(mid)
                         if len(new_ids) % _MARKER_FLUSH_EVERY == 0:
                             _persist_markers()
@@ -328,14 +351,16 @@ class NewsletterIngestor:
 
     # ── Private helpers ───────────────────────────────────────────────────────
 
-    def _process_message(self, uid: str) -> int:
-        """Fetch and process one Gmail message by IMAP UID. Returns startups stored."""
+    def _process_message(self, uid: str) -> tuple:
+        """Fetch and process one Gmail message by IMAP UID.
+        Returns (startups stored, complete) — complete is False when the fetch
+        or any chunk's extraction failed, so the caller can retry it."""
         message_id = uid  # overwritten below once the real Message-ID header is known
         try:
             typ, data = self._conn.uid("fetch", uid, "(RFC822)")
             if typ != "OK" or not data or not data[0]:
                 logger.warning(f"[Gmail] UID fetch returned nothing for {uid}")
-                return 0
+                return 0, False
             raw = data[0][1]
             message = email.message_from_bytes(raw)
 
@@ -350,11 +375,11 @@ class NewsletterIngestor:
             trusted_senders = get_newsletter_senders()
             if trusted_senders and not self._is_trusted_sender(sender, trusted_senders):
                 logger.debug(f"[Gmail] Skipping untrusted sender: {sender!r}")
-                return 0
+                return 0, True
 
             text = self._extract_text(message)
             if not text or len(text) < 100:
-                return 0
+                return 0, True
 
             published_date = self._parse_email_date(date_str)
             source_url = f"gmail://{message_id}"
@@ -364,13 +389,14 @@ class NewsletterIngestor:
                 "sender": sender,
                 "subject": subject,
             }
-            count = self._extract_and_store(text, published_date, source_url, provenance, message_id)
-            self._save_email_record(message_id, subject, sender, text, count)
-            return count
+            count, failed = self._extract_and_store(text, published_date, source_url, provenance, message_id)
+            if not failed:
+                self._save_email_record(message_id, subject, sender, text, count)
+            return count, not failed
 
         except Exception as exc:
             logger.error(f"[Gmail] Failed to process message uid={uid}: {exc}")
-            return 0
+            return 0, False
 
     def _is_trusted_sender(self, sender: str, trusted_senders: List[str]) -> bool:
         """Return True if sender matches any entry from config/sources.yaml's newsletter_senders."""
@@ -434,7 +460,7 @@ class NewsletterIngestor:
         Route email body through the standard pipeline:
           chunk → candidate_filter → extract_startups → upsert_startup
 
-        Returns total startups stored (new inserts + dedup merges).
+        Returns (startups stored — new inserts + staged, chunks that failed).
         """
         from ingestion.chunker import split_blurbs
         from ingestion.candidate_filter import is_relevant
@@ -454,6 +480,7 @@ class NewsletterIngestor:
 
         inserted = 0
         staged   = 0
+        failed   = 0
 
         for chunk in relevant:
             try:
@@ -478,6 +505,7 @@ class NewsletterIngestor:
                         staged += 1
 
             except Exception as exc:
+                failed += 1
                 logger.warning(
                     f"[Gmail] Chunk extraction failed for {message_id}: {exc}"
                 )
@@ -485,7 +513,7 @@ class NewsletterIngestor:
         logger.info(
             f"[Gmail] {message_id}: {inserted} new master(s), {staged} staged for review"
         )
-        return inserted + staged
+        return inserted + staged, failed
 
     def _parse_email_date(self, date_str: str) -> Optional[str]:
         """Parse RFC 2822 email Date header into an ISO 8601 date string."""

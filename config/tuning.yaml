@@ -80,6 +80,22 @@ candidate_filter:
       - runway
       - exit
       - ipo
+      - # German (27 Oct 2026) — newsletters are mostly German; matched as prefixes
+      - gründer
+      - mitgründer
+      - gegründet
+      - gründung
+      - finanzierung
+      - finanzierungsrunde
+      - seed-runde
+      - investoren
+      - wagniskapital
+      - risikokapital
+      - bewertung
+      - übernahm
+      - insolvenz
+      - börsengang
+      - neugründung
     geo:
       - germany
       - deutschland
@@ -116,6 +132,46 @@ candidate_filter:
       - europe
       - european
       - dach
+      - europa
+      - europäisch
+      - zürich
+      - züri
+      - lausanne
+      - karlsruhe
+      - dresden
+      - leipzig
+      - darmstadt
+      - aachen
+      - heidelberg
+      - mannheim
+      - regensburg
+      - ulm
+      - würzburg
+      - freiburg
+      - potsdam
+      - bremen
+      - hannover
+      - dortmund
+      - essen
+      - bonn
+      - innsbruck
+      - luzern
+      - amsterdam
+      - paris
+      - london
+      - stockholm
+      - kopenhagen
+      - copenhagen
+      - helsinki
+      - madrid
+      - barcelona
+      - mailand
+      - milan
+      - warschau
+      - prag
+      - tallinn
+      - lissabon
+      - lisbon
     tech:
       - platform
       - software
@@ -153,6 +209,25 @@ candidate_filter:
       - solution
       - technology
       - digital
+      - ki
+      - künstliche\s+intelligenz
+      - plattform
+      - technologie
+      - digitalisierung
+      - cybersecurity
+      - biotech
+      - medtech
+      - healthtech
+      - cleantech
+      - climate
+      - klima
+      - energie
+      - batterie
+      - wasserstoff
+      - quanten
+      - halbleiter
+      - robotik
+      - app
     company:
       - GmbH
       - AG
@@ -165,6 +240,11 @@ candidate_filter:
       - enterprise
       - venture
       - team
+      - unternehmen
+      - firma
+      - konzern
+      - mittelstand
+      - se
 
 
 # ══════════════════════════════════════════════════════════════════════════

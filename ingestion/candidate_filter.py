@@ -44,6 +44,23 @@ _priority_enabled = True
 _priority_boost = 1
 
 
+def _term(t: str) -> str:
+    """
+    A plain word of 4+ letters matches as a PREFIX, anything else whole.
+
+    27 Oct 2026: with a word boundary on both sides, German inflections never
+    matched — "Startups", "Österreichs", "Investoren", "Gründerinnen" — and
+    the stems this file was written with ("accelerat", "incubat") matched
+    nothing at all. A German newsletter story about a startup therefore
+    scored 1 of the 2 it needs and was dropped before the model saw it
+    (Gründerszene: 44 of 135 issues yielded no startup). Short terms (ai,
+    ceo, ag, ipo) stay whole-word: "ai" must not match "aid", nor "ag" "age".
+    """
+    if re.fullmatch(r"[^\W\d_][\w-]{3,}", t):
+        return rf"{t}\w*"
+    return rf"(?:{t})\b"
+
+
 def _build_patterns(cfg: dict) -> None:
     global _compiled, _min_score, _min_words
     signals = cfg.get("signals") or {}
@@ -51,9 +68,9 @@ def _build_patterns(cfg: dict) -> None:
     for group, terms in signals.items():
         if not terms:
             continue
-        body = "|".join(str(t) for t in terms)
+        body = "|".join(_term(str(t)) for t in terms)
         try:
-            compiled[group] = re.compile(rf"\b(?:{body})\b", re.IGNORECASE)
+            compiled[group] = re.compile(rf"\b(?:{body})", re.IGNORECASE)
         except re.error:
             # A bad regex fragment shouldn't kill the whole filter — skip the group.
             continue

@@ -113,6 +113,32 @@ def _normalize_startup(s: dict) -> dict:
     return s
 
 
+_STAGE_PATTERNS = [
+    ("Pre-Seed", r"\bpre[-\s]?seed"),
+    ("Seed", r"(?<!pre-)(?<!pre )(?<!pre)\bseed[-\s]?(?:runde|round|finanzierung|funding|investment|phase)\b|\bin (?:a|einer) seed\b"),
+    ("Series A", r"\bseries[-\s]?a\b"),
+    ("Series B", r"\bseries[-\s]?b\b"),
+    ("Series C", r"\bseries[-\s]?c\b"),
+    ("Series D", r"\bseries[-\s]?d\b"),
+]
+
+
+def stage_stated_in(text: str) -> Optional[str]:
+    """
+    The funding stage a chunk states, if it states exactly one — else None.
+
+    27 Oct 2026: the extraction model often leaves funding_stage empty on a
+    German blurb that says it outright ("hat in einer Seed-Runde 10,7
+    Millionen eingesammelt" → Polysense, stage null). Only used when the
+    chunk produced ONE startup, so the stage can't land on the wrong company,
+    and only when one stage is named (a "Seed … now Series A" history is left
+    alone for a person).
+    """
+    t = (text or "").lower()
+    found = {name for name, pat in _STAGE_PATTERNS if re.search(pat, t)}
+    return found.pop() if len(found) == 1 else None
+
+
 def _text_contains(value: str, text_lower: str) -> bool:
     """
     Case-insensitive substring check with hyphen/space normalization, so
@@ -625,6 +651,10 @@ class QwenClient:
                     if grounding_cfg.get("enabled", True):
                         s = _ground_startup(s, text, grounding_cfg)
                     s["_source_excerpt"] = excerpt
+                if len(startups) == 1 and not startups[0].get("funding_stage"):
+                    stage = stage_stated_in(text)
+                    if stage:
+                        startups[0]["funding_stage"] = stage
 
                 return startups
             except Exception as exc:

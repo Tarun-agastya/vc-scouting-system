@@ -200,7 +200,7 @@ def test_a_message_that_yielded_nothing_is_still_marked(tmp_path, monkeypatch):
     monkeypatch.setattr(ing, "_authenticate", lambda: None)
     monkeypatch.setattr(ing, "_list_all_uids", lambda days: [b"7"])
     monkeypatch.setattr(ing, "_message_ids_for", lambda uids: {b"7": "empty@news.test"})
-    monkeypatch.setattr(ing, "_process_message", lambda uid: 0)   # zero startups found
+    monkeypatch.setattr(ing, "_process_message", lambda uid: (0, True))   # zero startups found
 
     assert ing.run_ingestion(max_messages=10, days=90) == 0
     assert json.loads(state_path.read_text())["processed_message_ids"] == ["empty@news.test"]
@@ -224,7 +224,7 @@ def test_already_marked_messages_are_never_fetched(tmp_path, monkeypatch):
     monkeypatch.setattr(ing, "_list_all_uids", lambda days: [b"1", b"2"])
     monkeypatch.setattr(ing, "_message_ids_for",
                         lambda uids: {b"1": "seen@news.test", b"2": "fresh@news.test"})
-    monkeypatch.setattr(ing, "_process_message", lambda uid: fetched.append(uid) or 3)
+    monkeypatch.setattr(ing, "_process_message", lambda uid: fetched.append(uid) or (3, True))
 
     assert ing.run_ingestion(max_messages=10, days=90) == 3
     assert fetched == [b"2"], "the already-marked message must not be fetched at all"
@@ -268,7 +268,7 @@ def test_markers_survive_a_crash_mid_run(tmp_path, monkeypatch):
         processed.append(uid)
         if len(processed) == 7:
             raise Boom("simulated crash mid-run")
-        return 1
+        return 1, True
 
     monkeypatch.setattr(ing, "_process_message", _process)
 
@@ -283,3 +283,71 @@ def test_markers_survive_a_crash_mid_run(tmp_path, monkeypatch):
     assert len(ids) == 6, f"expected the 6 completed messages to be marked, got {len(ids)}"
     assert "<msg1@example.com>" in ids and "<msg6@example.com>" in ids
     assert "<msg7@example.com>" not in ids, "the message that crashed must NOT be marked done"
+
+
+def test_a_failed_extraction_is_retried_not_lost(tmp_path, monkeypatch):
+    """
+    27 Oct 2026: a newsletter whose extraction failed (model timeout) used to
+    be marked done like any other, so its startups were lost for good. It now
+    stays unmarked for MAX_RETRIES runs, then is marked with an error logged.
+    """
+    import json
+    from ingestion import newsletter_ingestor as mod
+
+    state_path = tmp_path / "newsletter_state.json"
+    monkeypatch.setattr(mod, "_STATE_PATH", str(state_path))
+    ing = mod.NewsletterIngestor()
+    ing._conn = object()
+    monkeypatch.setattr(ing, "_authenticate", lambda: None)
+    monkeypatch.setattr(ing, "_list_all_uids", lambda days: [b"9"])
+    monkeypatch.setattr(ing, "_message_ids_for", lambda uids: {b"9": "flaky@news.test"})
+    monkeypatch.setattr(ing, "_process_message", lambda uid: (2, False))
+
+    for attempt in range(1, mod.MAX_RETRIES):
+        ing._conn = object()
+        ing.run_ingestion(max_messages=10, days=90)
+        st = json.loads(state_path.read_text())
+        assert "flaky@news.test" not in st["processed_message_ids"], f"marked done after attempt {attempt}"
+        assert st["retry_counts"]["flaky@news.test"] == attempt
+
+    ing._conn = object()
+    ing.run_ingestion(max_messages=10, days=90)
+    st = json.loads(state_path.read_text())
+    assert st["processed_message_ids"] == ["flaky@news.test"] and st["retry_counts"] == {}
+
+
+def test_german_newsletter_stories_reach_the_model():
+    """27 Oct 2026: German inflections never matched the English-centred,
+    whole-word keyword list, so real stories scored 1 of 2 and were dropped
+    (44 of 135 Gründerszene issues yielded nothing). Both are real blurbs."""
+    from ingestion.candidate_filter import is_relevant
+
+    dream = ("Das Cybersecurity-Startup Dream von Österreichs Ex-Kanzler Sebastian Kurz wurde von Jan "
+             "Böhmermann ins Visier genommen. Im ZDF Magazin Royale kritisiert er die Verbindungen zu "
+             "Peter Thiel und der Vergangenheit seines Mitgründers bei der Überwachungsfirma.")
+    sherpa = ("2,2 Mio. Dollar für Sherpa Das Berliner KI-Startup Sherpa hat in einer Pre-Seed-Runde 2,2 "
+              "Millionen US-Dollar eingesammelt. Die Finanzierungsrunde wurde von Seedcamp, DN Capital "
+              "und Activant Capital angeführt, wie das Unternehmen mitteilte.")
+    assert is_relevant(dream) and is_relevant(sherpa)
+    quiz = ("A) Ein Verfahren, mit dem man Anteile handeln kann. B) Eine Umstrukturierung mit einer "
+            "Muttergesellschaft im Ausland. C) Ein Modell, bei dem Geld im Voraus fließt, und so weiter.")
+    assert not is_relevant(quiz)
+
+
+def test_short_keywords_still_match_whole_words_only():
+    from ingestion import candidate_filter as cf
+    cf._ensure_current()
+    assert not cf._compiled["tech"].search("he said so"), '"ai" must not match inside "said"'
+    assert not cf._compiled["company"].search("at the age of nine"), '"ag" must not match "age"'
+    assert cf._compiled["startup"].search("the accelerator programme"), "stems like accelerat must work"
+
+
+def test_a_stated_funding_stage_is_filled_only_when_unambiguous():
+    """Polysense ("hat in einer Seed-Runde … eingesammelt") came back with no
+    stage. Filled from the text only when exactly one stage is named."""
+    from reasoning.qwen_client import stage_stated_in as stage
+    assert stage("hat in einer Seed-Runde 10,7 Millionen eingesammelt") == "Seed"
+    assert stage("in einer Pre-Seed-Runde 2,2 Millionen") == "Pre-Seed"
+    assert stage("raised a Series A of 5m") == "Series A"
+    assert stage("after its seed round it has now raised a Series A") is None
+    assert stage("a seed oil company") is None
