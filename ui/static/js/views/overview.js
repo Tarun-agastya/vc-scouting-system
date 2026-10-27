@@ -42,6 +42,72 @@ function kpiTile({ label, value, meta, accent, route }) {
   return div;
 }
 
+/* ── Search credits (27 Oct 2026) ─────────────────────────────────────────
+   What each paid web-search provider has left, so nobody finds out from a
+   failed search. Tavily and Serper report their real balance; Exa has no
+   balance API, so its figure is an estimate and says so. */
+function creditBar(left, limit) {
+  const pct = limit ? Math.max(0, Math.min(100, (left / limit) * 100)) : 0;
+  const color = pct === 0 ? "var(--danger)" : pct < 20 ? "var(--warning)" : "var(--success)";
+  return `<div style="height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin:8px 0 6px">
+    <div style="height:100%;width:${pct.toFixed(1)}%;background:${color}"></div></div>`;
+}
+
+function creditTile(name, p, body) {
+  if (!p || !p.configured) {
+    return `<div class="kpi"><div class="kpi__label">${name}</div>
+      <div class="kpi__value dim" style="font-size:18px">Not set up</div>
+      <div class="kpi__meta">no API key in .env</div></div>`;
+  }
+  if (p.ok === false) {
+    return `<div class="kpi"><div class="kpi__label">${name}</div>
+      <div class="kpi__value" style="font-size:18px">Unknown</div>
+      <div class="kpi__meta">couldn't reach ${name} (${esc(p.error || "error")})</div></div>`;
+  }
+  return `<div class="kpi">${body}</div>`;
+}
+
+function renderCredits(card, c) {
+  const { exa, tavily, serper } = c.providers;
+  const m = c.this_month;
+  const empty = (n) => (n === 0 ? ` <span class="chip chip--danger" style="font-size:10.5px">used up</span>` : "");
+  card.innerHTML = `
+    <div class="card__head">
+      <span class="card__title">Web-search credits</span>
+      <span class="dim" style="font-size:12px">paid ones are tried in this order: ${c.order.map(esc).join(" → ")} ·
+        free search ${c.free_search_up ? `<span style="color:var(--success)">up</span>` : `<strong style="color:var(--danger)">down</strong>`}
+        · checked ${fmt.dateTime(c.checked_at)}</span>
+      <button class="btn btn--ghost btn--sm" id="credits-refresh" style="margin-left:auto">↻ Check now</button>
+    </div>
+    <div class="kpis" style="margin-top:4px">
+      ${creditTile("Exa", exa, exa.configured ? `
+        <div class="kpi__label">Exa · estimate</div>
+        <div class="kpi__value">$${exa.left_usd.toFixed(2)}${empty(exa.left_searches)}</div>
+        ${creditBar(exa.left_usd, exa.credit_usd)}
+        <div class="kpi__meta">≈ ${fmt.num(exa.left_searches)} searches left of $${exa.credit_usd} credit ·
+          this month $${(m.pipeline.exa_usd + m.one_pager.exa_usd).toFixed(2)}
+          (cap $${m.pipeline.exa_cap_usd} scouting) ·
+          <a href="https://dashboard.exa.ai" target="_blank" rel="noopener noreferrer">exact balance ↗</a></div>` : "")}
+      ${creditTile("Tavily", tavily, tavily.configured ? `
+        <div class="kpi__label">Tavily · ${esc(tavily.plan || "plan")}</div>
+        <div class="kpi__value">${fmt.num(tavily.left)}${empty(tavily.left)}</div>
+        ${creditBar(tavily.left, tavily.limit)}
+        <div class="kpi__meta">of ${fmt.num(tavily.limit)} credits this month · refills monthly ·
+          one-pagers used ${fmt.num(m.one_pager.tavily)}</div>` : "")}
+      ${creditTile("Serper", serper, serper.configured ? `
+        <div class="kpi__label">Serper · one-time</div>
+        <div class="kpi__value">${fmt.num(serper.left)}${empty(serper.left)}</div>
+        ${creditBar(serper.left, serper.limit)}
+        <div class="kpi__meta">of ${fmt.num(serper.limit)} — never refills, so it is used last ·
+          this month ${fmt.num(m.pipeline.serper + m.one_pager.serper)} (cap ${m.pipeline.serper_cap} scouting)</div>` : "")}
+    </div>`;
+  card.querySelector("#credits-refresh").addEventListener("click", async (e) => {
+    e.target.disabled = true;
+    try { renderCredits(card, await api.searchCredits(true)); }
+    catch { e.target.disabled = false; }
+  });
+}
+
 function skeletonGrid(n, cls) {
   return `<div class="${cls}">${Array.from({ length: n })
     .map(() => `<div class="skeleton" style="height:96px"></div>`).join("")}</div>`;
@@ -153,6 +219,20 @@ export default {
         }),
       );
       el.appendChild(kpis);
+
+      // Paid search credits — fetched on its own so a provider being
+      // unreachable can never break the rest of the overview.
+      const creditsCard = document.createElement("div");
+      creditsCard.className = "card";
+      creditsCard.id = "credits-card";
+      creditsCard.style.marginTop = "var(--gap)";
+      creditsCard.innerHTML = `<div class="card__head"><span class="card__title">Web-search credits</span>
+        <span class="dim" style="font-size:12px">checking…</span></div>`;
+      el.appendChild(creditsCard);
+      api.searchCredits().then((c) => renderCredits(creditsCard, c)).catch((err) => {
+        creditsCard.innerHTML = `<div class="card__head"><span class="card__title">Web-search credits</span>
+          <span class="dim" style="font-size:12px">couldn't check: ${esc(err.message)}</span></div>`;
+      });
 
       // Charts row 1: tier donut + growth
       const chartsRow1 = document.createElement("div");

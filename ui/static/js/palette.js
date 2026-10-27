@@ -14,6 +14,7 @@ function escapeHtml(s) {
 function buildCommands(api) {
   return [
     { label: "Go to Overview", hint: "page", run: () => navigate("#/overview") },
+    { label: "Search credits left (Exa, Tavily, Serper)", hint: "page", run: () => navigate("#/overview") },
     { label: "Go to Browse & Search", hint: "page", run: () => navigate("#/browse") },
     { label: "Go to Review Inbox", hint: "page", run: () => navigate("#/reviews") },
     { label: "Go to Ingestion Control", hint: "page", run: () => navigate("#/ingestion") },

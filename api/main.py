@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from api.routes import scout, matchmaking, ingestion, sources, reviews, verification, classification, theses, regional, onepager, dedup
+from api.routes import scout, matchmaking, ingestion, sources, reviews, verification, classification, theses, regional, onepager, dedup, usage
 from database.connection import init_db
 
 logging.basicConfig(
@@ -423,6 +423,7 @@ app.include_router(regional.router,    prefix="/regional",     tags=["Regional"]
 # tests/test_one_pager_isolation.py enforces it.
 app.include_router(onepager.router,    prefix="/onepager",     tags=["One-Pager"])
 app.include_router(dedup.router,       prefix="/dedup",        tags=["Deduplication"])
+app.include_router(usage.router,       prefix="/usage",        tags=["Usage"])
 
 
 @app.get("/health", tags=["System"])

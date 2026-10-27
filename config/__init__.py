@@ -152,6 +152,9 @@ class Settings(BaseSettings):
     exa_api_key: Optional[str] = None
     serper_api_key: Optional[str] = None
     exa_monthly_usd: float = 5.0
+    # Exa has no balance API, so the dashboard estimates what is left as this
+    # starting credit minus recorded spend. Raise it in .env after a top-up.
+    exa_credit_usd: float = 10.0
     serper_monthly_cap: int = 300
     search_usage_path: str = "logs/search_usage.json"
 

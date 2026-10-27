@@ -96,6 +96,8 @@ export const api = {
   markInterest: (ids, status) => post("/scout/mark-interest", { ids, status }),
   /** block=true: also stop it being ingested again ("not a startup"). */
   /** Name type-ahead (⌘K palette) — keyword only, a few ms per keystroke. */
+  /** Paid web-search credits left (Tavily, Exa, Serper) — cached 60 s server-side. */
+  searchCredits: (refresh = false) => get("/usage/credits", refresh ? { refresh: true } : {}),
   suggestStartups: (q, limit = 6) => get("/scout/suggest", { q, limit }),
   bulkDeleteStartups: (ids, block = false) => post("/scout/startups/bulk-delete", { ids, block }, { timeout: 120000 }),
   deleteStartup: (id, block = false) => del(`/scout/startup/${id}`, { confirm: "true", block: block ? "true" : "false" }),
