@@ -289,3 +289,70 @@ def test_browse_deduplicate_panel_previews_all_and_selected(browser):
     assert page.locator("#dd-apply").count() == 0, "a preview survived a selection change"
     ctx.close()
     assert not errors, f"deduplicate panel raised: {errors[:3]}"
+
+
+def test_duplicates_show_one_row_per_company_with_a_column_per_copy(browser):
+    """27 Oct 2026: a company seen several times is ONE inbox row, and opening
+    it shows every copy as a column with a pick per field."""
+    ctx, page = _fresh_page(browser)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{BASE}/dashboard/#/reviews", wait_until="networkidle", timeout=45000)
+    page.wait_for_timeout(3000)
+    groups = page.locator("[data-entry-id^='dup:']")
+    if not groups.count():
+        ctx.close()
+        pytest.skip("no pending duplicates to show")
+    groups.first.click()
+    page.wait_for_timeout(2500)
+    copies = page.locator("#dg-table thead th").count() - 1
+    picks = page.locator("#dg-table .dg-pick").count()
+    ctx.close()
+    assert not errors, errors[:3]
+    assert copies >= 2 and picks > 0
+
+
+def test_every_list_has_range_select_and_esc_clears(browser):
+    """The common list behaviour (selection.js) on every view that lists rows."""
+    for route in ("reviews", "browse", "regional", "onepager"):
+        ctx, page = _fresh_page(browser)
+        page.goto(f"{BASE}/dashboard/#/{route}", wait_until="networkidle", timeout=45000)
+        page.wait_for_timeout(3000)
+        if page.locator(".row-select").count() < 3:
+            ctx.close()
+            continue
+        page.locator(".row-select").nth(0).click()
+        page.locator(".row-select").nth(2).click(modifiers=["Shift"])
+        page.wait_for_timeout(400)
+        ticked = sum(page.locator(".row-select").nth(i).is_checked() for i in range(3))
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(400)
+        left = sum(page.locator(".row-select").nth(i).is_checked() for i in range(3))
+        ctx.close()
+        assert ticked == 3, f"{route}: Shift+click did not select the range"
+        assert left == 0, f"{route}: Esc did not clear the selection"
+
+
+def test_browse_search_ranks_and_never_blanks_the_table(browser):
+    """27 Oct 2026: typing keeps the table on screen and shows best matches
+    first; a typo still finds the startup."""
+    ctx, page = _fresh_page(browser)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{BASE}/dashboard/#/browse", wait_until="networkidle", timeout=45000)
+    page.wait_for_selector("table.table tbody tr", timeout=15000)
+    import re
+    names = page.locator("table.table tbody tr td.cell-company strong").all_inner_texts()
+    name = next((n for n in names if re.fullmatch(r"[A-Za-z]{6,}", n)), None)
+    if name is None:
+        ctx.close()
+        pytest.skip("no plain one-word name on the first page to search for")
+    page.click("#q-input")
+    page.keyboard.type(name[:-1], delay=40)            # one letter short: still found
+    page.keyboard.press("Enter")
+    page.wait_for_function("document.querySelector('#results-region').innerText.includes('results for')",
+                           timeout=10000)
+    assert page.locator("table.table").count() == 1, "the results table vanished"
+    assert "best match first" in page.inner_text("#results-region")
+    ctx.close()
+    assert not errors, errors[:3]

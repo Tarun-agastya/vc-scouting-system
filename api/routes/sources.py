@@ -108,6 +108,17 @@ async def add_web_source_route(request: WebSourceRequest):
     return {"status": "ok", "source": entry.model_dump(mode="json")}
 
 
+@router.delete("/rss")
+async def delete_rss_feed_route(url: str):
+    """Remove an RSS feed from config/sources.yaml by its URL (27 Oct 2026 —
+    feeds could be added from the dashboard but never removed)."""
+    from config.source_loader import delete_rss_feed
+
+    if not delete_rss_feed(url):
+        raise HTTPException(status_code=404, detail="No RSS feed with that URL")
+    return {"status": "ok", "deleted": url}
+
+
 @router.delete("/web/{source_id}")
 async def delete_web_source_route(source_id: str):
     """Remove a web source from config/sources.yaml by its source_id."""

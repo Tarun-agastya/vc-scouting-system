@@ -1,0 +1,142 @@
+# GT Hub One-Pager (English) — DRAFT, generated from MakeMyWork.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: makemywork.de.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: Operating system for craft businesses with integrated voice control
+name: MakeMyWork
+website: https://makemywork.de/
+location: Munich
+founded: '2009'
+team_size: n/a
+logo: assets/makemywork/logo.png
+sections:
+  loesung: >-
+    MakeMyWork offers an integrated software solution for craft businesses that combines the
+    entire project workflow from the initial customer inquiry to invoicing in one system.
+    The platform links master data for quotes, appointments, time tracking, and construction
+    documentation. An integrated voice and text assistant named Worky supports users during
+    the respective work steps.
+  mehrwerte: >-
+    The system reduces duplicate data entry and search processes by using uniform master data
+    for all process steps. By consolidating documents, receipts, and project information in
+    a continuous workflow, the administrative paperwork for the craftsmen is minimized.
+  usp: >-
+    In contrast to conventional silo solutions, MakeMyWork offers a continuous process where
+    data remains in the same process from the first contact to the invoice. Furthermore, the
+    company foregoes lead sales or commissions and instead offers a fair system for the craft
+    industry.
+  zielgruppe: >-
+    The target group is craft businesses that want to manage their customers, orders, and
+    projects centrally. The platform is accessible to various business sizes via three tariff
+    models, which can be canceled monthly.
+  geschaeftsmodell: >-
+    The company generates revenue through a B2B SaaS model with monthly subscriptions in three
+    price levels between €19.90 and €69.90 including VAT.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    placeholder: 'Candidates in assets/makemywork/: web01.jpg'
+  visual_how_it_works:
+    label: How the Solution Works
+    placeholder: 'Candidates in assets/makemywork/: web01.jpg'
+sources:
+- >-
+  HubDrive database record: MakeMyWork (id 054db22c-b577-5dec-8dfa-02ec6818d1a1) — used as
+  a lead only
+- 'Website pages read: https://makemywork.de/'
+- 'Website: https://makemywork.de/'
+- 'Logo: the website''s apple-touch-icon'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: '2009'
+    reason: single
+    conflict: false
+    source:
+      kind: database
+      url: hubdrive://startup/054db22c-b577-5dec-8dfa-02ec6818d1a1
+      snippet: >-
+        rnehmen wurde von Waldemar Stolz, einem Handwerker mit eigenem Fachbetrieb seit 2009,
+        gegründet. Es bietet ein faires System fürs Handwerk ohne Lead-Verkauf oder Provision.
+        In
+  location:
+    value: Munich
+    reason: single
+    conflict: false
+    source:
+      kind: database
+      url: hubdrive://startup/054db22c-b577-5dec-8dfa-02ec6818d1a1
+      snippet: >-
+        uf oder Provision. Industry: B2B SaaS & Enterprise Software Business model: B2B City:
+        Munich Country: Germany
+fact_candidates:
+  founded:
+  - value: '2009'
+    raw: 2009, gegründet
+    kind: database
+    url: hubdrive://startup/054db22c-b577-5dec-8dfa-02ec6818d1a1
+    snippet: >-
+      rnehmen wurde von Waldemar Stolz, einem Handwerker mit eigenem Fachbetrieb seit 2009,
+      gegründet. Es bietet ein faires System fürs Handwerk ohne Lead-Verkauf oder Provision.
+      In
+    low: 2009.0
+    high: 2009.0
+  location:
+  - value: Munich
+    raw: 'City: Munich'
+    kind: database
+    url: hubdrive://startup/054db22c-b577-5dec-8dfa-02ec6818d1a1
+    snippet: >-
+      uf oder Provision. Industry: B2B SaaS & Enterprise Software Business model: B2B City:
+      Munich Country: Germany
+source_record:
+  id: 054db22c-b577-5dec-8dfa-02ec6818d1a1
+  name: MakeMyWork
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - founded
+  - location
+  missing:
+  - team
+  website_found_via: database
+  searches:
+    paid: 0
+    cached: 0
+    free: 3
+review:
+  status: draft
+  open_questions:
+  - Translated automatically from the Deutsch version — read it through before use.
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded '2009' rests only on the HubDrive database record, startup — check it before
+    export.
+  - >-
+    Location 'Munich' rests only on the HubDrive database record, startup — check it before
+    export.
+  - >-
+    Section 'Benefits & Performance' has no concrete figure — the sources gave none the model
+    could use. Add one in 'Your input' (e.g. tonnes, %, cost saving); the PowerPoint export
+    requires it.
+  - >-
+    Images: 1 candidates were extracted to data/assets/makemywork/. Pick two and enter them
+    under 'visuals' as image: assets/makemywork/<file> (in both language files).
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - Web search found nothing clearly about MakeMyWork (no paid credits).

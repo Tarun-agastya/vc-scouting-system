@@ -6,7 +6,9 @@ Regional company register API (Phase RC-5).
   GET   /regional/stats      counts by tier, source, radius — the KPI strip
   GET   /regional/{id}       one company, with per-field citations
   PATCH /regional/{id}       edit the CRM columns (human-only fields)
-  GET   /regional/export.csv the whole filtered set as CSV
+  GET   /regional/export.csv the whole filtered set as CSV (or just ?ids=a,b,c)
+  POST  /regional/bulk-edit  set the same CRM columns on many companies at once
+  POST  /regional/bulk-delete remove companies (a copy is kept in backups/deletions)
 
 Deliberately a SEPARATE router from /scout, backing a separate dashboard page,
 because the register must not be buried among 1,800 startups — that was the
@@ -26,7 +28,7 @@ import csv
 import io
 import logging
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -290,6 +292,7 @@ async def export_csv(
     max_distance: Optional[float] = None,
     in_radius: bool = True,
     missing_employees: bool = False,
+    ids: Optional[str] = None,          # comma-separated: just the rows ticked on screen
     db: Session = Depends(get_db),
 ):
     """
@@ -301,11 +304,15 @@ async def export_csv(
     UTF-8 BOM and ';' delimiter: German Excel defaults to semicolons and
     misreads plain UTF-8, which would mangle every umlaut in the file.
     """
-    rows = _filtered(db, q=q, tier=tier, status=status, branche=branche, city=city,
-                     min_employees=min_employees, max_employees=max_employees,
-                     min_revenue=min_revenue, max_distance=max_distance,
-                     in_radius=in_radius, missing_employees=missing_employees) \
-        .order_by(RegionalCompany.distance_km.asc().nullslast()).all()
+    if ids:
+        wanted = [i for i in ids.split(",") if i][:2000]
+        query = db.query(RegionalCompany).filter(RegionalCompany.id.in_(wanted))
+    else:
+        query = _filtered(db, q=q, tier=tier, status=status, branche=branche, city=city,
+                          min_employees=min_employees, max_employees=max_employees,
+                          min_revenue=min_revenue, max_distance=max_distance,
+                          in_radius=in_radius, missing_employees=missing_employees)
+    rows = query.order_by(RegionalCompany.distance_km.asc().nullslast()).all()
 
     buf = io.StringIO()
     writer = csv.writer(buf, delimiter=";", quoting=csv.QUOTE_MINIMAL)
@@ -363,3 +370,60 @@ async def edit_regional(company_id: str, edit: RegionalEdit,
         db.commit()
         logger.info(f"[Regional] edited {c.name}: {', '.join(applied)}")
     return {"status": "ok", "applied": applied, "company": _row(c)}
+
+
+# ── Bulk actions on ticked rows (27 Oct 2026) ────────────────────────────────
+
+MAX_BULK = 2000
+
+
+class RegionalBulkEdit(BaseModel):
+    ids: List[str]
+    changes: RegionalEdit
+
+
+class RegionalBulkDelete(BaseModel):
+    ids: List[str]
+
+
+@router.post("/bulk-edit")
+async def bulk_edit_regional(body: RegionalBulkEdit, db: Session = Depends(get_db)):
+    """Set the same CRM columns (status, prio, …) on every ticked company.
+    Same write surface as PATCH /{id}: machine-gathered fields are ignored."""
+    if not body.ids or len(body.ids) > MAX_BULK:
+        raise HTTPException(status_code=422, detail=f"select between 1 and {MAX_BULK} companies")
+    changes = {k: v for k, v in body.changes.dict(exclude_unset=True).items() if k in EDITABLE_FIELDS}
+    if not changes:
+        raise HTTPException(status_code=422, detail="nothing to change")
+    rows = db.query(RegionalCompany).filter(RegionalCompany.id.in_(body.ids)).all()
+    for c in rows:
+        for field, value in changes.items():
+            setattr(c, field, value)
+    db.commit()
+    logger.info(f"[Regional] bulk edit of {len(rows)}: {', '.join(changes)}")
+    return {"updated": len(rows), "missing": len(set(body.ids)) - len(rows), "applied": sorted(changes)}
+
+
+@router.post("/bulk-delete")
+async def bulk_delete_regional(body: RegionalBulkDelete, db: Session = Depends(get_db)):
+    """Remove ticked companies. Each row is appended to
+    backups/deletions/regional_<date>.jsonl first, so a mistake can be undone
+    by hand. A later discovery run may find a deleted company again."""
+    import json
+    from pathlib import Path
+
+    if not body.ids or len(body.ids) > MAX_BULK:
+        raise HTTPException(status_code=422, detail=f"select between 1 and {MAX_BULK} companies")
+    rows = db.query(RegionalCompany).filter(RegionalCompany.id.in_(body.ids)).all()
+    out_dir = Path(__file__).resolve().parents[2] / "backups" / "deletions"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with open(out_dir / f"regional_{datetime.now():%Y%m%d}.jsonl", "a", encoding="utf-8") as f:
+        for c in rows:
+            f.write(json.dumps({"at": datetime.now().isoformat(timespec="seconds"),
+                                "company": {col.name: getattr(c, col.name) for col in c.__table__.columns}},
+                               default=str, ensure_ascii=False) + "\n")
+    for c in rows:
+        db.delete(c)
+    db.commit()
+    logger.info(f"[Regional] bulk delete of {len(rows)}")
+    return {"deleted": len(rows), "missing": len(set(body.ids)) - len(rows)}

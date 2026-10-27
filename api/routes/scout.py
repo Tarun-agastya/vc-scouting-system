@@ -629,6 +629,17 @@ async def list_source_sites(db: Session = Depends(get_db)):
     }
 
 
+@router.get("/suggest")
+async def suggest_startups(q: str, limit: int = 8, db: Session = Depends(get_db)):
+    """Name type-ahead for the ⌘K palette: the best keyword/name matches, no
+    meaning search, so it answers in a few milliseconds per keystroke."""
+    from processing import startup_search
+
+    if not q.strip():
+        return {"results": []}
+    return {"results": startup_search.suggest(db, q, limit=max(1, min(limit, 20)))}
+
+
 @router.get("/list")
 async def list_startups(
     q: Optional[str] = None,               # keyword: name / summary / description / tags
@@ -648,7 +659,7 @@ async def list_startups(
     founded_year_min: Optional[int] = None,
     founded_year_max: Optional[int] = None,
     thesis: Optional[str] = None,          # Phase V-3: rank by relevance to this thesis id instead of `sort`
-    sort: str = "created_at",              # created_at | extracted_at | name | score | priority
+    sort: str = "created_at",              # created_at | extracted_at | name | score | priority | relevance (with q)
     order: str = "desc",                   # asc | desc
     limit: int = 50,
     offset: int = 0,
@@ -656,8 +667,13 @@ async def list_startups(
 ):
     """
     Browse/search startups with rich filters + keyword search (Phase D).
-    Powers the team dashboard's Browse & Search page. Keyword `q` matches
-    name / short_description / description / tags (case-insensitive).
+    Powers the team dashboard's Browse & Search page.
+
+    `q` (27 Oct 2026): every word must appear somewhere in the record, umlaut-
+    and case-folded, misspelt names still match, and records close in MEANING
+    are added — processing/startup_search.py. sort=relevance orders by that
+    match; any other sort orders the same matched set by its column. Each row
+    carries `match`: name | keyword | fuzzy | related.
 
     `thesis`: when set, all other filters still apply as an SQL pre-filter,
     but the result order switches from `sort`/`order` to semantic+tag
@@ -667,15 +683,11 @@ async def list_startups(
     from sqlalchemy import or_, cast, String
 
     query = db.query(Startup)
+    has_other_filters = any(v not in (None, "") for v in (
+        industry, country, city, tech_cluster, employee_count, funding_stage, score_tier, source,
+        source_url, verification_status, interest_status, business_model, is_gmbh,
+        founded_year_min, founded_year_max))
 
-    if q:
-        like = f"%{q}%"
-        query = query.filter(or_(
-            Startup.name.ilike(like),
-            Startup.short_description.ilike(like),
-            Startup.description.ilike(like),
-            cast(Startup.tags, String).ilike(like),
-        ))
     if industry:       query = query.filter(Startup.industry.ilike(f"%{industry}%"))
     if country:        query = query.filter(Startup.country.ilike(f"%{country}%"))
     if city:           query = query.filter(Startup.city.ilike(f"%{city}%"))
@@ -703,7 +715,22 @@ async def list_startups(
     if founded_year_min is not None: query = query.filter(Startup.founded_year >= founded_year_min)
     if founded_year_max is not None: query = query.filter(Startup.founded_year <= founded_year_max)
 
-    total = query.count()
+    ranked = None
+    if q and q.strip():
+        from processing import startup_search
+        loop = asyncio.get_event_loop()
+        try:
+            # Embedding is a local Ollama call — capped, so a busy GPU can only
+            # cost the "related" matches, never the page.
+            sem = await asyncio.wait_for(
+                loop.run_in_executor(None, startup_search.semantic_scores, q), timeout=2.5)
+        except Exception:
+            sem = {}
+        allowed = {str(i) for (i,) in query.with_entities(Startup.id).all()} if has_other_filters else None
+        ranked = startup_search.rank(db, q, allowed, sem=sem)
+        query = query.filter(Startup.id.in_([i for i, _, _ in ranked] or ["00000000-0000-0000-0000-000000000000"]))
+
+    total = len(ranked) if ranked is not None else query.count()
 
     # Phase P-1: cheap (mtime-cached) lookup, used to tag every returned row
     # with priority_match so Browse can show a ⭐ chip regardless of sort,
@@ -794,7 +821,11 @@ async def list_startups(
     # sort=score, 11 of sort=priority, 7 of sort=extracted_at. `name` and
     # `created_at` looked fine only because they happen to be near-unique.
     # A unique final key makes the total order deterministic across pages.
-    if sort == "priority":
+    if ranked is not None and sort == "relevance":
+        page_ids = [i for i, _, _ in ranked[offset:offset + limit]]
+        by_id = {str(s.id): s for s in db.query(Startup).filter(Startup.id.in_(page_ids)).all()}
+        startups = [by_id[i] for i in page_ids if i in by_id]
+    elif sort == "priority":
         # Phase P-1 + Q1: an additive compound priority score, not a strict
         # hierarchy — a startup matching MORE priority signals ranks higher,
         # rather than one signal always trumping the others regardless of
@@ -855,6 +886,7 @@ async def list_startups(
         sort_col = sort_col.asc() if order == "asc" else sort_col.desc()
         startups = query.order_by(sort_col, Startup.id).offset(offset).limit(limit).all()
 
+    how_by_id = {i: how for i, _, how in ranked} if ranked is not None else {}
     return {
         "total": total,
         "offset": offset,
@@ -890,6 +922,7 @@ async def list_startups(
                 "tags": s.tags or [],
                 "total_funding_usd": s.total_funding_usd,
                 "linkedin": s.linkedin,
+                **({"match": how_by_id.get(str(s.id))} if ranked is not None else {}),
             }
             for s in startups
         ],

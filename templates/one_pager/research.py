@@ -16,7 +16,7 @@ Order, cheapest and most reliable first:
      Impressum (free). Missing from the record? Found from the first search's
      results, but only a domain that IS the company's name;
   3. web searches ONLY for the items still uncovered, through the guarded
-     cache -> SearXNG -> Tavily path, at most MAX_PAID_SEARCHES per startup;
+     cache -> SearXNG -> Exa/Tavily/Serper path, at most MAX_PAID_SEARCHES per startup;
   4. whatever is still missing is reported item by item, so a person knows
      exactly what to add in "Your input" — never filled with a guess.
 
@@ -151,6 +151,10 @@ def run(rec: dict, *, website: Optional[str] = None, website_via: str = "your in
         res.website, res.website_via = website, website_via
     elif rec.get("website") and sitereader.is_official_domain(rec["website"], name):
         res.website, res.website_via = rec["website"], "database"
+    # "Invoice-Converter.com" (no scheme) reads fine as a domain but can't be
+    # fetched — the logo lookup and the site reader both need a full URL.
+    if res.website and not re.match(r"^https?://", str(res.website), re.I):
+        res.website = "https://" + str(res.website).strip().lstrip("/")
 
     # 2. The source article behind the record, name-filtered. A record whose
     # "website" is really an article about the company (Atira's) counts too.

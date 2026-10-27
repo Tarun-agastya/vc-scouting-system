@@ -1,0 +1,232 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from Valoon.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: valoon.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Projektmanagement-Software mit WhatsApp-Integration für das Bauwesen
+name: Valoon
+website: https://valoon.chat
+location: k. A.
+founded: '2023'
+team_size: k. A.
+logo: assets/valoon/logo.png
+sections:
+  loesung: >-
+    Valoon bietet eine Softwarelösung für das Baumanagement und die Instandhaltung, die die
+    Kommunikation und Dokumentation direkt in Messenger-Apps wie WhatsApp integriert. Die
+    Plattform automatisiert die Erfassung von Projektdaten, wie Fotos, Berichten und Arbeitszeiten,
+    und ordnet diese automatisch den entsprechenden Projekten zu. Eine integrierte KI-Übersetzungsfunktion
+    ermöglicht zudem die sprachübergreifende Kommunikation zwischen Mitarbeitern auf der Baustelle.
+  mehrwerte: >-
+    Die Software reduziert manuelle Arbeit und ermöglicht die Erstellung rechtssicherer sowie
+    datenschutzkonformer Berichte auf Basis von Daten, die direkt vor Ort erfasst werden.
+    Das System unterstützt bereits über 500 laufende Bauprojekte weltweit und bietet eine
+    automatisierte Übersetzung der gängigsten Sprachen aus dem Bauwesen.
+  usp: >-
+    Im Gegensatz zu herkömmlichen Projektmanagement-Tools setzt Valoon gezielt auf die Nutzung
+    bestehender Messenger-Apps wie WhatsApp, anstatt gegen diese zu arbeiten. Dies ermöglicht
+    eine intuitive Bedienung ohne zusätzliche Software-Schulung, da die Mitarbeiter ihre gewohnten
+    Kommunikationswege nutzen können, während die Daten im Hintergrund strukturiert und revisionssicher
+    archiviert werden.
+  zielgruppe: >-
+    Die Zielgruppe umfasst Unternehmen im Baugewerbe, im Handwerk sowie in der Hausverwaltung.
+    Die Lösung wird bereits von Partnern wie der bad & heizung Bühlerzell GmbH, P.A. Budau
+    GmbH & Co. KG sowie dem IBB Ingenieurbüro für Bauwesen genutzt.
+  geschaeftsmodell: >-
+    Das Unternehmen agiert als B2B SaaS-Anbieter und verkauft seine Softwarelösung zur Projektkoordination
+    und Baudokumentation an Unternehmen im Bau- und Handwerkssektor.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: >-
+      Candidates in assets/valoon/: web01.jpg, web02.jpg, web03.jpg, web04.jpg, web05.jpg,
+      web06.jpg
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: >-
+      Candidates in assets/valoon/: web01.jpg, web02.jpg, web03.jpg, web04.jpg, web05.jpg,
+      web06.jpg
+sources:
+- >-
+  HubDrive database record: Valoon (id c869a098-c129-50fc-b009-1d0d36bb3fe1) — used as a lead
+  only
+- 'Source article: https://startupsucht.com/startup-liste-verzeichnis-dortmund'
+- >-
+  Website pages read: https://valoon.chat, https://valoon.chat/impressum/, https://valoon.chat/en/imprint/,
+  https://valoon.chat/funktionen/baudokumentation/, https://valoon.chat/funktionen/digitaler_stundenzettel/,
+  https://valoon.chat/unternehmen/, https://valoon.chat/en/company/
+- 'Website: https://valoon.chat'
+- 'Logo: the website''s apple-touch-icon'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: '2023'
+    reason: outranks
+    conflict: true
+    source:
+      kind: own_site
+      url: https://valoon.chat/unternehmen/
+      snippet: >-
+        Valoon wurde 2023 als Fraunhofer- und KIT-Spinoff gegründet und revolutioniert seitdem
+        die Projektkoordination in der Baubranche,
+    alternatives:
+    - value: '2022'
+      kind: database
+      url: hubdrive://startup/c869a098-c129-50fc-b009-1d0d36bb3fe1
+  location:
+    value: null
+    reason: conflict
+    conflict: true
+    alternatives:
+    - value: Dortmund
+      kind: own_imprint
+      url: https://valoon.chat/impressum/
+    - value: Dortmund
+      kind: own_imprint
+      url: https://valoon.chat/en/imprint/
+    - value: Dortmund
+      kind: database
+      url: hubdrive://startup/c869a098-c129-50fc-b009-1d0d36bb3fe1
+    - value: Kundenservice
+      kind: own_imprint
+      url: https://valoon.chat/impressum/
+    - value: Registergericht
+      kind: own_imprint
+      url: https://valoon.chat/impressum/
+    - value: Customer
+      kind: own_imprint
+      url: https://valoon.chat/en/imprint/
+    - value: Court
+      kind: own_imprint
+      url: https://valoon.chat/en/imprint/
+fact_candidates:
+  founded:
+  - value: '2022'
+    raw: 2022 gegründet und ist eine Spin-off
+    kind: database
+    url: hubdrive://startup/c869a098-c129-50fc-b009-1d0d36bb3fe1
+    snippet: >-
+      n ganz automatisch die geläufigsten Sprachen vom Bau und Handwerk. Valoon wurde 2022
+      gegründet und ist eine Spin-off-Gesellschaft der Fraunhofer ISST und des Karlsruher
+      Instituts für Technologie (
+    low: 2022.0
+    high: 2022.0
+  - value: '2023'
+    raw: 2023 als Fraunhofer- und KIT-Spinoff
+    kind: own_site
+    url: https://valoon.chat/unternehmen/
+    snippet: >-
+      Valoon wurde 2023 als Fraunhofer- und KIT-Spinoff gegründet und revolutioniert seitdem
+      die Projektkoordination in der Baubranche,
+    low: 2023.0
+    high: 2023.0
+  - value: '2023'
+    raw: founded in 2023
+    kind: own_site
+    url: https://valoon.chat/en/company/
+    snippet: >-
+      Valoon was founded in 2023 as a Fraunhofer and KIT spinoff and has since revolutionized
+      project coordinati
+    low: 2023.0
+    high: 2023.0
+  location:
+  - value: Dortmund
+    raw: 'City: Dortmund'
+    kind: database
+    url: hubdrive://startup/c869a098-c129-50fc-b009-1d0d36bb3fe1
+    snippet: >-
+      Technologie (KIT). Industry: B2B SaaS & Enterprise Software Business model: B2B City:
+      Dortmund Country: Germany Founded: 2022
+  - value: Dortmund
+    raw: 44263 Dortmund
+    kind: own_imprint
+    url: https://valoon.chat/impressum/
+    snippet: >-
+      Angaben gemäß § 5 TMG Adresse Valoon GmbH Carlo-Schmid-Allee 3 44263 Dortmund Kontakt
+      Telefon: +49 (0) 156 7890 4196 Kundenservice: +49 (0) 156 790 6060 0 E-
+  - value: Kundenservice
+    raw: 4196 Kundenservice
+    kind: own_imprint
+    url: https://valoon.chat/impressum/
+    snippet: >-
+      loon GmbH Carlo-Schmid-Allee 3 44263 Dortmund Kontakt Telefon: +49 (0) 156 7890 4196
+      Kundenservice: +49 (0) 156 790 6060 0 E-Mail: info@valoon.chat Eintragung im Handelsregister
+  - value: Registergericht
+    raw: 35689 Registergericht
+    kind: own_imprint
+    url: https://valoon.chat/impressum/
+    snippet: >-
+      60 0 E-Mail: info@valoon.chat Eintragung im Handelsregister Registernummer: HRB 35689
+      Registergericht: Amtsgericht Dortmund USt-IdNr.: DE365994507 Vertreten durch die Geschäftsführe
+  - value: Dortmund
+    raw: 44263 Dortmund
+    kind: own_imprint
+    url: https://valoon.chat/en/imprint/
+    snippet: >-
+      Address Valoon GmbH Carlo-Schmid-Allee 3 44263 Dortmund Contact Phone: +49 (0) 156 7890
+      4196 Customer service: +49 (0) 156 790 6060 0 E
+  - value: Customer
+    raw: 4196 Customer
+    kind: own_imprint
+    url: https://valoon.chat/en/imprint/
+    snippet: >-
+      Valoon GmbH Carlo-Schmid-Allee 3 44263 Dortmund Contact Phone: +49 (0) 156 7890 4196
+      Customer service: +49 (0) 156 790 6060 0 E-Mail: info@valoon.chat Entry in the Commercia
+  - value: Court
+    raw: 35689 Court
+    kind: own_imprint
+    url: https://valoon.chat/en/imprint/
+    snippet: >-
+      ail: info@valoon.chat Entry in the Commercial Register Registration number: HRB 35689
+      Court of Registration: District Court of Dortmund VAT ID: DE365994507 Represented by
+source_record:
+  id: c869a098-c129-50fc-b009-1d0d36bb3fe1
+  name: Valoon
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - founded
+  - location
+  missing:
+  - team
+  website_found_via: database
+  searches:
+    paid: 0
+    cached: 0
+    free: 2
+review:
+  status: draft
+  open_questions:
+  - >-
+    Location: sources disagree and none clearly outranks the others — left as 'k. A.'. They
+    say: Dortmund (the company's Impressum, valoon.chat); Dortmund (the company's Impressum,
+    valoon.chat); Dortmund (the HubDrive database record, startup); Kundenservice (the company's
+    Impressum, valoon.chat); Registergericht (the company's Impressum, valoon.chat); Customer
+    (the company's Impressum, valoon.chat); Court (the company's Impressum, valoon.chat).
+    Enter the right value in the 'Location' field.
+  - >-
+    Year founded: sources disagree — printed '2023' from the company's website, valoon.chat,
+    the highest-ranked source. Others say: 2022 (the HubDrive database record, startup). Confirm,
+    or enter the right value in the 'Founded' field.
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Images: 6 candidates were extracted to data/assets/valoon/. Pick two and enter them under
+    'visuals' as image: assets/valoon/<file> (in both language files).
+  - Paid web search was switched off for this draft.
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - Web search found nothing clearly about Valoon (no paid credits).

@@ -1,5 +1,5 @@
 """
-Web search for the one-pager generator — with the Tavily credits protected.
+Web search for the one-pager generator — with the paid credits protected.
 
 WHY THIS IS ITS OWN SMALL CLIENT. The pipeline has ingestion/web_search.py, but
 the one-pager tool may not import pipeline code (FORMAT.md §7). This is ~200
@@ -9,9 +9,18 @@ WHERE RESULTS COME FROM, cheapest first:
   1. cache       — the same query in the last CACHE_DAYS days costs nothing again,
                    so regenerating a draft with "overwrite" never pays twice;
   2. SearXNG     — self-hosted, free, no quota (docker-compose `searxng`);
-  3. Tavily      — paid credits (1 per basic search), ONLY when SearXNG gave nothing.
+  3. paid, ONLY when SearXNG gave nothing, first provider allowed and answering:
+       Exa    — $0.007 a search (measured Oct 2026) from a dollar credit;
+       Tavily — 1 credit a search from 1,000/month;
+       Serper — 1 credit a search from a ONE-TIME 2,500, so it goes last.
+     MAX_SEARCHES_PER_DRAFT counts all three together.
 
-HOW THE CREDITS ARE PROTECTED. The Tavily plan (1,000 credits/month) is shared
+Exa is capped by EXA_MONTHLY_USD on the local ledger (it has no balance
+endpoint); a call it refuses for lack of credit simply falls through. Serper's
+real balance is read from /account (free) and SERPER_RESERVE of it is left for
+the pipeline, plus SERPER_MONTHLY_CAP so one busy month can't spend it all.
+
+HOW THE TAVILY CREDITS ARE PROTECTED. The Tavily plan (1,000 credits/month) is shared
 with the whole scouting pipeline, which has no quota accounting of its own. So
 before EVERY paid search this checks the account's real balance via Tavily's
 /usage endpoint (free to call) and refuses when:
@@ -49,10 +58,17 @@ CACHE_DIR = STATE_DIR / "cache"
 SEARXNG_URL = os.environ.get("ONEPAGER_SEARXNG_URL", "http://localhost:8888").rstrip("/")
 TAVILY_SEARCH = "https://api.tavily.com/search"
 TAVILY_USAGE = "https://api.tavily.com/usage"
+EXA_SEARCH = "https://api.exa.ai/search"
+SERPER_SEARCH = "https://google.serper.dev/search"
+SERPER_ACCOUNT = "https://google.serper.dev/account"
 
 MAX_SEARCHES_PER_DRAFT = int(os.environ.get("ONEPAGER_MAX_SEARCHES", "2"))
 MONTHLY_CAP = int(os.environ.get("ONEPAGER_MONTHLY_SEARCH_CAP", "60"))
 TAVILY_RESERVE = int(os.environ.get("ONEPAGER_TAVILY_RESERVE", "250"))
+EXA_MONTHLY_USD = float(os.environ.get("ONEPAGER_EXA_MONTHLY_USD", "2"))
+EXA_COST_USD = 0.007              # one search with highlights, as Exa billed it
+SERPER_MONTHLY_CAP = int(os.environ.get("ONEPAGER_SERPER_MONTHLY_CAP", "50"))
+SERPER_RESERVE = int(os.environ.get("ONEPAGER_SERPER_RESERVE", "1000"))
 CACHE_DAYS = 30
 RESULTS_PER_QUERY = 5
 WEB_TEXT_BUDGET = 4000            # characters of web material handed to the model
@@ -64,7 +80,7 @@ class SearchReport:
     """What happened, for the YAML's sources/open_questions and the log."""
     results: List[dict] = field(default_factory=list)
     queries: List[str] = field(default_factory=list)
-    paid: int = 0                 # Tavily credits spent by this draft
+    paid: int = 0                 # paid searches (Exa, Tavily or Serper) by this draft
     cached: int = 0
     free: int = 0
     notes: List[str] = field(default_factory=list)
@@ -77,21 +93,33 @@ class SearchReport:
 
 # ── Key + ledger ─────────────────────────────────────────────────────────────
 
-def _tavily_key() -> str:
-    """From the environment (the API passes it), else the repo's .env for CLI runs.
+def _env_key(name: str) -> str:
+    """From the environment, else the repo's .env for CLI runs.
     Read as a file, never imported — and never logged or printed."""
-    key = os.environ.get("TAVILY_API_KEY") or os.environ.get("tavily_api_key")
+    key = os.environ.get(name) or os.environ.get(name.lower())
     if key:
         return key.strip()
     env = HERE.parent.parent / ".env"
     try:
         for line in env.read_text(encoding="utf-8").splitlines():
-            m = re.match(r"(?i)^\s*tavily_api_key\s*=\s*(.*)$", line)
+            m = re.match(rf"(?i)^\s*{name}\s*=\s*(.*)$", line)
             if m:
                 return m.group(1).strip().strip("'\"")
     except OSError:
         pass
     return ""
+
+
+def _tavily_key() -> str:
+    return _env_key("TAVILY_API_KEY")
+
+
+def _exa_key() -> str:
+    return _env_key("EXA_API_KEY")
+
+
+def _serper_key() -> str:
+    return _env_key("SERPER_API_KEY")
 
 
 def _month() -> str:
@@ -106,17 +134,50 @@ def ledger() -> dict:
         return {}
 
 
-def _charge(credits: int) -> None:
+def _charge(credits: int = 1, provider: str = "tavily") -> None:
+    """"credits" stays Tavily's (older months only have that); Exa is kept in
+    dollars, Serper in searches."""
     data = ledger()
     m = data.setdefault(_month(), {"credits": 0, "searches": 0})
-    m["credits"] += credits
+    if provider == "exa":
+        m["exa_usd"] = round(m.get("exa_usd", 0) + EXA_COST_USD * credits, 4)
+    elif provider == "serper":
+        m["serper"] = m.get("serper", 0) + credits
+    else:
+        m["credits"] += credits
     m["searches"] += 1
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     LEDGER.write_text(json.dumps(data, indent=1), encoding="utf-8")
 
 
 def used_this_month() -> int:
+    """Tavily credits the one-pager spent this month."""
     return int(ledger().get(_month(), {}).get("credits", 0))
+
+
+def exa_used_this_month() -> float:
+    return float(ledger().get(_month(), {}).get("exa_usd", 0))
+
+
+def serper_used_this_month() -> int:
+    return int(ledger().get(_month(), {}).get("serper", 0))
+
+
+def serper_balance() -> Optional[int]:
+    """Serper credits left on the account (shared with the pipeline), or None."""
+    key = _serper_key()
+    if not key:
+        return None
+    try:
+        import httpx
+
+        r = httpx.get(SERPER_ACCOUNT, headers={"X-API-KEY": key}, timeout=10)
+        r.raise_for_status()
+        bal = r.json().get("balance")
+        return None if bal is None else int(bal)
+    except Exception as exc:
+        logger.warning(f"[websearch] Serper balance unavailable: {type(exc).__name__}")
+        return None
 
 
 def tavily_balance() -> Optional[dict]:
@@ -142,24 +203,33 @@ def tavily_balance() -> Optional[dict]:
 def budget_status() -> dict:
     """For the dashboard: what a search would be allowed to spend right now."""
     bal = tavily_balance()
-    left_for_onepager = None
-    if bal:
-        left_for_onepager = max(0, min(bal["left"] - TAVILY_RESERVE, MONTHLY_CAP - used_this_month()))
+    tavily_avail = 0
+    if bal and _tavily_key():
+        tavily_avail = max(0, min(bal["left"] - TAVILY_RESERVE, MONTHLY_CAP - used_this_month()))
+    exa_avail = int(max(0.0, EXA_MONTHLY_USD - exa_used_this_month()) / EXA_COST_USD) if _exa_key() else 0
+    s_bal = serper_balance()
+    serper_avail = 0
+    if s_bal is not None:
+        serper_avail = max(0, min(s_bal - SERPER_RESERVE, SERPER_MONTHLY_CAP - serper_used_this_month()))
     return {
         "tavily": bal,
         "reserve": TAVILY_RESERVE,
         "onepager_used_this_month": used_this_month(),
         "onepager_monthly_cap": MONTHLY_CAP,
+        "exa": {"configured": bool(_exa_key()), "used_usd": round(exa_used_this_month(), 3),
+                "monthly_usd": EXA_MONTHLY_USD, "available": exa_avail},
+        "serper": {"configured": bool(_serper_key()), "balance": s_bal, "reserve": SERPER_RESERVE,
+                   "used_this_month": serper_used_this_month(), "monthly_cap": SERPER_MONTHLY_CAP,
+                   "available": serper_avail},
         "per_draft": MAX_SEARCHES_PER_DRAFT,
-        "paid_searches_available": left_for_onepager,
+        "tavily_available": tavily_avail,
+        "paid_searches_available": tavily_avail + exa_avail + serper_avail,
         "searxng_ok": _searxng_ok(),
     }
 
 
-def _may_spend(report: SearchReport, max_paid: int = MAX_SEARCHES_PER_DRAFT) -> Optional[str]:
-    """None if one more paid search is allowed, else the human reason why not."""
-    if report.paid >= max_paid:
-        return f"per-draft limit of {max_paid} paid searches reached"
+def _why_not_tavily() -> Optional[str]:
+    """None if one more Tavily search is allowed, else the human reason why not."""
     if used_this_month() >= MONTHLY_CAP:
         return f"the one-pager's monthly limit of {MONTHLY_CAP} Tavily credits is used up"
     if not _tavily_key():
@@ -171,6 +241,48 @@ def _may_spend(report: SearchReport, max_paid: int = MAX_SEARCHES_PER_DRAFT) -> 
         return (f"only {bal['left']} Tavily credits left this month; the last "
                 f"{TAVILY_RESERVE} are reserved for the scouting pipeline")
     return None
+
+
+def _why_not_exa() -> Optional[str]:
+    if not _exa_key():
+        return "no Exa key configured"
+    if exa_used_this_month() + EXA_COST_USD > EXA_MONTHLY_USD:
+        return f"the one-pager's monthly Exa budget of ${EXA_MONTHLY_USD:g} is used up"
+    return None
+
+
+def _why_not_serper() -> Optional[str]:
+    if not _serper_key():
+        return "no Serper key configured"
+    if serper_used_this_month() >= SERPER_MONTHLY_CAP:
+        return f"the one-pager's monthly limit of {SERPER_MONTHLY_CAP} Serper searches is used up"
+    bal = serper_balance()
+    if bal is None:
+        return "Serper's remaining credits could not be checked, so none were spent"
+    if bal - 1 < SERPER_RESERVE:
+        return (f"only {bal} Serper credits left; the last {SERPER_RESERVE} are "
+                f"reserved for the scouting pipeline")
+    return None
+
+
+def _paid_search(query: str, own: str) -> tuple:
+    """Exa, then Tavily, then Serper: the first one allowed that answers, charged.
+    Returns (results, provider) — results None if none did — and why each was
+    passed over."""
+    skipped = []
+    for name, why_not, call in (("Exa", _why_not_exa, _exa), ("Tavily", _why_not_tavily, _tavily),
+                                ("Serper", _why_not_serper, _serper)):
+        reason = why_not()
+        if reason:
+            skipped.append(f"{name}: {reason}")
+            continue
+        results = call(query, exclude=own or None)
+        if results is None:                          # a failed call is never charged
+            skipped.append(f"{name}: the search failed")
+            continue
+        _charge(1, name.lower())
+        return results, name.lower(), skipped
+    return None, "", skipped
 
 
 # ── Cache ────────────────────────────────────────────────────────────────────
@@ -243,6 +355,43 @@ def _tavily(query: str, exclude: Optional[str] = None) -> Optional[list]:
         return None
 
 
+def _exa(query: str, exclude: Optional[str] = None) -> Optional[list]:
+    """None = the call failed or was refused (e.g. out of credit). Nothing charged."""
+    try:
+        import httpx
+
+        r = httpx.post(EXA_SEARCH, timeout=20, headers={"x-api-key": _exa_key()},
+                       json={"query": query, "numResults": RESULTS_PER_QUERY, "type": "auto",
+                             # Highlights are the snippet; they cost nothing extra.
+                             "contents": {"highlights": {"numSentences": 3, "highlightsPerUrl": 1}},
+                             **({"excludeDomains": [exclude]} if exclude else {})})
+        r.raise_for_status()
+        return [{"title": x.get("title") or "", "url": x.get("url", ""),
+                 "snippet": " ".join(" ".join(x.get("highlights") or []).split()),
+                 **({"published_date": x["publishedDate"][:10]} if x.get("publishedDate") else {})}
+                for x in r.json().get("results", []) if x.get("url")][:RESULTS_PER_QUERY]
+    except Exception as exc:
+        logger.warning(f"[websearch] Exa call failed ({type(exc).__name__})")
+        return None
+
+
+def _serper(query: str, exclude: Optional[str] = None) -> Optional[list]:
+    """None = the call failed. Nothing charged. Google results, so `-site:` works."""
+    try:
+        import httpx
+
+        r = httpx.post(SERPER_SEARCH, timeout=20, headers={"X-API-KEY": _serper_key()},
+                       json={"q": f"{query} -site:{exclude}" if exclude else query,
+                             "num": RESULTS_PER_QUERY})
+        r.raise_for_status()
+        return [{"title": x.get("title", ""), "url": x.get("link", ""), "snippet": x.get("snippet", ""),
+                 **({"published_date": x["date"]} if x.get("date") else {})}
+                for x in r.json().get("organic", []) if x.get("link")][:RESULTS_PER_QUERY]
+    except Exception as exc:
+        logger.warning(f"[websearch] Serper call failed ({type(exc).__name__})")
+        return None
+
+
 # ── Search for one startup ───────────────────────────────────────────────────
 
 def _domain(url: str) -> str:
@@ -306,7 +455,7 @@ def search(name: str, queries: List[str], website: Optional[str] = None, *,
            allow_paid: bool = True, max_paid: int = MAX_SEARCHES_PER_DRAFT,
            rep: Optional[SearchReport] = None) -> SearchReport:
     """
-    Run `queries` through cache -> SearXNG -> Tavily (guarded), keep results
+    Run `queries` through cache -> SearXNG -> Exa/Tavily/Serper (guarded), keep results
     that name the company, and (re)build one text block for the model. Pass the
     same `rep` again to add queries: the per-draft limit (`max_paid`) counts
     across every call on that report, so research in rounds can't overspend.
@@ -328,20 +477,17 @@ def search(name: str, queries: List[str], website: Optional[str] = None, *,
             if results:
                 rep.free += 1
                 _cache_put(q, results, "searxng")
+            elif allow_paid and rep.paid >= max_paid:
+                rep.notes.append(f"Paid web search skipped: per-draft limit of {max_paid} paid searches reached.")
+                results = []
             elif allow_paid:
-                why_not = _may_spend(rep, max_paid)
-                if why_not:
-                    rep.notes.append(f"Paid web search skipped: {why_not}.")
+                results, provider, skipped = _paid_search(q, own)
+                if results is None:
+                    rep.notes.append(f"Paid web search skipped: {'; '.join(skipped)}.")
                     results = []
                 else:
-                    results = _tavily(q, exclude=own or None)
-                    if results is None:
-                        rep.notes.append("Tavily search failed; continuing without it.")
-                        results = []
-                    else:
-                        rep.paid += 1
-                        _charge(1)
-                        _cache_put(q, results, "tavily")
+                    rep.paid += 1
+                    _cache_put(q, results, provider)
             else:
                 rep.notes.append("Paid web search was switched off for this draft.")
                 results = []
@@ -428,12 +574,24 @@ def _build_text(results: List[dict], name: str = "") -> str:
     return "\n\n".join(blocks)
 
 
+FETCH_TIMEOUT_S = 15
+
+
 def _fetch(url: str) -> str:
+    """One page's text, or "" — within FETCH_TIMEOUT_S, whatever the server says.
+
+    Not trafilatura.fetch_url: its urllib3 retry obeys a 503's Retry-After, and
+    bbi-online.org's held a one-pager run for 12 hours (Syniotec, 22 Oct 2026)."""
     try:
+        import httpx
         import trafilatura
 
-        dl = trafilatura.fetch_url(url)
-        return (trafilatura.extract(dl) or "")[:1800] if dl else ""
+        r = httpx.get(url, timeout=FETCH_TIMEOUT_S, follow_redirects=True,
+                      headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                                             "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"})
+        if r.status_code != 200 or not r.text:
+            return ""
+        return (trafilatura.extract(r.text, url=str(r.url)) or "")[:1800]
     except Exception:
         return ""
 

@@ -128,6 +128,11 @@ BOX_LABEL_PX = 23
 # Sections: heading (bold, underlined) + paragraph, one blank line between.
 BODY_MAX_PX, BODY_MIN_PX = 16, 10.0      # 16 = the template's size
 LINE_H = 1.33
+# Section headings ("Lösung", "Mehrwerte & Leistungen" …) relative to the body
+# text. Was 1.0 (same size, bold + underlined) — too small to scan (owner,
+# 27 Oct 2026). Fitting counts the larger heading lines, so a long page
+# shrinks its type a little more instead of overflowing.
+HEADING_SCALE = 1.25
 SECTIONS_W = CARD_W - 2 * CARD_PAD
 ID_TEXT_W = CARD_W - 2 * CARD_PAD - LOGO_W - 8   # name / meta / website sit left of the logo box
 
@@ -196,8 +201,15 @@ def sections_overflow(items, *, top: float = 100.0, safety: float = 0.97) -> boo
     """True when the text does NOT fit the card even at the smallest size — the
     card would clip it, so the page must not be exported until it is shortened."""
     width = SECTIONS_W * safety
-    lines = sum(1 + wrapped_lines(t, BODY_MIN_PX, width) for _, t in items) + max(len(items) - 1, 0)
-    return lines * LINE_H * BODY_MIN_PX > CARD_H - top - CARD_PAD
+    return _sections_height(items, BODY_MIN_PX, width) > CARD_H - top - CARD_PAD
+
+
+def _sections_height(items, size: float, width: float) -> float:
+    """Height of the sections at body size `size`: per section one heading line
+    (HEADING_SCALE larger) plus its wrapped body lines, and one blank body line
+    between sections — the same spacing render.py and export_pptx.py draw."""
+    body_lines = sum(wrapped_lines(t, size, width) for _, t in items) + max(len(items) - 1, 0)
+    return (body_lines + len(items) * HEADING_SCALE) * LINE_H * size
 
 
 def fit_sections(items, *, top: float = 100.0, safety: float = 0.97) -> float:
@@ -213,8 +225,7 @@ def fit_sections(items, *, top: float = 100.0, safety: float = 0.97) -> float:
     avail = CARD_H - top - CARD_PAD
     size = BODY_MAX_PX
     while size > BODY_MIN_PX:
-        lines = sum(1 + wrapped_lines(t, size, width) for _, t in items) + max(len(items) - 1, 0)
-        if lines * LINE_H * size <= avail:
+        if _sections_height(items, size, width) <= avail:
             return size
         size -= 0.25
     return BODY_MIN_PX

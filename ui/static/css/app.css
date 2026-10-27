@@ -320,3 +320,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .dt-value { font-size: 13px; line-height: 1.45; word-break: break-word; }
 .dt-prose { font-size: 13px; line-height: 1.6; max-width: 72ch; }
+
+/* Search: the typed words inside a matched name (Browse, 27 Oct 2026). */
+mark { background: rgba(211, 232, 91, 0.45); color: inherit; border-radius: 2px; padding: 0 1px; }

@@ -476,6 +476,168 @@ async def list_reviews_grouped(
     }
 
 
+# ── Duplicates, one entry per company (27 Oct 2026) ─────────────────────────
+# See processing/duplicate_groups.py. Declared before /{review_id} for the
+# same reason as /grouped above.
+
+@router.get("/duplicate-groups")
+async def list_duplicate_groups(
+    q: Optional[str] = None,
+    risk_level: Optional[str] = None,
+    evidence_level: Optional[str] = None,
+    limit: int = 200,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+):
+    """Pending possible duplicates collapsed to one entry per company, every copy listed."""
+    from processing.duplicate_groups import list_groups
+
+    groups = list_groups(db, q=q, risk_level=risk_level, evidence_level=evidence_level)
+    return {"total_groups": len(groups),
+            "total_reviews": sum(g["review_count"] for g in groups),
+            "groups": groups[offset:offset + limit]}
+
+
+@router.get("/duplicate-groups/{group_id}/preview")
+async def duplicate_group_preview(group_id: str, db: Session = Depends(get_db)):
+    """Every copy as a column, each field's value per copy, and the default pick."""
+    from processing.duplicate_groups import preview
+
+    pv = preview(db, group_id)
+    if pv is None:
+        raise HTTPException(status_code=404, detail="No pending duplicates for this company any more")
+    return pv
+
+
+class DuplicateGroupMerge(BaseModel):
+    picks: Optional[dict] = None      # {field: [record_id, ...]}; absent field = default
+    separate: List[str] = []          # copies that are a different company
+    delete: List[str] = []            # junk copies: delete, don't merge
+
+
+@router.post("/duplicate-groups/{group_id}/merge")
+async def merge_duplicate_group(group_id: str, body: DuplicateGroupMerge, db: Session = Depends(get_db)):
+    """Merge every copy into the oldest record in one step; each merge is undoable."""
+    from processing.duplicate_groups import merge_group
+
+    try:
+        res = merge_group(db, group_id, picks=body.picks, separate=body.separate, delete=body.delete)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    if res is None:
+        raise HTTPException(status_code=404, detail="No pending duplicates for this company any more")
+    keeper = db.query(Startup).filter(Startup.id == res["keeper_id"]).first()
+    if keeper is not None and res["merged"]:
+        _reindex(db, keeper)
+    return {"status": "ok", **res}
+
+
+class InboxEntry(BaseModel):
+    kind: str                         # "single" | "group" (field changes) | "dupgroup"
+    id: str                           # review id | master id | group id
+    review_ids: List[str] = []
+
+
+class InboxBulk(BaseModel):
+    action: str                       # "approve" | "reject" | "delete"
+    entries: List[InboxEntry]
+
+
+@router.post("/entries/bulk")
+@_not_a_judgement
+async def bulk_inbox_entries(body: InboxBulk, db: Session = Depends(get_db)):
+    """
+    The Review Inbox's bulk toolbar, for every kind of row it shows:
+
+                  approve                  reject                 delete
+      single      approve the pair         keep both separate     delete the incoming copy
+      dupgroup    merge all copies         keep all separate      delete the copies, keep the original
+      group       apply each field's       discard the changes    delete the startup
+                  majority value (ties
+                  stay for you)
+
+    Each entry is done on its own; one failure never stops the rest.
+    """
+    from processing import exclusions
+    from processing.duplicate_groups import load_group, merge_group
+
+    if body.action not in ("approve", "reject", "delete"):
+        raise HTTPException(status_code=422, detail="action must be approve, reject or delete")
+    if not body.entries:
+        raise HTTPException(status_code=422, detail="nothing selected")
+
+    done, failed, skipped = 0, [], []
+    group_approvals = []
+    for e in body.entries:
+        try:
+            if e.kind == "single":
+                r = db.query(DuplicateReview).filter(DuplicateReview.id == e.id).first()
+                if r is None or r.status != "pending":
+                    skipped.append({"id": e.id, "why": "already settled"})
+                    continue
+                if body.action == "approve":
+                    _do_approve(db, r)
+                elif body.action == "reject":
+                    _do_reject(db, r)
+                else:
+                    if not r.incoming_id:
+                        skipped.append({"id": e.id, "why": "no separate copy to delete"})
+                        continue
+                    exclusions.remove_startup(db, r.incoming_id, block=False, keep_review_id=r.id,
+                                              reason="Duplicate copy — deleted from the Review Inbox")
+                    r.status, r.resolved_at = "deleted", datetime.utcnow()
+                    db.commit()
+            elif e.kind == "dupgroup":
+                records, _ = load_group(db, e.id)
+                if not records:
+                    skipped.append({"id": e.id, "why": "no pending duplicates any more"})
+                    continue
+                copies = [str(s.id) for s in records[1:]]
+                res = merge_group(db, e.id, separate=copies if body.action == "reject" else (),
+                                  delete=copies if body.action == "delete" else ())
+                if res and res["merged"]:
+                    keeper = db.query(Startup).filter(Startup.id == res["keeper_id"]).first()
+                    if keeper is not None:
+                        _reindex(db, keeper)
+            elif e.kind == "group":
+                if body.action == "approve":
+                    group_approvals.append(e.id)
+                    continue
+                if body.action == "reject":
+                    for rid in e.review_ids:
+                        r = db.query(DuplicateReview).filter(DuplicateReview.id == rid).first()
+                        if r is not None and r.status == "pending":
+                            _do_reject(db, r)
+                else:
+                    if exclusions.remove_startup(db, e.id, block=False,
+                                                 reason="Deleted from the Review Inbox") is None:
+                        skipped.append({"id": e.id, "why": "already gone"})
+                        continue
+            else:
+                failed.append({"id": e.id, "error": f"unknown kind {e.kind!r}"})
+                continue
+            done += 1
+        except HTTPException as exc:
+            db.rollback()
+            failed.append({"id": e.id, "error": exc.detail})
+        except Exception as exc:
+            db.rollback()
+            logger.error(f"[Reviews] bulk {body.action} failed for {e.kind} {e.id}: {exc}")
+            failed.append({"id": e.id, "error": str(exc)})
+
+    if group_approvals:
+        res = await bulk_resolve_grouped(
+            GroupedBulkResolveRequest(master_ids=group_approvals, dry_run=False), db)
+        done += res.get("groups_resolved", 0)
+        tied = len(group_approvals) - res.get("groups_resolved", 0) - len(res.get("errors") or [])
+        if tied > 0:
+            skipped.append({"id": None, "why": f"{tied} startup(s) have a tie between proposals — pick by hand"})
+        failed += [{"id": x.get("master_id"), "error": x.get("error")} for x in res.get("errors") or []]
+
+    return {"action": body.action, "done": done, "failed": failed, "skipped": skipped,
+            "total": len(body.entries)}
+
+
 class GroupResolveRequest(BaseModel):
     selections: dict  # {field: chosen_value}; a field simply absent = reject all its candidates
 
@@ -1102,6 +1264,7 @@ async def bulk_resolve_filtered(request: BulkResolveFilteredRequest, db: Session
 
 
 class GroupedBulkResolveRequest(BaseModel):
+    master_ids: Optional[List[str]] = None   # only these startups (the inbox's selected rows)
     q: Optional[str] = None
     risk_level: Optional[str] = None
     run_id: Optional[str] = None
@@ -1142,6 +1305,8 @@ async def bulk_resolve_grouped(request: GroupedBulkResolveRequest, db: Session =
         db, status="pending", review_type="field_update", risk_level=request.risk_level,
         q=request.q, run_id=request.run_id, evidence_level=request.evidence_level,
     )
+    if request.master_ids is not None:
+        query = query.filter(DuplicateReview.master_id.in_(request.master_ids))
     rows = query.all()
 
     by_master = defaultdict(list)

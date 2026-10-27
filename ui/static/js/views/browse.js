@@ -8,6 +8,7 @@
 
 import { api, fmt, esc } from "../api.js";
 import { toast, confirmAction, navigate, recordBatch } from "../router.js";
+import { wireSelection, clearOnEscape } from "../selection.js";
 
 /* The column catalogue (Phase 1, 23 Sep 2026).
    Every column the list endpoint can fill, with the ones shown by default
@@ -218,6 +219,13 @@ const EDITABLE_FIELDS = [
   ["contact_info", "Contact", "text"], ["linkedin", "LinkedIn", "text"],
 ];
 
+/* How a search row matched (startup_search.py) — only the two that need
+   saying: a corrected typo, and a match by meaning rather than by words. */
+const MATCH_CHIP = {
+  fuzzy: ` <span class="chip" style="font-size:10.5px" title="Close spelling of what you typed">≈ spelling</span>`,
+  related: ` <span class="chip" style="font-size:10.5px" title="Doesn't contain your words but is close in meaning">similar topic</span>`,
+};
+
 function debounce(fn, ms) {
   let t;
   return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
@@ -251,15 +259,19 @@ function downloadCsv(rows) {
 export default {
   title: "Browse & Search",
 
-  mount(el) {
+  mount(el, params = {}) {
     const state = {
       mode: "keyword",           // "keyword" | "semantic"
       columns: loadColumnKeys(),  // Phase 1: which columns are shown, per browser
-      q: "",
+      q: params.q || "",          // #/browse?q=… — the ⌘K palette opens a search here
       filters: { industry: "", country: "", city: "", tech_cluster: "", funding_stage: "", score_tier: "", employee_count: "", verification_status: "", source_url: "", interest_status: "", business_model: "", is_gmbh: "" },
       thesis: "",           // Phase V-3: selected thesis id — "" means normal sort/order browsing
       priorityFirst: false, // Phase P-1: sort=priority — startups matching a priority thesis (e.g. SÜDPACK) first
       sort: "name", order: "asc",
+      // 27 Oct 2026: with a search typed, rows come best match first unless
+      // someone has clicked a column header since (then that column wins).
+      userSorted: false,
+      loadSeq: 0,          // a slower, older response must never replace a newer one
       limit: 50, offset: 0,
       expandedId: null,
       lastRows: [], lastTotal: 0,
@@ -310,8 +322,10 @@ export default {
           <span style="width:1px;height:20px;background:var(--border)"></span>
           <button class="btn btn--sm" id="sel-delete" title="Permanently delete the selected startups (a copy of each is kept in backups/deletions)">🗑 Delete selected</button>
           <button class="btn btn--sm" id="sel-delete-block" title="Delete them AND never add them again — for entries that are not startups (incubators, associations, large companies…)">🚫 Not startups — delete &amp; block</button>
+          <span style="width:1px;height:20px;background:var(--border)"></span>
+          <button class="btn btn--sm" id="sel-export" title="Download just the selected rows as CSV">⬇ Export selected</button>
           <span class="grow"></span>
-          <button class="btn btn--ghost btn--sm" id="sel-clear">Clear selection</button>
+          <button class="btn btn--ghost btn--sm" id="sel-clear">Clear selection (Esc)</button>
         </div>`;
 
       const markInterest = async (status) => {
@@ -350,6 +364,8 @@ export default {
       };
       selectionToolbar.querySelector("#sel-delete").addEventListener("click", () => deleteSelected(false));
       selectionToolbar.querySelector("#sel-delete-block").addEventListener("click", () => deleteSelected(true));
+      selectionToolbar.querySelector("#sel-export").addEventListener("click", () =>
+        downloadCsv(state.lastRows.filter((r) => state.selectedIds.has(r.id))));
       selectionToolbar.querySelector("#sel-clear").addEventListener("click", () => {
         state.selectedIds.clear();
         renderResults();
@@ -521,7 +537,7 @@ export default {
           </div>
           <input class="input grow" id="q-input" placeholder="${state.mode === "semantic"
             ? "Describe what you're looking for — e.g. 'climate startups in Munich raising seed'"
-            : "Search name, summary, description, tags…"}" value="${esc(state.q)}" style="min-width:240px">
+            : "Search anything — name, topic, city, tags… (typos and umlauts are fine)"}" value="${esc(state.q)}" style="min-width:240px" autocomplete="off" spellcheck="false">
           ${state.mode === "semantic" ? `<button class="btn btn--primary" id="semantic-go">Search</button>` : ""}
           <button class="btn" id="export-csv">⬇ Export CSV</button>
           <button class="btn ${state.dedup.open ? "btn--primary" : ""}" id="dedup-toggle"
@@ -588,12 +604,17 @@ export default {
         }));
 
       const qInput = searchCard.querySelector("#q-input");
-      qInput.addEventListener("input", debounce(() => {
+      const typed = () => {
+        if (qInput.value === state.q) return;
         state.q = qInput.value;
+        if (!state.q.trim()) state.userSorted = false;   // cleared search → back to the normal order
         if (state.mode === "keyword") { state.offset = 0; load(); }
-      }, 300));
+      };
+      qInput.addEventListener("input", debounce(typed, 180));
       qInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && state.mode === "semantic") runSemantic();
+        else if (e.key === "Enter") typed();                       // no waiting for the pause
+        else if (e.key === "Escape" && qInput.value) { qInput.value = ""; typed(); }
       });
       searchCard.querySelector("#semantic-go")?.addEventListener("click", runSemantic);
       searchCard.querySelector("#export-csv").addEventListener("click", () => downloadCsv(state.lastRows));
@@ -698,21 +719,53 @@ export default {
       }
     }
 
+    /* Mark the typed words inside a name — the eye finds why a row matched. */
+    function highlight(text) {
+      const safe = esc(text);
+      const words = state.q.trim().split(/\s+/).filter((w) => w.length >= 2)
+        .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      if (!words.length || state.mode !== "keyword") return safe;
+      // Split the RAW text and escape each piece, so a word can never land
+      // inside an entity like &amp;.
+      return String(text ?? "").split(new RegExp(`(${words.join("|")})`, "gi"))
+        .map((part, i) => (i % 2 ? `<mark>${esc(part)}</mark>` : esc(part))).join("");
+    }
+
+    function bestMatchOrder() {
+      return Boolean(state.q.trim()) && !state.userSorted && !state.priorityFirst;
+    }
+
     async function load() {
-      resultsRegion.innerHTML = `<div class="table-wrap"><div class="skeleton" style="height:300px"></div></div>`;
+      // Keep the current rows on screen, dimmed, instead of blanking the
+      // table on every keystroke — the flash is what made typing feel slow.
+      const seq = ++state.loadSeq;
+      if (resultsRegion.querySelector("table")) {
+        resultsRegion.style.opacity = "0.55";
+        resultsRegion.setAttribute("aria-busy", "true");
+      } else {
+        resultsRegion.innerHTML = `<div class="table-wrap"><div class="skeleton" style="height:300px"></div></div>`;
+      }
       try {
         const filters = Object.fromEntries(Object.entries(state.filters).filter(([, v]) => v));
         const res = await api.listStartups({
-          q: state.q || undefined, ...filters,
+          q: state.q.trim() || undefined, ...filters,
           thesis: state.thesis || undefined,
-          sort: state.priorityFirst ? "priority" : state.sort, order: state.order,
+          sort: state.priorityFirst ? "priority" : bestMatchOrder() ? "relevance" : state.sort,
+          order: state.order,
           limit: state.limit, offset: state.offset,
         });
+        if (seq !== state.loadSeq) return;      // a newer search is already on its way
         state.lastRows = res.startups || [];
         state.lastTotal = res.total ?? 0;
         renderResults();
       } catch (err) {
+        if (seq !== state.loadSeq) return;
         resultsRegion.innerHTML = `<div class="empty"><div class="empty__title">Couldn't load startups</div><div>${esc(err.message)}</div></div>`;
+      } finally {
+        if (seq === state.loadSeq) {
+          resultsRegion.style.opacity = "";
+          resultsRegion.removeAttribute("aria-busy");
+        }
       }
     }
 
@@ -795,7 +848,8 @@ export default {
       const rows = state.lastRows;
       if (!rows.length) {
         resultsRegion.insertAdjacentHTML("beforeend",
-          `<div class="empty"><div class="empty__title">No startups match</div><div>Try a different search or clear filters</div></div>`);
+          `<div class="empty"><div class="empty__title">No startups match${state.q.trim() ? ` “${esc(state.q.trim())}”` : ""}</div><div>${
+            Object.values(state.filters).some(Boolean) ? "Some filters are set — try clearing them, or " : "Try "}fewer or different words, or the Semantic (AI) mode to search by meaning</div></div>`);
         return;
       }
 
@@ -817,17 +871,15 @@ export default {
       // every colspan. Selection is shared infrastructure: Q3's bulk
       // interest-marking uses it now, Q2's bulk verify/recheck reuses the
       // same state.selectedIds and toolbar.
-      const allOnPageSelected = rows.length > 0 && rows.every((s) => state.selectedIds.has(s.id));
-
       const wrap = document.createElement("div");
       wrap.className = "table-wrap";
       wrap.innerHTML = `
         <table class="table">
           <thead><tr>
-            <th style="width:28px"><input type="checkbox" id="select-all-page" ${allOnPageSelected ? "checked" : ""}></th>
+            <th style="width:28px"><input type="checkbox" class="select-all" title="Select every row on this page · Shift+click a row box selects a range · Esc clears"></th>
             ${cols.map(([key, label, sortable]) => `
               <th ${sortable && !sortLocked ? `data-sort="${key}"` : ""}>
-                ${esc(label)}${!sortLocked && state.sort === key ? (state.order === "asc" ? " ↑" : " ↓") : ""}
+                ${esc(label)}${!sortLocked && !bestMatchOrder() && state.sort === key ? (state.order === "asc" ? " ↑" : " ↓") : ""}
               </th>`).join("")}
           </tr></thead>
           <tbody>
@@ -835,7 +887,7 @@ export default {
               <tr data-id="${esc(s.id)}" data-tip="${esc(s.short_description, "")}">
                 <td><input type="checkbox" class="row-select" data-id="${esc(s.id)}" ${state.selectedIds.has(s.id) ? "checked" : ""}></td>
                 <td class="cell-company">
-                  ${s.priority_match ? `<span title="Matches a priority thesis">⭐</span>` : ""}${s.business_model === "B2B" ? `<span title="B2B">🤝</span>` : ""}${s.is_gmbh ? `<span title="GmbH">🏢</span>` : ""}<strong>${esc(s.name)}</strong>
+                  ${s.priority_match ? `<span title="Matches a priority thesis">⭐</span>` : ""}${s.business_model === "B2B" ? `<span title="B2B">🤝</span>` : ""}${s.is_gmbh ? `<span title="GmbH">🏢</span>` : ""}<strong>${highlight(s.name)}</strong>${MATCH_CHIP[s.match] || ""}
                 </td>
                 ${thesisActive ? `<td class="mono" title="${esc((s.matched_signals || []).join('; '), 'semantic match only')}">${s.relevance_score?.toFixed(2) ?? "—"}</td>` : ""}
                 ${active.map(([key]) => `<td class="${key === "short_description" || key === "tags" ? "" : "nowrap"}">${(CELL[key] || (() => "—"))(s)}</td>`).join("")}
@@ -860,22 +912,22 @@ export default {
 
       renderSelectionToolbar();
 
-      wrap.querySelector("#select-all-page").addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (e.target.checked) rows.forEach((s) => state.selectedIds.add(s.id));
-        else rows.forEach((s) => state.selectedIds.delete(s.id));
-        renderResults();
-      });
-      wrap.querySelectorAll(".row-select").forEach((cb) => {
-        cb.addEventListener("click", (e) => e.stopPropagation());
-        cb.addEventListener("change", (e) => {
-          const id = e.target.dataset.id;
-          if (e.target.checked) state.selectedIds.add(id);
-          else state.selectedIds.delete(id);
+      // Header box, Shift+click ranges — selection.js, shared with every list.
+      wireSelection(wrap, {
+        ids: rows.map((r) => r.id), selected: state.selectedIds,
+        onChange: () => {
           renderSelectionToolbar();
-          wrap.querySelector("#select-all-page").checked = rows.every((s) => state.selectedIds.has(s.id));
-        });
+          wireSelectionBoxes();
+        },
       });
+      // Repaint just the boxes (a full renderResults would rebuild the table).
+      function wireSelectionBoxes() {
+        wrap.querySelectorAll(".row-select").forEach((cb) => { cb.checked = state.selectedIds.has(cb.dataset.id); });
+        const all = wrap.querySelector(".select-all");
+        const n = rows.filter((r) => state.selectedIds.has(r.id)).length;
+        all.checked = rows.length > 0 && n === rows.length;
+        all.indeterminate = n > 0 && n < rows.length;
+      }
 
       // Guard on the MODE, not on the absence of an AI report. Those meant
       // the same thing until semantic search became two-phase (16 Sep 2026) —
@@ -889,7 +941,7 @@ export default {
         footer.style.cssText = "justify-content:space-between;margin-top:10px;font-size:12px";
         const from = state.offset + 1, to = Math.min(state.offset + state.limit, state.lastTotal);
         footer.innerHTML = `
-          <span class="dim">${state.lastTotal} total · showing ${from}–${to}</span>
+          <span class="dim">${state.q.trim() ? `${fmt.num(state.lastTotal)} result${state.lastTotal === 1 ? "" : "s"} for “${esc(state.q.trim())}”` : `${fmt.num(state.lastTotal)} total`} · showing ${state.lastTotal ? from : 0}–${to}${bestMatchOrder() ? " · best match first" : ""}</span>
           <span class="row" style="gap:6px">
             <button class="btn btn--sm" id="prev-page" ${state.offset === 0 ? "disabled" : ""}>← Prev</button>
             <button class="btn btn--sm" id="next-page" ${to >= state.lastTotal ? "disabled" : ""}>Next →</button>
@@ -905,8 +957,9 @@ export default {
 
       wrap.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
         const key = th.dataset.sort;
-        if (state.sort === key) state.order = state.order === "asc" ? "desc" : "asc";
-        else { state.sort = key; state.order = "desc"; }
+        if (state.sort === key && !bestMatchOrder()) state.order = state.order === "asc" ? "desc" : "asc";
+        else { state.sort = key; state.order = key === "name" ? "asc" : "desc"; }
+        state.userSorted = true;
         if (state.mode === "keyword") load(); else renderResults();
       }));
 
@@ -1257,6 +1310,7 @@ export default {
 
     buildSearchCard();
     load();
+    const stopEsc = clearOnEscape(state.selectedIds, () => renderResults());
 
     // Fetched once per mount, separately from load() — it's the list of
     // distinct sites, not startup results, and rarely changes mid-session.
@@ -1269,5 +1323,7 @@ export default {
       state.theses = res.theses || [];
       if (state.mode === "keyword") buildSearchCard();
     }).catch(() => { state.theses = []; });
+
+    return () => stopEsc();
   },
 };

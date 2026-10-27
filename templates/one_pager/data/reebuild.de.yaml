@@ -1,0 +1,138 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from Reebuild.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: reebuild.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: KI-Software zur Automatisierung kaufmännischer Bauabläufe
+name: Reebuild
+website: >-
+  https://www.reebuild.com/?utm_source=google&utm_medium=cpc&utm_campaign=brand_de&utm_content=ag_brand&gad_source=1&gad_campaignid=24276857429&gbraid=0AAAABDdbh4u2i8WIIOV_WQU_1Oyva6s6a&gclid=CjwKCAjwxeHWBhBPEiwAiqtQ-TicEaJJeeIC-7z5rjugDRRSrl3Vh7aHtf8l1vcL7IBAK0yvJFszxxoCVn0QAvD_BwE
+location: Wien
+founded: k. A.
+team_size: k. A.
+logo: assets/reebuild/logo.png
+sections:
+  loesung: >-
+    Reebuild bietet eine KI-gestützte Plattform zur Automatisierung administrativer und kaufmännischer
+    Prozesse in der Baubranche. Die Software wandelt unstrukturierte Daten aus Dokumenten
+    wie Lieferscheinen und Rechnungen in intelligente Datensätze um. Das System ermöglicht
+    die automatisierte Rechnungsprüfung, Soll-Ist-Vergleiche in Echtzeit sowie die Verwaltung
+    von Lagerbeständen und Projektkosten.
+  mehrwerte: >-
+    Die Software beschleunigt den Prozess von der Prüfung des Lieferscheins bis zur geprüften
+    Rechnung um das Siebenfache. Zudem ermöglicht sie eine revisionssichere Ablage und die
+    automatische Erstellung von Buchungssätzen für die Weitergabe an Buchhaltungssysteme.
+  usp: >-
+    Im Gegensatz zu manuellen Stichproben ermöglicht Reebuild eine positionsgenaue Prüfung
+    jeder Rechnung und Kostenposition. Die Plattform ist vollständig mandantenfähig und bietet
+    eine direkte Plug-and-Play-Anbindung an gängige Buchhaltungssysteme wie DATEV, BMD, BRZ
+    und RZL.
+  zielgruppe: >-
+    Die Zielgruppe umfasst Bauunternehmen, Projektentwickler und Bestandshalter unterschiedlicher
+    Größe im DACH-Raum. Die Plattform wird bereits von über 120 Kunden und mehr als 2.350
+    täglich aktiven Nutzern auf über 8.200 Projekten und Baustellen eingesetzt.
+  geschaeftsmodell: >-
+    Das Unternehmen verfolgt ein B2B-Modell und vertreibt seine KI-Software als Plattform
+    für kaufmännische Entscheidungen an Unternehmen der Bau- und Immobilienbranche.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: >-
+      Candidates in assets/reebuild/: web01.jpg, web02.jpg, web03.jpg, web04.jpg, web05.jpg,
+      web06.jpg
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: >-
+      Candidates in assets/reebuild/: web01.jpg, web02.jpg, web03.jpg, web04.jpg, web05.jpg,
+      web06.jpg
+sources:
+- >-
+  HubDrive database record: Reebuild (id a0bb2c4e-6d69-5ac6-85b6-398497889bdc) — used as a
+  lead only
+- >-
+  Website pages read: https://www.reebuild.com/?utm_source=google&utm_medium=cpc&utm_campaign=brand_de&utm_content=ag_brand&gad_source=1&gad_campaignid=24276857429&gbraid=0AAAABDdbh4u2i8WIIOV_WQU_1Oyva6s6a&gclid=CjwKCAjwxeHWBhBPEiwAiqtQ-TicEaJJeeIC-7z5rjugDRRSrl3Vh7aHtf8l1vcL7IBAK0yvJFszxxoCVn0QAvD_BwE,
+  https://www.reebuild.com/impressum, https://www.reebuild.com/bauunternehmen, https://www.reebuild.com/ueber-uns
+- >-
+  Website: https://www.reebuild.com/?utm_source=google&utm_medium=cpc&utm_campaign=brand_de&utm_content=ag_brand&gad_source=1&gad_campaignid=24276857429&gbraid=0AAAABDdbh4u2i8WIIOV_WQU_1Oyva6s6a&gclid=CjwKCAjwxeHWBhBPEiwAiqtQ-TicEaJJeeIC-7z5rjugDRRSrl3Vh7aHtf8l1vcL7IBAK0yvJFszxxoCVn0QAvD_BwE
+- 'Logo: the website''s apple-touch-icon'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: Wien
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://www.reebuild.com/impressum
+      snippet: >-
+        Impressum Adresse reebuild GmbH Seidlgasse 21/6 1030 Wien Seidlgasse 21/6 1030 Wien
+        Vertretungsberechtigt Alexander Kornell Firmenbuchnum
+fact_candidates:
+  location:
+  - value: Vienna
+    raw: 'City: Vienna'
+    kind: database
+    url: hubdrive://startup/a0bb2c4e-6d69-5ac6-85b6-398497889bdc
+    snippet: >-
+      haltung zu übernehmen. Industry: Construction & Real Estate Business model: B2B City:
+      Vienna Country: Austria Funding stage: Seed
+  - value: Wien
+    raw: 1030 Wien
+    kind: own_imprint
+    url: https://www.reebuild.com/impressum
+    snippet: >-
+      Impressum Adresse reebuild GmbH Seidlgasse 21/6 1030 Wien Seidlgasse 21/6 1030 Wien
+      Vertretungsberechtigt Alexander Kornell Firmenbuchnum
+source_record:
+  id: a0bb2c4e-6d69-5ac6-85b6-398497889bdc
+  name: Reebuild
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - location
+  - team
+  missing:
+  - founded
+  website_found_via: database
+  searches:
+    paid: 0
+    cached: 0
+    free: 1
+review:
+  status: draft
+  open_questions:
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Section 'Benefits & Performance' has no concrete figure — the sources gave none the model
+    could use. Add one in 'Your input' (e.g. tonnes, %, cost saving); the PowerPoint export
+    requires it.
+  - >-
+    Images: 6 candidates were extracted to data/assets/reebuild/. Pick two and enter them
+    under 'visuals' as image: assets/reebuild/<file> (in both language files).
+  - >-
+    Paid web search skipped: only 0 Tavily credits left this month; the last 250 are reserved
+    for the scouting pipeline.
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - Web search found nothing clearly about Reebuild (no paid credits).

@@ -331,3 +331,16 @@ def delete_source(source_id: str) -> bool:
     _write_document(doc)
     logger.info(f"[Sources] Deleted web source '{source_id}'")
     return True
+
+
+def delete_rss_feed(url: str) -> bool:
+    """Remove an rss_feeds entry by its URL (feeds have no id). True if removed."""
+    doc = _read_document()
+    feeds = doc.get("rss_feeds") or []
+    remaining = [f for f in feeds if (f.get("url") or "").strip() != url.strip()]
+    if len(remaining) == len(feeds):
+        return False
+    doc["rss_feeds"] = remaining
+    _write_document(doc)
+    logger.info(f"[Sources] Deleted RSS feed {url}")
+    return True

@@ -402,3 +402,23 @@ def test_drain_closes_sub_industry_only_reviews_and_strips_mixed_ones(make, db):
     # No suppression: nobody judged that value bad, the policy just keeps the stored one.
     from database.models import SuppressedMatch
     assert db.query(SuppressedMatch).filter(SuppressedMatch.master_id == rid).count() == 0
+
+
+def test_a_listing_page_as_website_does_not_create_a_copy(make, db):
+    """
+    26 Oct 2026: crawling cdtm.de, every page that mentioned Forto gave it the
+    "website" cdtm.de/startups/forto. Storage stored no website (a listing
+    site), but the matcher saw cdtm.de as Forto's domain and skipped the
+    same-name/no-website rule — so each page inserted another copy (16-23
+    each of five companies). The matcher must see the cleaned website.
+    """
+    rid, _ = make("Stage ListingSite", city="Munich", description="freight forwarder",
+                  website="https://www.cdtm.de/startups/forto",
+                  source_url="https://www.cdtm.de/startups/monzo")
+    rid2, status2 = make("Stage ListingSite",
+                         website="https://www.cdtm.de/startups/forto",
+                         source_url="https://www.cdtm.de/people/students")
+    assert rid2 == rid and status2 in ("no_op", "staged_update")
+    assert _get(db, rid).website in (None, "")
+    copies = db.query(Startup).filter(Startup.name.like("%Stage ListingSite")).count()
+    assert copies == 1

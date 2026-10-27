@@ -1,0 +1,141 @@
+# GT Hub One-Pager (English) — DRAFT, generated from Invoice Converter.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: invoice_converter.de.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: Conversion of PDF invoices into compliant e-invoices
+name: Invoice Converter
+website: https://www.invoice-converter.com
+location: Munich
+founded: n/a
+team_size: n/a
+sections:
+  loesung: >-
+    Invoice Converter is a software service that converts conventional PDF invoices into compliant
+    electronic formats such as XRechnung, UBL, or ZUGFeRD. The system uses AI extraction to
+    capture data from PDFs and validates it according to the European EN 16931 standard. The
+    process enables the creation of e-invoices without the need to replace existing ERP or
+    accounting systems.
+  mehrwerte: >-
+    The system ensures the compliance of the invoices by checking every XRechnung with the
+    reference validator of the Coordination Office for IT Standards (KoSIT) before download.
+    This guarantees compliance with current regulations for electronic invoicing.
+  usp: >-
+    The main advantage lies in the integration into existing processes, as the software acts
+    as an add-on solution and requires no replacement of the existing ERP or accounting systems.
+    Furthermore, specific formats for different countries, such as Factur-X for France or
+    UBL for Peppol countries, are supported directly.
+  zielgruppe: >-
+    The solution is aimed at small and medium-sized enterprises, freelancers, agencies, and
+    accounting teams. It specifically serves companies that must meet legal requirements for
+    electronic invoicing without fundamentally restructuring their existing IT infrastructure.
+  geschaeftsmodell: >-
+    The company generates revenue through a pay-per-use model of 5 Euro per conversion as
+    well as through various monthly subscriptions for different functional scopes.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    placeholder: 'Candidates in assets/invoice_converter/: web01.jpg, web02.jpg'
+  visual_how_it_works:
+    label: How the Solution Works
+    placeholder: 'Candidates in assets/invoice_converter/: web01.jpg, web02.jpg'
+sources:
+- >-
+  HubDrive database record: Invoice Converter (id 04c5c7f9-78bc-5c75-952e-e29737a2d7dc) —
+  used as a lead only
+- >-
+  Website pages read: https://www.invoice-converter.com/de, https://www.invoice-converter.com/de/imprint,
+  https://www.invoice-converter.com/tr/imprint
+- 'Website: https://www.invoice-converter.com'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: München
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://www.invoice-converter.com/de/imprint
+      snippet: >-
+        Astra GmbH - Geschäftsführer: Felix Graeber - Geschäftsadresse - Sternstr. 11, 80538
+        München, Deutschland - Handelsregister: Amtsgericht München, HRB 313338 - USt-IdNr.:
+        DE
+fact_candidates:
+  location:
+  - value: Munich
+    raw: 'City: Munich'
+    kind: database
+    url: hubdrive://startup/04c5c7f9-78bc-5c75-952e-e29737a2d7dc
+    snippet: >-
+      billing software. Industry: B2B SaaS & Enterprise Software Business model: B2B City:
+      Munich Country: Germany
+  - value: München
+    raw: 80538 München
+    kind: own_imprint
+    url: https://www.invoice-converter.com/de/imprint
+    snippet: >-
+      Astra GmbH - Geschäftsführer: Felix Graeber - Geschäftsadresse - Sternstr. 11, 80538
+      München, Deutschland - Handelsregister: Amtsgericht München, HRB 313338 - USt-IdNr.:
+      DE
+  - value: Munich
+    raw: 80538 Munich
+    kind: own_imprint
+    url: https://www.invoice-converter.com/tr/imprint
+    snippet: >-
+      e Aspera Ad Astra GmbH - Genel Müdür: Felix Graeber - İş Adresi - Sternstr. 11, 80538
+      Munich, Germany - Commercial register: Amtsgericht München, HRB 313338 - KDV No.: DE46
+source_record:
+  id: 04c5c7f9-78bc-5c75-952e-e29737a2d7dc
+  name: Invoice Converter
+research:
+  covered:
+  - product
+  - figures
+  - traction
+  - business_model
+  - location
+  missing:
+  - competition
+  - founded
+  - team
+  website_found_via: your input
+  searches:
+    paid: 0
+    cached: 5
+    free: 0
+review:
+  status: draft
+  open_questions:
+  - Translated automatically from the Deutsch version — read it through before use.
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Section 'Benefits & Performance' has no concrete figure — the sources gave none the model
+    could use. Add one in 'Your input' (e.g. tonnes, %, cost saving); the PowerPoint export
+    requires it.
+  - >-
+    Images: 2 candidates were extracted to data/assets/invoice_converter/. Pick two and enter
+    them under 'visuals' as image: assets/invoice_converter/<file> (in both language files).
+  - >-
+    Not found anywhere (database, website, web search): Competitors or the usual alternative.
+    Add it in 'Your input' and regenerate, or the section stays thin.
+  - Web search found nothing clearly about Invoice Converter (no paid credits).
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+logo: assets/invoice_converter/logo.png

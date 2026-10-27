@@ -1,0 +1,213 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from KONUX.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: konux.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: KI-gestützte Predictive Maintenance für Schieneninfrastrukturen
+name: KONUX
+website: https://www.konux.com
+location: München
+founded: '2014'
+team_size: k. A.
+logo: assets/konux/logo.png
+sections:
+  loesung: >-
+    KONUX kombiniert intelligente Sensorsysteme mit KI-basierten Analysen, um den Zustand
+    industrieller Anlagen in Echtzeit zu überwachen. Die Technologie ermöglicht den Übergang
+    von reaktiver Instandhaltung zu einer vorausschauenden Wartung (Predictive Maintenance).
+    Durch die Verknüpfung von IoT-Daten mit KI-Modellen können Wartungsbedarfe präzise vorhergesagt
+    und die Verfügbarkeit kritischer Infrastrukturen erhöht werden.
+  mehrwerte: >-
+    Das System ermöglicht eine effizientere Planung von Instandhaltungsmaßnahmen und verlängert
+    die Lebensdauer von Anlagen. Ein konkretes Beispiel ist die Vorhersage von Ausfallrisiken
+    bei Weichen bis zu vier Monate im Voraus, was die Entscheidungsfindung für Wartungsteams
+    beschleunigt.
+  usp: >-
+    Im Gegensatz zu isolierten Werkzeugen bietet KONUX eine integrierte Plattform, die Sensorik,
+    Datenfusion und KI-Analytik vereint. Besonders im Schienenbereich nutzt das Unternehmen
+    die Ähnlichkeit globaler Schienennetze, um KI-Modelle für die Zustandsbestimmung kritischer
+    Komponenten wie Schienenverschüß und Weichen zu trainieren.
+  zielgruppe: >-
+    Die primäre Zielgruppe sind Betreiber von Schieneninfrastrukturen und Unternehmen im Bereich
+    Manufacturing & Industry 4.0. Die Technologie wird bereits von Branchenführern sowie Partnern
+    wie Salix und Smart motors eingesetzt.
+  geschaeftsmodell: >-
+    KONUX agiert als B2B-Unternehmen und bietet KI-gestützte Softwarelösungen (SaaS) für die
+    Überwachung und Wartung industrieller Anlagen an.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: >-
+      Candidates in assets/konux/: web01.jpg, web02.jpg, web03.jpg, web04.jpg, web05.jpg,
+      web06.jpg
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: >-
+      Candidates in assets/konux/: web01.jpg, web02.jpg, web03.jpg, web04.jpg, web05.jpg,
+      web06.jpg
+sources:
+- >-
+  HubDrive database record: KONUX (id d48c84ca-8997-5ce0-ab8c-e7424aa99f44) — used as a lead
+  only
+- >-
+  Website pages read: https://konux.com/, https://konux.com/imprint/, https://konux.com/careers-page/,
+  https://konux.com/company/, https://konux.com/company/partnership/
+- 'Website: https://www.konux.com'
+- 'Logo: the website''s apple-touch-icon'
+- 'Web search: https://en.wikipedia.org/wiki/Konux'
+- 'Web search: https://www.unternehmertum.de/start-ups/konux'
+- >-
+  Web search: https://www.deutschebahn.com/en/Digitalization/startups/db_startups/weichen-6935276
+facts:
+  team_size:
+    value: null
+    reason: weak
+    conflict: false
+    source:
+      kind: database
+      url: hubdrive://startup/d48c84ca-8997-5ce0-ab8c-e7424aa99f44
+      snippet: >-
+        Manufacturing & Industry 4.0 Business model: B2B City: Munich Country: Germany Employees:
+        500+
+  founded:
+    value: '2014'
+    reason: agreed
+    conflict: false
+    source:
+      kind: news
+      url: https://en.wikipedia.org/wiki/Konux
+      snippet: >-
+        lo Alto, California, as an American corporation (Inc.). History [edit]KONUX was founded
+        in 2014 by Andreas Loy (previously Kunze), Dennis Humhal, Vlad Lata, and Maximilian
+        Has
+  location:
+    value: München
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://konux.com/imprint/
+      snippet: >-
+        presented by the managing directors: Johanna Leisch, Shlomi Hagai Flößergasse 2 81369
+        Munich Germany Phone: +49 89 18955010 E-Mail: [email protected] Registration court:
+        Am
+fact_candidates:
+  team_size:
+  - value: 500+
+    raw: 'Employees: 500+'
+    kind: database
+    url: hubdrive://startup/d48c84ca-8997-5ce0-ab8c-e7424aa99f44
+    snippet: >-
+      Manufacturing & Industry 4.0 Business model: B2B City: Munich Country: Germany Employees:
+      500+
+    low: 500.0
+  founded:
+  - value: '2014'
+    raw: founded in 2014
+    kind: news
+    url: https://en.wikipedia.org/wiki/Konux
+    snippet: >-
+      lo Alto, California, as an American corporation (Inc.). History [edit]KONUX was founded
+      in 2014 by Andreas Loy (previously Kunze), Dennis Humhal, Vlad Lata, and Maximilian
+      Has
+    low: 2014.0
+    high: 2014.0
+  - value: '2014'
+    raw: 2014 gegründet
+    kind: news
+    url: https://www.unternehmertum.de/start-ups/konux
+    snippet: >-
+      dreas Kunze, Dennis Humhal, Maximilian Hasler und Vlad Lata haben KONUX im März 2014
+      gegründet. Sie hatten zunächst ein System aus Sensorik und KI entwickelt und überlegten,
+    low: 2014.0
+    high: 2014.0
+  - value: '2014'
+    raw: founded in 2014
+    kind: news
+    url: >-
+      https://www.deutschebahn.com/en/Digitalization/startups/db_startups/weichen-6935276
+    snippet: >-
+      KONUX - Deutsche Bahn. KONUX was founded in 2014 and has its roots in the Technical
+      University of Munich. The company is now exp
+    low: 2014.0
+    high: 2014.0
+  location:
+  - value: Munich
+    raw: 'City: Munich'
+    kind: database
+    url: hubdrive://startup/d48c84ca-8997-5ce0-ab8c-e7424aa99f44
+    snippet: >-
+      me asset monitoring. Industry: Manufacturing & Industry 4.0 Business model: B2B City:
+      Munich Country: Germany Employees: 500+
+  - value: Munich
+    raw: 81369 Munich
+    kind: own_imprint
+    url: https://konux.com/imprint/
+    snippet: >-
+      presented by the managing directors: Johanna Leisch, Shlomi Hagai Flößergasse 2 81369
+      Munich Germany Phone: +49 89 18955010 E-Mail: [email protected] Registration court:
+      Am
+  - value: Munich
+    raw: headquartered in Munich
+    kind: news
+    url: https://en.wikipedia.org/wiki/Konux
+    snippet: >-
+      lised as KONUX) is a German AI/IoT (Internet of Things) company. The company is headquartered
+      in Munich, Germany, … Konux KONUX GmbH | ---| Products | KONUX Predictive Maintenance
+      Sys
+  funding_total:
+  - value: USD 130M
+    raw: raised a total of over US$130 million
+    kind: news
+    url: https://en.wikipedia.org/wiki/Konux
+    snippet: >-
+      m New Enterprise Associates (NEA). In three further financing rounds, KONUX has raised
+      a total of over US$130 million to date.[3][4] Later investors included MIG-Funds, and
+      Athos, the family office
+    low: 130000000.0
+    high: 130000000.0
+source_record:
+  id: d48c84ca-8997-5ce0-ab8c-e7424aa99f44
+  name: KONUX
+research:
+  covered:
+  - product
+  - figures
+  - traction
+  - business_model
+  - founded
+  - location
+  missing:
+  - competition
+  - team
+  website_found_via: database
+  searches:
+    paid: 0
+    cached: 0
+    free: 4
+review:
+  status: draft
+  open_questions:
+  - >-
+    Team size: only the HubDrive database record, startup says '500+' — too unreliable to
+    print on its own. If it is right, enter it in the 'Team size' field.
+  - >-
+    Section 'Benefits & Performance' has no concrete figure — the sources gave none the model
+    could use. Add one in 'Your input' (e.g. tonnes, %, cost saving); the PowerPoint export
+    requires it.
+  - >-
+    Images: 6 candidates were extracted to data/assets/konux/. Pick two and enter them under
+    'visuals' as image: assets/konux/<file> (in both language files).
+  - >-
+    Not found anywhere (database, website, web search): Competitors or the usual alternative.
+    Add it in 'Your input' and regenerate, or the section stays thin.
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - >-
+    Web search added 3 third-party source(s) (no paid credits). Facts from them come from
+    third parties — check them against the links under 'sources'.

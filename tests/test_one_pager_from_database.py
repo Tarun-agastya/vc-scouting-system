@@ -332,3 +332,38 @@ def test_a_bad_website_stops_the_batch_before_anything_is_saved(monkeypatch):
         asyncio.run(route.create_from_database(body))
     asyncio.set_event_loop(asyncio.new_event_loop())
     assert e.value.status_code == 422 and saved == []
+
+
+# ── website identity: umlauts and bare domains (Oct 2026: Thüga, Invoice Converter) ──
+
+@pytest.mark.parametrize("url,name,ok", [
+    ("https://www.thuega.de", "Thüga", True),          # German transliteration ü -> ue
+    ("https://thuga.de", "Thüga", True),               # plain unicode folding still works
+    ("https://www.muellerbau.de", "Müllerbau GmbH", True),
+    ("https://www.kontext.com", "Thüga", False),
+    ("Invoice-Converter.com", "Invoice Converter", True),
+])
+def test_official_domain_handles_umlauts(url, name, ok):
+    assert sitereader.is_official_domain(url, name) is ok
+
+
+def test_a_website_without_scheme_becomes_a_full_url(monkeypatch):
+    monkeypatch.setattr(research.sitereader, "read_site", lambda url: research.sitereader.SiteRead(url=url))
+    monkeypatch.setattr(research.sitereader, "read_article", lambda url: None)
+    res = research.run({"id": "x", "name": "Invoice Converter", "website": "Invoice-Converter.com"},
+                       allow_web=False, log=lambda m: None)
+    assert res.website == "https://Invoice-Converter.com"
+
+
+def test_a_slow_or_refusing_page_never_holds_the_run(monkeypatch):
+    """bbi-online.org answered 503 + Retry-After and held Syniotec's run 12 hours."""
+    import httpx
+    calls = []
+
+    def fake_get(url, **kw):
+        calls.append(kw.get("timeout"))
+        return httpx.Response(503, headers={"Retry-After": "43200"}, text="busy",
+                              request=httpx.Request("GET", url))
+    monkeypatch.setattr(httpx, "get", fake_get)
+    assert ws._fetch("https://www.bbi-online.org/x") == ""
+    assert calls == [ws.FETCH_TIMEOUT_S]          # one bounded attempt, no retry loop

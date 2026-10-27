@@ -1,0 +1,162 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from Syniotec.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: syniotec.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Software- und Telematiklösungen zur Baustellendigitalisierung
+name: Syniotec
+website: https://www.syniotec.de
+location: Bremen
+founded: '2018'
+team_size: k. A.
+logo: assets/syniotec/logo.png
+sections:
+  loesung: >-
+    Syniotec entwickelt spezialisierte Software- und Telematiklösungen für die Baubranche,
+    um die Verwaltung von Projekten, Ausrüstung und Personal zu digitalisieren. Die Plattform
+    Smart Asset Manager (SAM) ermöglicht die Echtzeit-Überwachung von Maschinen sowie die
+    Koordination von Personal und Aufgaben. Ergänzend bietet das System Rental Asset Manager
+    (RAM) eine spezifische Lösung für die Verwaltung und Überwachung von Baumaschinenvermietungen.
+  mehrwerte: >-
+    Die Lösungen steigern die Effizienz und Transparenz in Bauprojekten durch die Auswertung
+    von Echtzeitdaten und umfassenden Analysen. Das Unternehmen nutzt Daten von 50.000 Maschinen
+    in Regionen wie Deutschland, Österreich, der Schweiz und Lettland, um die Auslastung von
+    Geräten zu optimieren und Stillstandszeiten zu reduzieren.
+  usp: >-
+    Syniotec kombiniert Software und IoT-Technologien von einem Anbieter, was eine nahtlose
+    Integration ermöglicht. Im Gegensatz zu rein manuellen Prozessen bietet die Plattform
+    Funktionen wie Geofencing, Diebstahlschutz und KI-gestützte Übergabeprotokolle, um die
+    Sicherheit und Produktivität auf Baustellen zu erhöhen.
+  zielgruppe: >-
+    Die Zielgruppe umfasst Bauunternehmen sowie Vermieter und Händler von Baumaschinen. Die
+    Praxistauglichkeit wird durch die Zusammenarbeit mit über 150 Unternehmen und Partnern
+    sowie durch Referenzen von Partnern wie der Hoch Baumaschinen GmbH und der Mittelweser
+    Tiefbau GmbH belegt.
+  geschaeftsmodell: >-
+    Das Unternehmen verfolgt ein B2B-Modell und verkauft Softwarelösungen sowie dazugehörige
+    Telematik- und IoT-Hardware an Unternehmen in der Baubranche.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: No images could be extracted — please add them to assets/syniotec/ by hand
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: No images could be extracted — please add them to assets/syniotec/ by hand
+sources:
+- >-
+  HubDrive database record: Syniotec (id f41ca165-2171-5ef7-8ef4-0ab59cc6bee4) — used as a
+  lead only
+- 'Source article: https://startupsucht.com/startup-liste-verzeichnis-bremen'
+- >-
+  Website pages read: https://syniotec.com/de/, https://syniotec.com/de/impressum/, https://syniotec.com/de/produkte/software-bauunternehmen/,
+  https://syniotec.com/de/produkte/software-bauunternehmen/digitale-bauprojekte/, https://syniotec.com/de/produkte/software-bauunternehmen/equipment-baustelle/,
+  https://syniotec.com/de/produkte/software-bauunternehmen/personalmanagement-baustelle/,
+  https://syniotec.com/de/produkte/software-bauunternehmen/disposition-baustelle/
+- 'Website: https://www.syniotec.de'
+- 'Logo: the website''s apple-touch-icon'
+- 'Web search: https://www.facebook.com/syniotec/'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: '2018'
+    reason: single
+    conflict: false
+    source:
+      kind: database
+      url: hubdrive://startup/f41ca165-2171-5ef7-8ef4-0ab59cc6bee4
+      snippet: >-
+        ess model: B2B City: Bremen Country: Germany Address: Am Wall 146, 28195 Bremen Founded:
+        2018 Employees: 51-200
+  location:
+    value: Bremen
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://syniotec.com/de/impressum/
+      snippet: >-
+        syniotec GmbH Am Wall 146, 28195 Bremen, Deutschland Geschäftsführung: Rezi Chikviladze,
+        Arne Stehnken info@syniotec.co
+fact_candidates:
+  founded:
+  - value: '2018'
+    raw: 'Founded: 2018'
+    kind: database
+    url: hubdrive://startup/f41ca165-2171-5ef7-8ef4-0ab59cc6bee4
+    snippet: >-
+      ess model: B2B City: Bremen Country: Germany Address: Am Wall 146, 28195 Bremen Founded:
+      2018 Employees: 51-200
+    low: 2018.0
+    high: 2018.0
+  location:
+  - value: Bremen
+    raw: 'City: Bremen'
+    kind: database
+    url: hubdrive://startup/f41ca165-2171-5ef7-8ef4-0ab59cc6bee4
+    snippet: >-
+      and tool organization. Industry: Construction & Real Estate Business model: B2B City:
+      Bremen Country: Germany Address: Am Wall 146, 28195 Bremen Founded: 2018 Employees:
+      51
+  - value: Bremen
+    raw: 28195 Bremen
+    kind: own_imprint
+    url: https://syniotec.com/de/impressum/
+    snippet: >-
+      syniotec GmbH Am Wall 146, 28195 Bremen, Deutschland Geschäftsführung: Rezi Chikviladze,
+      Arne Stehnken info@syniotec.co
+sources_rejected:
+- url: https://www.bbi-online.org/top-dienstleister/syniotec-gmbh.html
+  reason: >-
+    names the company but none of its identity anchors (domain syniotec.de; cities bremen;
+    words blick, deine, digital, effizie, equipme, geräte, maschin, optimie) — probably another
+    company with the same name, or a listing
+- url: https://bouncewatch.com/alternatives/syniotec
+  reason: >-
+    names the company but none of its identity anchors (domain syniotec.de; cities bremen;
+    words blick, deine, digital, effizie, equipme, geräte, maschin, optimie) — probably another
+    company with the same name, or a listing
+source_record:
+  id: f41ca165-2171-5ef7-8ef4-0ab59cc6bee4
+  name: Syniotec
+research:
+  covered:
+  - product
+  - competition
+  - traction
+  - business_model
+  - founded
+  - location
+  - team
+  missing:
+  - figures
+  website_found_via: database
+  searches:
+    paid: 0
+    cached: 1
+    free: 3
+review:
+  status: draft
+  open_questions:
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded '2018' rests only on the HubDrive database record, startup — check it before
+    export.
+  - >-
+    Section 'Benefits & Performance': '50.000' comes only from the HubDrive database record
+    (third-party). Check before export.
+  - No usable images were found on the website — please add two by hand.
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - >-
+    Web search added 1 third-party source(s) (no paid credits). Facts from them come from
+    third parties — check them against the links under 'sources'.

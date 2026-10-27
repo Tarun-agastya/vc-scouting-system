@@ -8,6 +8,7 @@
 
 import { api, fmt, esc } from "../api.js";
 import { toast, confirmAction, poll } from "../router.js";
+import { wireSelection, clearOnEscape, downloadCsv, nameList } from "../selection.js";
 
 const SOURCE_TYPES = ["university_hub", "incubator", "accelerator", "startup_network", "intelligence_platform"];
 const PRIORITIES = ["HIGH", "MEDIUM", "LOW"];
@@ -82,6 +83,10 @@ export default {
     let taxonomy = null;    // {industries: [...], tech_clusters: {industry: [...]}}
     let profiles = [];      // Phase R-2: what the structural inspector learned per source
     let stopBatchPoll = null;
+    // 27 Oct 2026: the common list tools — a filter box across every table,
+    // ticked rows with a bulk toolbar, CSV export. Kept across re-renders.
+    let filterText = "";
+    const picked = { web: new Set(), rss: new Set(), theme: new Set() };
 
     el.innerHTML = `<div class="stack">
       <div class="skeleton" style="height:200px"></div>
@@ -121,8 +126,25 @@ export default {
     }
 
     function render() {
+      const match = (...parts) => !filterText || parts.join(" ").toLowerCase().includes(filterText.toLowerCase());
+      const webRows = data.web_sources.filter((s) => match(s.source_name, s.primary_url, s.source_type, s.location));
+      const rssRows = data.rss_feeds.filter((f) => match(f.name, f.url, f.region, f.type));
+      const themeRows = theses.filter((t) => match(t.name, t.summary, t.kind));
+      const bulkBar = (kind, n, extra = "") => n ? `
+        <div class="row wrap" style="gap:10px;align-items:center;padding:8px 10px;margin-bottom:8px;background:var(--surface-2);border-radius:var(--radius-sm)">
+          <strong style="font-size:12.5px">${n} selected</strong>${extra}
+          <button class="btn btn--danger btn--sm" data-bulk-del="${kind}">🗑 Delete selected</button>
+          <span class="grow"></span>
+          <button class="btn btn--ghost btn--sm" data-bulk-clear="${kind}">Clear (Esc)</button>
+        </div>` : "";
       el.innerHTML = `
         <div class="stack">
+          <div class="card row wrap" style="gap:10px;align-items:center">
+            <input class="input" id="src-filter" placeholder="Filter themes, sources and feeds…" style="max-width:320px" value="${esc(filterText)}">
+            <span class="dim" style="font-size:12px">${filterText ? `${themeRows.length + webRows.length + rssRows.length} matches` : "Tick rows to delete several at once · Shift+click selects a range"}</span>
+            <span class="grow"></span>
+            <button class="btn btn--ghost btn--sm" id="src-export">⬇ Export CSV</button>
+          </div>
           <div class="card">
             <div class="card__head">
               <span class="card__title">Scouting themes</span>
@@ -130,12 +152,14 @@ export default {
               <button class="btn btn--primary btn--sm" id="add-theme-btn" style="margin-left:auto">+ Add theme</button>
             </div>
             <div id="add-theme-form"></div>
-            <div class="table-wrap">
+            ${bulkBar("theme", picked.theme.size)}
+            <div class="table-wrap" data-table="theme">
               <table class="table">
-                <thead><tr><th>Name</th><th>Kind</th><th>Summary</th><th></th></tr></thead>
+                <thead><tr><th style="width:28px"><input type="checkbox" class="select-all" title="Every deletable theme"></th><th>Name</th><th>Kind</th><th>Summary</th><th></th></tr></thead>
                 <tbody>
-                  ${theses.map((t) => `
+                  ${themeRows.map((t) => `
                     <tr>
+                      <td>${t.kind === "adhoc" ? `<input type="checkbox" class="row-select" data-id="${esc(t.id)}">` : ""}</td>
                       <td><strong>${esc(t.name)}</strong></td>
                       <td><span class="chip ${t.kind === "stakeholder" ? "chip--brand" : ""}">${esc(t.kind)}</span></td>
                       <td class="dim truncate" style="max-width:420px" title="${esc(t.summary)}">${esc(t.summary)}</td>
@@ -157,17 +181,19 @@ export default {
             </div>
             <div id="batch-profile-status"></div>
             <div id="add-web-form"></div>
-            <div class="table-wrap">
+            ${bulkBar("web", picked.web.size)}
+            <div class="table-wrap" data-table="web">
               <table class="table">
-                <thead><tr><th>Name</th><th>Type</th><th>Location</th><th>Priority</th><th>Last run</th>
+                <thead><tr><th style="width:28px"><input type="checkbox" class="select-all"></th><th>Name</th><th>Type</th><th>Location</th><th>Priority</th><th>Last run</th>
                   <th title="Phase R-2: what the structural inspector detected on this source's entry page">Shape</th>
                   <th title="Extracted vs. structurally-expected, once Phase R-5's recall audit has run">Recall</th>
                   <th></th></tr></thead>
                 <tbody>
-                  ${data.web_sources.map((s) => {
+                  ${webRows.map((s) => {
                     const profile = entryProfileFor(profiles, s.primary_url);
                     return `
                     <tr>
+                      <td><input type="checkbox" class="row-select" data-id="${esc(s.source_id)}"></td>
                       <td><strong>${esc(s.source_name)}</strong><br>
                         <a href="${esc(s.primary_url)}" target="_blank" rel="noopener" class="dim truncate" style="font-size:11px">${esc(s.primary_url)}</a></td>
                       <td class="dim">${esc(s.source_type.replace(/_/g, " "))}</td>
@@ -195,16 +221,19 @@ export default {
               <button class="btn btn--primary btn--sm" id="add-rss-btn" style="margin-left:auto">+ Add RSS feed</button>
             </div>
             <div id="add-rss-form"></div>
-            <div class="table-wrap">
+            ${bulkBar("rss", picked.rss.size)}
+            <div class="table-wrap" data-table="rss">
               <table class="table">
-                <thead><tr><th>Name</th><th>URL</th><th>Region</th><th>Type</th></tr></thead>
+                <thead><tr><th style="width:28px"><input type="checkbox" class="select-all"></th><th>Name</th><th>URL</th><th>Region</th><th>Type</th><th></th></tr></thead>
                 <tbody>
-                  ${data.rss_feeds.map((f) => `
+                  ${rssRows.map((f) => `
                     <tr>
+                      <td><input type="checkbox" class="row-select" data-id="${esc(f.url)}"></td>
                       <td><strong>${esc(f.name)}</strong></td>
                       <td class="dim truncate" style="max-width:280px">${esc(f.url)}</td>
                       <td class="dim">${esc(f.region)}</td>
                       <td class="dim">${esc(f.type)}</td>
+                      <td class="row" style="justify-content:flex-end"><button class="btn btn--sm btn--danger" data-del-rss="${esc(f.url)}">Delete</button></td>
                     </tr>`).join("")}
                 </tbody>
               </table>
@@ -373,6 +402,72 @@ export default {
         } catch (err) { toast(`Couldn't remove theme: ${err.message}`, "error"); }
       }));
 
+      /* ── Filter, selection, bulk delete, export (27 Oct 2026) ─────────── */
+      const filterInput = el.querySelector("#src-filter");
+      filterInput.addEventListener("input", () => {
+        filterText = filterInput.value;
+        const pos = filterInput.selectionStart;
+        render();
+        const again = el.querySelector("#src-filter");
+        again.focus();
+        again.setSelectionRange(pos, pos);
+      });
+      const rowsOf = { theme: themeRows.filter((t) => t.kind === "adhoc").map((t) => t.id),
+                       web: webRows.map((s) => s.source_id), rss: rssRows.map((f) => f.url) };
+      for (const kind of ["theme", "web", "rss"]) {
+        const box = el.querySelector(`[data-table="${kind}"]`);
+        if (box) wireSelection(box, { ids: rowsOf[kind], selected: picked[kind], onChange: render });
+      }
+      const label = {
+        theme: (id) => theses.find((t) => t.id === id)?.name || id,
+        web: (id) => data.web_sources.find((s) => s.source_id === id)?.source_name || id,
+        rss: (url) => data.rss_feeds.find((f) => f.url === url)?.name || url,
+      };
+      const remover = { theme: api.deleteThesis, web: api.deleteWebSource, rss: api.deleteRssFeed };
+      const noun = { theme: "theme", web: "web source", rss: "RSS feed" };
+      el.querySelectorAll("[data-bulk-del]").forEach((btn) => btn.addEventListener("click", async () => {
+        const kind = btn.dataset.bulkDel;
+        const ids = [...picked[kind]];
+        if (!confirmAction(`Delete ${ids.length} ${noun[kind]}${ids.length === 1 ? "" : "s"}?\n\n${nameList(ids.map(label[kind]))}`)) return;
+        btn.disabled = true;
+        let ok = 0;
+        const failed = [];
+        for (const id of ids) {
+          try { await remover[kind](id); ok += 1; picked[kind].delete(id); }
+          catch (err) { failed.push(`${label[kind](id)}: ${err.message}`); }
+        }
+        toast(`Deleted ${ok} ${noun[kind]}${ok === 1 ? "" : "s"}${failed.length ? ` · ${failed.length} failed` : ""}`,
+              failed.length ? "error" : "ok");
+        if (failed.length) console.warn("[Sources] bulk delete failures:", failed);
+        load();
+      }));
+      el.querySelectorAll("[data-bulk-clear]").forEach((btn) => btn.addEventListener("click", () => {
+        picked[btn.dataset.bulkClear].clear();
+        render();
+      }));
+      el.querySelector("#src-export").addEventListener("click", () => {
+        const rows = [
+          ...themeRows.map((t) => ({ section: "Theme", name: t.name, url: "", kind: t.kind, where: "", note: t.summary })),
+          ...webRows.map((s) => ({ section: "Web source", name: s.source_name, url: s.primary_url,
+                                    kind: s.source_type, where: s.location, note: s.priority })),
+          ...rssRows.map((f) => ({ section: "RSS feed", name: f.name, url: f.url, kind: f.type, where: f.region, note: "" })),
+        ];
+        downloadCsv(`hubdrive-sources-${new Date().toISOString().slice(0, 10)}.csv`, [
+          { label: "Section", get: (r) => r.section }, { label: "Name", get: (r) => r.name },
+          { label: "URL", get: (r) => r.url }, { label: "Type", get: (r) => r.kind },
+          { label: "Region", get: (r) => r.where }, { label: "Priority / summary", get: (r) => r.note },
+        ], rows);
+      });
+      el.querySelectorAll("[data-del-rss]").forEach((btn) => btn.addEventListener("click", async () => {
+        const name = label.rss(btn.dataset.delRss);
+        if (!confirmAction(`Remove the RSS feed "${name}"?`)) return;
+        try {
+          await api.deleteRssFeed(btn.dataset.delRss);
+          toast(`Removed "${name}"`);
+          load();
+        } catch (err) { toast(`Couldn't remove feed: ${err.message}`, "error"); }
+      }));
+
       /* ── Run now / delete ────────────────────────────────────────────── */
       el.querySelectorAll("[data-run]").forEach((btn) => btn.addEventListener("click", async () => {
         btn.disabled = true;
@@ -475,6 +570,9 @@ export default {
     // away mid-batch doesn't leak a timer (the batch itself keeps running
     // server-side; only the UI's poll stops).
     load();
-    return () => { stopBatchPoll?.(); };
+    const stopEsc = clearOnEscape({ get size() { return picked.web.size + picked.rss.size + picked.theme.size; },
+                                    clear() { Object.values(picked).forEach((set) => set.clear()); } },
+                                  () => render());
+    return () => { stopBatchPoll?.(); stopEsc(); };
   },
 };

@@ -29,6 +29,12 @@ def env(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(ws, "_tavily", lambda q, exclude=None: calls.append((q, exclude)) or [HIT, OTHER, OWN])
     monkeypatch.setattr(ws, "tavily_balance", lambda: {"used": 100, "limit": 1000, "left": 900})
+    # Exa and Serper off unless a test turns them on — the real keys are in .env.
+    monkeypatch.setattr(ws, "_exa_key", lambda: "")
+    monkeypatch.setattr(ws, "_serper_key", lambda: "")
+    monkeypatch.setattr(ws, "_exa", lambda q, exclude=None: pytest.fail("Exa called"))
+    monkeypatch.setattr(ws, "_serper", lambda q, exclude=None: pytest.fail("Serper called"))
+    monkeypatch.setattr(ws, "serper_balance", lambda: None)
     return calls
 
 
@@ -100,3 +106,89 @@ def test_search_never_raises_when_everything_is_down(env, monkeypatch):
     monkeypatch.setattr(ws, "_tavily", lambda q, exclude=None: None)
     rep = ws.search_company("Acme Robotics")
     assert rep.results == [] and rep.text == "" and rep.paid == 0
+
+
+# ── Exa and Serper ───────────────────────────────────────────────────────────
+
+@pytest.fixture
+def chain(env, monkeypatch):
+    """All three paid providers configured; each call recorded by name."""
+    order = []
+    monkeypatch.setattr(ws, "_exa_key", lambda: "e")
+    monkeypatch.setattr(ws, "_serper_key", lambda: "s")
+    monkeypatch.setattr(ws, "serper_balance", lambda: 2400)
+    monkeypatch.setattr(ws, "_exa", lambda q, exclude=None: order.append("exa") or [HIT])
+    monkeypatch.setattr(ws, "_tavily", lambda q, exclude=None: order.append("tavily") or [HIT])
+    monkeypatch.setattr(ws, "_serper", lambda q, exclude=None: order.append("serper") or [HIT])
+    return order
+
+
+def test_exa_is_tried_first_and_charged_in_dollars(chain):
+    rep = ws.search_company("Acme Robotics")
+    assert chain == ["exa"] * ws.MAX_SEARCHES_PER_DRAFT and rep.paid == ws.MAX_SEARCHES_PER_DRAFT
+    assert ws.exa_used_this_month() == pytest.approx(ws.EXA_COST_USD * rep.paid)
+    assert ws.used_this_month() == 0, "Exa spend must not count against Tavily"
+
+
+def test_a_failed_exa_call_falls_through_to_tavily(chain, monkeypatch):
+    monkeypatch.setattr(ws, "_exa", lambda q, exclude=None: chain.append("exa") or None)
+    rep = ws.search_company("Acme Robotics")
+    assert chain[:2] == ["exa", "tavily"] and rep.paid == ws.MAX_SEARCHES_PER_DRAFT
+    assert ws.exa_used_this_month() == 0 and ws.used_this_month() == rep.paid
+
+
+def test_exa_monthly_budget_stops_exa(chain, monkeypatch):
+    monkeypatch.setattr(ws, "exa_used_this_month", lambda: ws.EXA_MONTHLY_USD)
+    ws.search_company("Acme Robotics")
+    assert "exa" not in chain and chain[0] == "tavily"
+
+
+def test_serper_is_last_and_keeps_the_pipeline_reserve(chain, monkeypatch):
+    monkeypatch.setattr(ws, "_exa", lambda q, exclude=None: None)
+    monkeypatch.setattr(ws, "_tavily", lambda q, exclude=None: None)
+    rep = ws.search_company("Acme Robotics")
+    assert chain == ["serper"] * ws.MAX_SEARCHES_PER_DRAFT
+    assert ws.serper_used_this_month() == rep.paid
+
+    chain.clear()
+    monkeypatch.setattr(ws, "serper_balance", lambda: ws.SERPER_RESERVE)
+    rep = ws.search(name="Acme Robotics", queries=["Acme Robotics team"])
+    assert chain == [] and any("Serper" in n and "reserved" in n for n in rep.notes)
+
+
+def test_unknown_serper_balance_means_no_serper(chain, monkeypatch):
+    monkeypatch.setattr(ws, "_exa", lambda q, exclude=None: None)
+    monkeypatch.setattr(ws, "_tavily", lambda q, exclude=None: None)
+    monkeypatch.setattr(ws, "serper_balance", lambda: None)
+    rep = ws.search_company("Acme Robotics")
+    assert chain == [] and rep.paid == 0
+
+
+def test_the_per_draft_limit_counts_every_provider(chain, monkeypatch):
+    monkeypatch.setattr(ws, "_exa", lambda q, exclude=None: chain.append("exa") or None)
+    rep = ws.search("Acme Robotics", ["a", "b", "c", "d"], max_paid=2)
+    assert rep.paid == 2 and chain.count("tavily") == 2
+
+
+def test_exa_and_serper_results_are_mapped_to_the_common_shape(monkeypatch):
+    class R:
+        def __init__(self, data): self._d = data
+        def raise_for_status(self): pass
+        def json(self): return self._d
+    import httpx
+    monkeypatch.setattr(ws, "_exa_key", lambda: "e")
+    monkeypatch.setattr(ws, "_serper_key", lambda: "s")
+    sent = {}
+    def post(url, **kw):
+        sent[url] = kw["json"]
+        if "exa" in url:
+            return R({"results": [{"url": "https://a.de", "title": "A", "highlights": ["Acme  raised", "2M"],
+                                   "publishedDate": "2025-03-01T00:00:00.000Z"}, {"title": "no url"}]})
+        return R({"organic": [{"link": "https://b.de", "title": "B", "snippet": "Acme", "date": "Mar 1, 2025"}]})
+    monkeypatch.setattr(httpx, "post", post)
+    assert ws._exa("q", exclude="acme.de") == [
+        {"title": "A", "url": "https://a.de", "snippet": "Acme raised 2M", "published_date": "2025-03-01"}]
+    assert sent[ws.EXA_SEARCH]["excludeDomains"] == ["acme.de"]
+    assert ws._serper("q", exclude="acme.de") == [
+        {"title": "B", "url": "https://b.de", "snippet": "Acme", "published_date": "Mar 1, 2025"}]
+    assert sent[ws.SERPER_SEARCH]["q"] == "q -site:acme.de"

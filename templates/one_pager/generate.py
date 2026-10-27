@@ -349,7 +349,7 @@ def build_yaml(*, name, slug, drafted, deck_obj, images, url, url_ok, llm_note, 
     if web is not None:
         for u in web.urls:
             sources.append(f"Web search: {u}")
-        spent = (f"{web.paid} Tavily credit{'s' if web.paid != 1 else ''}" if web.paid else "no paid credits")
+        spent = (f"{web.paid} paid search{'es' if web.paid != 1 else ''}" if web.paid else "no paid credits")
         if web.results:
             open_questions.append(
                 f"Web search added {len(web.results)} third-party source(s) ({spent}). Facts "
@@ -492,7 +492,7 @@ def main() -> int:
     ap.add_argument("--no-llm", action="store_true", help="skip drafting; extract deck + images only")
     ap.add_argument("--no-web-search", action="store_true", help="don't search the web at all")
     ap.add_argument("--no-paid-search", action="store_true",
-                    help="search only free/cached sources; never spend Tavily credits")
+                    help="search only free/cached sources; never spend paid search credits")
     ap.add_argument("--force", action="store_true", help="overwrite existing drafts")
     # Your own input. Each beats every source and is kept on regeneration.
     ap.add_argument("--location", default=None, help="the startup's location, as it should appear")
@@ -612,7 +612,7 @@ def main() -> int:
             anchors = identity.build(args.name, real_site, [d.full_text] + [t for _, t in site_pages], [],
                                      [""] + [u for u, _ in site_pages])
             rejected = websearch.apply_identity(web, args.name, anchors)
-            how = f"{web.cached} cached, {web.free} free, {web.paid} paid (Tavily)"
+            how = f"{web.cached} cached, {web.free} free, {web.paid} paid (Exa/Tavily/Serper)"
             print(f"✓ Web search: {len(web.results)} relevant results — {how}")
             for n in web.notes:
                 print(f"! {n}")
@@ -633,7 +633,7 @@ def main() -> int:
         images = sitereader.save_site_images(res.site.image_urls, ASSETS_DIR / slug) if url_ok else []
         print(f"✓ Images from the website: {len(images)} to data/assets/{slug}/")
         if web:
-            how = f"{web.cached} cached, {web.free} free, {web.paid} paid (Tavily)"
+            how = f"{web.cached} cached, {web.free} free, {web.paid} paid (Exa/Tavily/Serper)"
             print(f"✓ Web search: {len(web.results)} relevant results — {how}")
         missing = ", ".join(research._label(k) for k in res.missing) or "nothing"
         print(f"• Still missing after research: {missing}")

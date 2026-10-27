@@ -19,6 +19,7 @@
 
 import { api, fmt, esc } from "../api.js";
 import { poll, toast, confirmAction } from "../router.js";
+import { downloadCsv } from "../selection.js";
 
 const METRIC_LABELS = [
   ["pages_crawled", "Pages crawled"],
@@ -377,7 +378,8 @@ export default {
       histCard.style.marginTop = "var(--gap)";
       const rows = status.history || [];
       histCard.innerHTML = `
-        <div class="card__head"><span class="card__title">Recent runs</span></div>
+        <div class="card__head"><span class="card__title">Recent runs</span>
+          ${rows.length ? `<button class="btn btn--ghost btn--sm" id="runs-export" style="margin-left:auto">⬇ Export CSV</button>` : ""}</div>
         ${rows.length ? `
           <div class="table-wrap">
             <table class="table">
@@ -412,6 +414,13 @@ export default {
             </table>
           </div>` : `<div class="empty" style="padding:16px">No runs yet</div>`}`;
       statusRegion.appendChild(histCard);
+      histCard.querySelector("#runs-export")?.addEventListener("click", () => downloadCsv(
+        `hubdrive-runs-${new Date().toISOString().slice(0, 10)}.csv`, [
+          { label: "Source", get: (r) => r.source }, { label: "Kind", get: (r) => r.kind },
+          { label: "Status", get: (r) => r.status }, { label: "Started", get: (r) => r.started_at },
+          { label: "Ended", get: (r) => r.ended_at }, { label: "Error", get: (r) => r.error },
+          { label: "Metrics", get: (r) => JSON.stringify(r.metrics || {}) },
+        ], rows));
     }
 
     // 2s while something is actually running — the live counters are the whole

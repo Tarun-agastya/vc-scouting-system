@@ -1,9 +1,15 @@
 /* ══════════════════════════════════════════════════════════════════════════
    SCOUT — ⌘K command palette
-   Jump to any page or run a common action without touching the mouse.
+   Jump to any page or run a common action without touching the mouse —
+   or type a startup's name: matching startups appear first and open in
+   Browse (27 Oct 2026).
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { navigate, toast } from "./router.js";
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 
 function buildCommands(api) {
   return [
@@ -12,6 +18,8 @@ function buildCommands(api) {
     { label: "Go to Review Inbox", hint: "page", run: () => navigate("#/reviews") },
     { label: "Go to Ingestion Control", hint: "page", run: () => navigate("#/ingestion") },
     { label: "Go to Sources", hint: "page", run: () => navigate("#/sources") },
+    { label: "Go to Regionale Unternehmen", hint: "page", run: () => navigate("#/regional") },
+    { label: "Go to One-Pager", hint: "page", run: () => navigate("#/onepager") },
     {
       label: "Run full ingestion sweep", hint: "action",
       run: async () => { await api.runAll(); toast("Full sweep started"); navigate("#/ingestion"); },
@@ -38,7 +46,7 @@ export function initPalette(api) {
     }
     list.innerHTML = filtered.map((c, i) => `
       <div class="palette__item ${i === activeIdx ? "is-active" : ""}" data-idx="${i}">
-        <span class="grow">${c.label}</span>
+        <span class="grow">${escapeHtml(c.label)}</span>
         <span class="dim">${c.hint}</span>
       </div>`).join("");
     list.querySelectorAll("[data-idx]").forEach((el) =>
@@ -65,11 +73,31 @@ export function initPalette(api) {
     overlay.classList.add("hidden");
   }
 
+  let seq = 0, timer = null;
   input.addEventListener("input", () => {
-    const q = input.value.toLowerCase();
-    filtered = commands.filter((c) => c.label.toLowerCase().includes(q));
+    const raw = input.value.trim();
+    const q = raw.toLowerCase();
+    const matching = commands.filter((c) => c.label.toLowerCase().includes(q));
+    const searchAll = raw ? [{ label: `Search all startups for “${raw}”`, hint: "search",
+                               run: () => navigate(`#/browse?q=${encodeURIComponent(raw)}`) }] : [];
+    filtered = [...matching, ...searchAll];
     activeIdx = 0;
     render();
+    clearTimeout(timer);
+    if (raw.length < 2) return;
+    const mine = ++seq;
+    timer = setTimeout(async () => {
+      let res;
+      try { res = await api.suggestStartups(raw, 6); } catch { return; }
+      if (mine !== seq) return;               // typed on since
+      const startups = (res.results || []).map((r) => ({
+        label: r.name, hint: r.how === "fuzzy" ? "startup · close spelling" : "startup",
+        run: () => navigate(`#/browse?q=${encodeURIComponent(r.name)}`),
+      }));
+      filtered = [...startups, ...matching, ...searchAll];
+      activeIdx = 0;
+      render();
+    }, 120);
   });
 
   input.addEventListener("keydown", (e) => {

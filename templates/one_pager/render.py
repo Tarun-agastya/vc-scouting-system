@@ -287,7 +287,7 @@ def render(data: dict, base_dir: Path, *, embed: bool = False, draft_mark: bool 
            font-size: {body_px}px; line-height: {B.LINE_H}; }}
   .sec {{ margin: 0 0 {B.LINE_H}em; }}
   .sec:last-child {{ margin-bottom: 0; }}
-  .sec h3 {{ margin: 0; font-size: 1em; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }}
+  .sec h3 {{ margin: 0; font-size: {B.HEADING_SCALE}em; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }}
   .sec p {{ margin: 0; }}
 
   .vbox {{ position: absolute; margin: 0; border: {B.BORDER_PX}px solid {B.BOX_BORDER}; overflow: hidden; }}

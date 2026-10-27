@@ -1,0 +1,173 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from Metergrid.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: metergrid.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Softwarelösung für die Verwaltung von Mieterstromprojekten
+name: Metergrid
+website: https://www.metergrid.de
+location: Stuttgart
+founded: '2019'
+team_size: k. A.
+logo: assets/metergrid/logo.png
+sections:
+  loesung: >-
+    metergrid bietet eine All-in-One-Softwarelösung zur Verwaltung und Abrechnung von Mieterstromprojekten
+    in Mehrparteienhäusern. Die Plattform ermöglicht es Betreibern, lokal erzeugten Solarstrom
+    effizient und transparent an Mieter zu verkaufen. Die Lösung umfasst die Integration von
+    Smart Metern sowie Dashboards zur Visualisierung von Verbräuchen und Umsätzen.
+  mehrwerte: >-
+    Die Software ermöglicht eine vollautomatisierte Abrechnung und Verwaltung von Mieterstromprojekten.
+    Betreiber können durch die Nutzung der Plattform eine durchschnittliche Rendite von 15
+    % erzielen und gleichzeitig die Effizienz ihrer Immobilien steigern.
+  usp: >-
+    Im Gegensatz zu oft ineffizienten und undurchsichtigen Mieterstrommodellen bietet metergrid
+    eine digitalisierte Lösung, die sowohl Mieterstrom als auch die gemeinschaftliche Gebäudeversorgung
+    (GGV) abdeckt. Die Plattform automatisiert komplexe Prozesse wie die EnWG-konforme Abrechnung
+    und die Verwaltung von Mahnprozessen.
+  zielgruppe: >-
+    Die Zielgruppe umfasst Immobilienunternehmen, Wohnungsbaugesellschaften, Energiegenossenschaften
+    und Gewerbeimmobilien. Ein Beispiel für die praktische Anwendung ist die Zusammenarbeit
+    mit Energiewende Nord zur Versorgung von sechs Mietparteien mit grünem Strom.
+  geschaeftsmodell: >-
+    Das Unternehmen generiert Einnahmen durch Servicegebühren für die Bereitstellung und Wartung
+    der Softwarelösung für verschiedene Projektpakete.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: >-
+      Candidates in assets/metergrid/: web01.jpg, web02.jpg, web03.jpg, web04.jpg, web05.jpg,
+      web06.jpg
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: >-
+      Candidates in assets/metergrid/: web01.jpg, web02.jpg, web03.jpg, web04.jpg, web05.jpg,
+      web06.jpg
+sources:
+- >-
+  HubDrive database record: Metergrid (id a2abd09a-cc97-5885-95b7-9cf387989eea) — used as
+  a lead only
+- 'Source article: https://startupsucht.com/startup-liste-verzeichnis-stuttgart'
+- >-
+  Website pages read: https://www.metergrid.de, https://www.metergrid.de/impressum, https://www.metergrid.de/leistungen/wirtschaftlichkeitsberechnung-rendite-radar,
+  https://www.metergrid.de/uber-uns/wir-sind-metergrid, https://www.metergrid.de/immobilienwirtschaft,
+  https://www.metergrid.de/uber-uns/team
+- 'Website: https://www.metergrid.de'
+- 'Logo: the website''s apple-touch-icon'
+- 'Web search: https://my.metergrid.de/'
+- 'Web search: https://hilfe.metergrid.de/wissensdatenbank'
+- 'Web search: https://projekt.metergrid.de/'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: '2019'
+    reason: single
+    conflict: false
+    source:
+      kind: database
+      url: hubdrive://startup/a2abd09a-cc97-5885-95b7-9cf387989eea
+      snippet: >-
+        description: metergrid is a seed company based in Korntal-Münchingen (Germany), founded
+        in 2019 by Martin Lowinski and Julian Schulz. It operates as a Developer of solar
+        energ
+  location:
+    value: Stuttgart
+    reason: outranks
+    conflict: true
+    source:
+      kind: own_imprint
+      url: https://www.metergrid.de/impressum
+      snippet: >-
+        Impressum Angaben gemäß § 5 TMG: metergrid GmbH Lautenschlagerstraße 16 70173 Stuttgart
+        Deutschland Telefon für Projekte und andere Anfragen: +49 (0) 711 92538164 E-Ma
+    alternatives:
+    - value: Korntal-Münchingen
+      kind: database
+      url: hubdrive://startup/a2abd09a-cc97-5885-95b7-9cf387989eea
+fact_candidates:
+  founded:
+  - value: '2019'
+    raw: founded in 2019
+    kind: database
+    url: hubdrive://startup/a2abd09a-cc97-5885-95b7-9cf387989eea
+    snippet: >-
+      description: metergrid is a seed company based in Korntal-Münchingen (Germany), founded
+      in 2019 by Martin Lowinski and Julian Schulz. It operates as a Developer of solar energ
+    low: 2019.0
+    high: 2019.0
+  location:
+  - value: Korntal-Münchingen
+    raw: based in Korntal-Münchingen
+    kind: database
+    url: hubdrive://startup/a2abd09a-cc97-5885-95b7-9cf387989eea
+    snippet: >-
+      Name: Metergrid Short description: metergrid is a seed company based in Korntal-Münchingen
+      (Germany), founded in 2019 by Martin Lowinski and Julian Schulz. It operates as
+  - value: Stuttgart
+    raw: 70173 Stuttgart
+    kind: own_imprint
+    url: https://www.metergrid.de/impressum
+    snippet: >-
+      Impressum Angaben gemäß § 5 TMG: metergrid GmbH Lautenschlagerstraße 16 70173 Stuttgart
+      Deutschland Telefon für Projekte und andere Anfragen: +49 (0) 711 92538164 E-Ma
+  funding_total:
+  - value: USD 2.86M
+    raw: raised $2.86M
+    kind: database
+    url: hubdrive://startup/a2abd09a-cc97-5885-95b7-9cf387989eea
+    snippet: >-
+      lian Schulz. It operates as a Developer of solar energy projects. metergrid has raised
+      $2.86M in funding from 468 Capital. The company focuses on decentralized energy systems
+    low: 2860000.0
+    high: 2860000.0
+source_record:
+  id: a2abd09a-cc97-5885-95b7-9cf387989eea
+  name: Metergrid
+research:
+  covered:
+  - product
+  - figures
+  - traction
+  - business_model
+  - founded
+  - location
+  missing:
+  - competition
+  - team
+  website_found_via: database
+  searches:
+    paid: 0
+    cached: 0
+    free: 4
+review:
+  status: draft
+  open_questions:
+  - >-
+    Location: sources disagree — printed 'Stuttgart' from the company's Impressum, metergrid.de,
+    the highest-ranked source. Others say: Korntal-Münchingen (the HubDrive database record,
+    startup). Confirm, or enter the right value in the 'Location' field.
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded '2019' rests only on the HubDrive database record, startup — check it before
+    export.
+  - >-
+    Images: 6 candidates were extracted to data/assets/metergrid/. Pick two and enter them
+    under 'visuals' as image: assets/metergrid/<file> (in both language files).
+  - >-
+    Not found anywhere (database, website, web search): Competitors or the usual alternative.
+    Add it in 'Your input' and regenerate, or the section stays thin.
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - >-
+    Web search added 3 third-party source(s) (no paid credits). Facts from them come from
+    third parties — check them against the links under 'sources'.

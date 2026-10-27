@@ -1,0 +1,127 @@
+# GT Hub One-Pager (English) — DRAFT, generated from krafthub.ai.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: krafthub_ai.de.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: AI-supported automation of quotes and quantity surveying
+name: krafthub.ai
+location: Munich
+founded: n/a
+team_size: n/a
+sections:
+  loesung: >-
+    Krafthub's software processes customer inquiries, construction plans, and site photos
+    using artificial intelligence. The system automatically generates detailed quotes and
+    quantity surveys from these, as well as a central management system for appointments,
+    emails, and WhatsApp messages. The process accompanies the operation from the initial
+    inquiry to the finished quote.
+  mehrwerte: >-
+    By integrating various functions into an AI-supported process, companies replace five
+    different tools with a single software solution. This leads to more efficient processing
+    of quotes, regardless of whether it involves individual items or thousands of items.
+  usp: >-
+    Instead of using five different tools for managing communication, appointments, and calculations,
+    Krafthub offers an integrated AI process. The software automates the creation of quotes
+    and quantity surveys directly from the existing planning documents and photos.
+  zielgruppe: >-
+    The solution is aimed at craft and construction businesses. The software supports these
+    companies in processing projects of varying sizes, from individual items to extensive
+    projects with thousands of items.
+  geschaeftsmodell: >-
+    The company follows a B2B business model and offers its software solution for the automation
+    of processes in the construction industry.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    placeholder: No images could be extracted — please add them to assets/krafthub_ai/ by
+      hand
+  visual_how_it_works:
+    label: How the Solution Works
+    placeholder: No images could be extracted — please add them to assets/krafthub_ai/ by
+      hand
+sources:
+- >-
+  HubDrive database record: krafthub.ai (id 98026925-deed-5517-be9f-0f1e6ee46c0d) — used as
+  a lead only
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: München
+    reason: single
+    conflict: false
+    source:
+      kind: database
+      url: hubdrive://startup/98026925-deed-5517-be9f-0f1e6ee46c0d
+      snippet: >-
+        on oder tausende geht. Industry: Construction & Real Estate Business model: B2B City:
+        Munich Country: Germany Funding stage: Seed-Stage
+fact_candidates:
+  location:
+  - value: Munich
+    raw: 'City: Munich'
+    kind: database
+    url: hubdrive://startup/98026925-deed-5517-be9f-0f1e6ee46c0d
+    snippet: >-
+      on oder tausende geht. Industry: Construction & Real Estate Business model: B2B City:
+      Munich Country: Germany Funding stage: Seed-Stage
+sources_rejected:
+- url: https://www.krafthub.ai/en
+  reason: >-
+    names the company but none of its identity anchors (domain —; cities muenchen, munich,
+    münchen; words anfrage, angebot, aufmaße, automat) — probably another company with the
+    same name, or a listing
+source_record:
+  id: 98026925-deed-5517-be9f-0f1e6ee46c0d
+  name: krafthub.ai
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - location
+  missing:
+  - founded
+  - team
+  website_found_via: null
+  searches:
+    paid: 0
+    cached: 0
+    free: 7
+review:
+  status: draft
+  open_questions:
+  - Translated automatically from the Deutsch version — read it through before use.
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Location 'München' rests only on the HubDrive database record, startup — check it before
+    export.
+  - >-
+    Section 'Benefits & Performance' has no concrete figure — the sources gave none the model
+    could use. Add one in 'Your input' (e.g. tonnes, %, cost saving); the PowerPoint export
+    requires it.
+  - No usable images were found on the website — please add two by hand.
+  - >-
+    No official website found (the record has none, and no search result's domain matches
+    the company name). Add it in 'Your input' and regenerate.
+  - >-
+    No logo: no website was given, so none could be looked up. Upload one in the 'Logo' field,
+    or save it under data/assets/krafthub_ai/ and set 'logo:'.
+  - Web search found nothing clearly about krafthub.ai (no paid credits).

@@ -18,7 +18,8 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { api, fmt, esc } from "../api.js";
-import { toast, poll } from "../router.js";
+import { toast, poll, confirmAction } from "../router.js";
+import { wireSelection, clearOnEscape, nameList } from "../selection.js";
 
 const TIER_CHIP = {
   1: { label: "bereit", cls: "chip--ok" },
@@ -41,6 +42,8 @@ export default {
       maxDistance: "", minEmployees: "", maxEmployees: "", minRevenue: "",
       missingEmployees: false, sort: "distance",
       limit: 100, offset: 0, total: 0, rows: [], selected: null,
+      // Ticked rows, kept across pages and filters until cleared (27 Oct 2026).
+      picked: new Set(), pickedNames: new Map(),
     };
 
     el.innerHTML = `
@@ -81,6 +84,7 @@ export default {
             <button class="btn btn--ghost btn--sm" id="rc-export">⬇ Export für Excel</button>
           </div>
         </div>
+        <div id="rc-bulk"></div>
         <div class="card" style="padding:0">
           <div class="table-wrap" style="max-height:66vh;overflow:auto">
             <table class="table" id="rc-table"></table>
@@ -231,17 +235,25 @@ export default {
         $("#rc-count").textContent = "0 Unternehmen";
         return;
       }
+      // Click a header to sort by it (the same modes as the sort menu).
+      const sortTh = (mode, label, right) => {
+        const on = state.sort === mode || (mode === "name_asc" && state.sort.startsWith("name_"));
+        const arrow = on ? (state.sort === "name_desc" ? " ↓" : " ↑") : "";
+        return `<th data-sort="${mode}" style="cursor:pointer;${right ? "text-align:right" : ""}" title="Sortieren">${label}${arrow}</th>`;
+      };
       tableEl.innerHTML = `
         <thead><tr>
-          <th>Name</th><th>Standort</th><th style="text-align:right">km</th>
-          <th style="text-align:right">Mitarbeiter</th><th style="text-align:right">Umsatz</th>
+          <th style="width:28px"><input type="checkbox" class="select-all" title="Alle auf dieser Seite · Shift+Klick wählt einen Bereich · Esc hebt auf"></th>
+          ${sortTh("name_asc", "Name")}<th>Standort</th>${sortTh("distance", "km", true)}
+          ${sortTh("employees", "Mitarbeiter", true)}<th style="text-align:right">Umsatz</th>
           <th>Branche</th>
-          <th>Kurzbeschreibung</th><th>Status</th><th>Prio</th><th>Stufe</th>
+          <th>Kurzbeschreibung</th><th>Status</th><th>Prio</th>${sortTh("tier", "Stufe")}
         </tr></thead>
         <tbody>${state.rows.map((r) => {
           const t = TIER_CHIP[r.triage_tier] || { label: "?", cls: "" };
           return `
           <tr data-id="${esc(r.id)}" style="cursor:pointer">
+            <td><input type="checkbox" class="row-select" data-id="${esc(r.id)}"></td>
             <td><strong>${esc(r.name)}</strong>${r.website
                 ? ` <a href="${esc(r.website)}" target="_blank" rel="noopener" class="dim"
                        style="text-decoration:none" title="${esc(r.website)}">↗</a>` : ""}</td>
@@ -263,6 +275,78 @@ export default {
 
       tableEl.querySelectorAll("tr[data-id]").forEach((tr) =>
         tr.addEventListener("click", () => openDetail(tr.dataset.id)));
+      tableEl.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
+        const mode = th.dataset.sort;
+        state.sort = mode === "name_asc" && state.sort === "name_asc" ? "name_desc" : mode;
+        $("#rc-sort").value = state.sort;
+        reload();
+      }));
+      state.rows.forEach((r) => state.pickedNames.set(r.id, r.name));
+      wireSelection(tableEl, { ids: state.rows.map((r) => r.id), selected: state.picked,
+                              onChange: () => { syncBoxes(); renderBulk(); } });
+      renderBulk();
+    }
+
+    function syncBoxes() {
+      tableEl.querySelectorAll(".row-select").forEach((cb) => { cb.checked = state.picked.has(cb.dataset.id); });
+      const all = tableEl.querySelector(".select-all");
+      if (!all) return;
+      const n = state.rows.filter((r) => state.picked.has(r.id)).length;
+      all.checked = state.rows.length > 0 && n === state.rows.length;
+      all.indeterminate = n > 0 && n < state.rows.length;
+    }
+
+    /* Bulk actions on the ticked companies — the same toolbar every list in
+       the dashboard has: set a CRM column, export, delete, clear. */
+    function renderBulk() {
+      const box = $("#rc-bulk");
+      const n = state.picked.size;
+      if (!n) { box.innerHTML = ""; return; }
+      box.innerHTML = `
+        <div class="card row wrap" style="gap:10px;align-items:center;background:var(--surface-2)">
+          <strong style="font-size:13px">${fmt.num(n)} ausgewählt</strong>
+          <input class="input" id="rcb-status" placeholder="Status, z.B. kontaktiert" style="max-width:190px">
+          <button class="btn btn--sm" id="rcb-status-go">Status setzen</button>
+          <select class="select" id="rcb-prio" style="max-width:110px">
+            <option value="">Prio…</option><option value="1">1</option><option value="2">2</option>
+            <option value="3">3</option><option value="clear">leeren</option>
+          </select>
+          <span style="width:1px;height:20px;background:var(--border)"></span>
+          <button class="btn btn--sm" id="rcb-export">⬇ Auswahl exportieren</button>
+          <button class="btn btn--danger btn--sm" id="rcb-delete">🗑 Auswahl löschen</button>
+          <span class="grow"></span>
+          <button class="btn btn--ghost btn--sm" id="rcb-clear">Auswahl aufheben (Esc)</button>
+        </div>`;
+      const ids = () => [...state.picked];
+      const edit = async (changes, label) => {
+        try {
+          const res = await api.regionalBulkEdit(ids(), changes);
+          toast(`${label} für ${res.updated} Unternehmen gesetzt`);
+          await load();
+        } catch (err) { toast(`Fehlgeschlagen: ${err.message}`, "error"); }
+      };
+      box.querySelector("#rcb-status-go").addEventListener("click", () => {
+        const v = box.querySelector("#rcb-status").value.trim();
+        edit({ status: v || null }, v ? `Status „${v}“` : "Leerer Status");
+      });
+      box.querySelector("#rcb-prio").addEventListener("change", (e) => {
+        if (!e.target.value) return;
+        edit({ prio: e.target.value === "clear" ? null : Number(e.target.value) }, "Prio");
+      });
+      box.querySelector("#rcb-export").addEventListener("click", () => {
+        window.location.href = api.regionalExportSelectedUrl(ids());
+      });
+      box.querySelector("#rcb-delete").addEventListener("click", async () => {
+        const names = ids().map((i) => state.pickedNames.get(i)).filter(Boolean);
+        if (!confirmAction(`${n} Unternehmen löschen?\n\n${nameList(names)}\n\nEine Kopie wird in backups/deletions gespeichert. Ein späterer Suchlauf kann sie wieder finden.`)) return;
+        try {
+          const res = await api.regionalBulkDelete(ids());
+          toast(`${res.deleted} Unternehmen gelöscht`);
+          state.picked.clear();
+          await Promise.all([load(), loadKpis()]);
+        } catch (err) { toast(`Löschen fehlgeschlagen: ${err.message}`, "error"); }
+      });
+      box.querySelector("#rcb-clear").addEventListener("click", () => { state.picked.clear(); syncBoxes(); renderBulk(); });
     }
 
     async function openDetail(id) {
@@ -381,6 +465,7 @@ export default {
     // refresh, every 30s, since an enrichment run takes hours and a static
     // page gave no sign it was working at all.
     const stop = poll(() => { loadProgress(); loadKpis(); }, 30000);
-    return () => stop();
+    const stopEsc = clearOnEscape(state.picked, () => { syncBoxes(); renderBulk(); });
+    return () => { stop(); stopEsc(); };
   },
 };

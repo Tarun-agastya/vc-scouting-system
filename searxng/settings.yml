@@ -5,7 +5,28 @@
 # use_default_settings: true means we inherit SearXNG's full built-in engine
 # list (Google, Bing, DuckDuckGo, Wikipedia, and dozens more) and only
 # override what's actually needed below — never hand-maintain 70+ engines.
-use_default_settings: true
+#
+# 20 Oct 2026: Google, DuckDuckGo, Brave, Startpage, Qwant, Presearch and
+# Marginalia all refuse a server-side caller (CAPTCHA / "too many requests"),
+# so SearXNG returned ZERO results and every search fell through to the paid
+# Tavily quota (996 of 1,000 used). Only engines that were measured to answer
+# are kept: Bing (strong on exact company names, their sites and job pages) and
+# Yep (strong on news / funding articles). Re-test with
+#   curl 'localhost:8888/search?q=test&format=json&engines=<name>'
+# and add an engine back here if it recovers.
+use_default_settings:
+  engines:
+    keep_only:
+      - bing
+      - yep
+
+# Bing and Yep are "disabled" in SearXNG's defaults (a request that names them
+# works, an unnamed one skips them), so switch them on explicitly.
+engines:
+  - name: bing
+    disabled: false
+  - name: yep
+    disabled: false
 
 general:
   instance_name: "vc-scouting-local-search"

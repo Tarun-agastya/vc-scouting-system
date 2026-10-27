@@ -420,3 +420,74 @@ theses:
       - energy center
       - decarbonization
     <<: *admin_secondary
+# Added via dashboard on 2026-10-22
+  - id: maxwild_netz_zwilling
+    name: Max Wild – Digitaler Zwilling Leitungsnetz (Kommunen)
+    summary: 'Digital twin of municipal water and wastewater pipe networks for towns and utilities (Kommunen, Stadtwerke): GIS-based network model with pipes, manholes, valves, hydrants, house connections; smart water meters and sensor data; monitoring of consumption, network status and leakage; leak detection and localisation; predictive maintenance, rehabilitation and investment planning for underground infrastructure; central data platform and dashboards for municipalities; mobile apps for network technicians (leak search, routine inspection, meter exchange). Recurring-revenue digital service.'
+    industries:
+      - Construction & Real Estate
+      - Climate & Environment
+      - GovTech & Education
+      - Energy & CleanTech
+    tech_clusters:
+      - Civil & Underground Infrastructure
+      - Predictive Maintenance
+      - Industrial IoT & Sensors
+      - Smart Grid & Grid Tech
+      - Data & Analytics Platforms
+    keywords:
+      - digitaler zwilling
+      - digital twin
+      - leitungsnetz
+      - wassernetz
+      - rohrnetz
+      - leckage
+      - leckortung
+      - leak detection
+      - wasserzähler
+      - water meter
+      - smart meter
+      - trinkwasser
+      - abwasser
+      - kanalnetz
+      - hydrant
+      - stadtwerke
+      - kommunen
+      - municipal
+      - water utility
+      - gis
+    exclude_keywords: []
+    kind: adhoc
+    active: true
+# Added via dashboard on 2026-10-22
+  - id: maxwild_lieferscheine
+    name: Max Wild – Digitale Lieferscheine (Baustelle → Rechnungsprüfung)
+    summary: 'Digitising delivery notes (Lieferscheine) in construction: capturing paper delivery notes on the construction site from any supplier, including small and regional suppliers not registered on platforms like Vestigas; photo or mobile capture, OCR and AI document extraction; getting them to the office on time and matching them to invoices for invoice verification (Rechnungsprüfung); construction site documentation, procurement and accounts payable automation for construction companies.'
+    industries:
+      - Construction & Real Estate
+      - B2B SaaS & Enterprise Software
+      - AI & Machine Learning
+      - Logistics & Supply Chain
+    tech_clusters:
+      - ConTech & Construction Software
+      - ERP & Business Operations
+      - Workflow & Productivity
+      - Natural Language Processing
+      - Computer Vision
+    keywords:
+      - lieferschein
+      - delivery note
+      - baustelle
+      - construction site
+      - rechnungsprüfung
+      - eingangsrechnung
+      - invoice
+      - beleg
+      - ocr
+      - document capture
+      - bautagebuch
+      - baustoff
+      - procurement
+    exclude_keywords: []
+    kind: adhoc
+    active: true

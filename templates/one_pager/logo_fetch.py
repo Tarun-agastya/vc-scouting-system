@@ -40,9 +40,13 @@ MIN_SIDE_PX = 24                         # reject tracking pixels / blank icons
 MAX_ASPECT = 6.0                         # reject banners mistaken for a logo
 TIMEOUT_S = 10.0
 
+# Accept-Language matters: Cloudflare answered this request 403 without it
+# while the site reader (which sends it) read the same site (Invoice
+# Converter, Oct 2026) — so the page was read but its logo "couldn't be".
 _HEADERS = {
     "User-Agent": ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"),
+    "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
 }
 _LOGO_HINT = re.compile(r"logo", re.I)
 # A <link rel="icon"> is only trusted if its FILE NAME looks like an icon.

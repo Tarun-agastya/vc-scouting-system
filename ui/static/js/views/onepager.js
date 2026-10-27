@@ -15,6 +15,7 @@
 
 import { api, fmt, esc } from "../api.js";
 import { toast, confirmAction, poll } from "../router.js";
+import { wireSelection, clearOnEscape } from "../selection.js";
 
 const LANGS = ["de", "en"];
 const FINAL = "de";
@@ -345,17 +346,20 @@ export default {
       if (!el) return;
       let b;
       try { b = await api.onePagerSearchBudget(); } catch { b = null; }
-      if (!b || !b.tavily) {
-        el.innerHTML = `Web search: Tavily balance unavailable — paid searches will be skipped, free and cached ones still run.`;
+      if (!b || b.paid_searches_available == null) {
+        el.innerHTML = `Web search: paid balances unavailable — paid searches will be skipped, free and cached ones still run.`;
         return;
       }
-      const t = b.tavily;
+      const t = b.tavily, e = b.exa || {}, s = b.serper || {};
       const avail = b.paid_searches_available ?? 0;
+      const parts = [];
+      if (e.configured) parts.push(`Exa $${(e.monthly_usd - e.used_usd).toFixed(2)} of $${e.monthly_usd} left this month`);
+      if (t) parts.push(`Tavily ${t.left} of ${t.limit} credits (last ${b.reserve} kept for scouting)`);
+      if (s.configured) parts.push(s.balance == null ? `Serper balance unknown`
+        : `Serper ${s.balance} one-time credits (last ${s.reserve} kept for scouting)`);
       el.innerHTML = `
-        Web search: up to ${b.per_draft} searches per one-pager, free sources and cache first.
-        Tavily this month: <strong>${t.left}</strong> of ${t.limit} credits left
-        (the last ${b.reserve} are reserved for the scouting pipeline) ·
-        one-pager used ${b.onepager_used_this_month} of its ${b.onepager_monthly_cap}/month ·
+        Web search: up to ${b.per_draft} paid searches per one-pager, free sources and cache first.
+        ${parts.join(" · ")} ·
         ${avail > 0 ? `${avail} paid searches available` : `<strong>no paid searches available</strong> — free and cached only`}
         ${b.searxng_ok ? "" : " · free search engine is down"}`;
     }
@@ -465,20 +469,23 @@ export default {
           <div class="empty" style="padding:20px"><div>No drafts yet. Upload a pitch deck above.</div></div>`;
         return;
       }
+      const q = (state.listFilter || "").toLowerCase();
+      const shown = q ? state.drafts.filter((d) => `${d.name} ${d.claim || ""}`.toLowerCase().includes(q)) : state.drafts;
       listCard.innerHTML = `
         <div class="card__head">
           <span class="card__title">One-pagers</span>
-          <span class="chip">${state.drafts.length}</span>
+          <span class="chip">${q ? `${shown.length} of ` : ""}${state.drafts.length}</span>
+          <input class="input" id="op-list-filter" placeholder="Filter by startup or claim…" style="max-width:240px;margin-left:8px" value="${esc(state.listFilter || "")}">
           <span class="grow"></span>
           <span id="op-bulk" style="display:flex;gap:8px;align-items:center"></span>
         </div>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th style="width:28px"><input type="checkbox" id="op-tick-all" title="Select all"></th><th>Startup</th><th>Claim (Deutsch)</th><th>Versions</th><th>Updated</th><th></th></tr></thead>
+            <thead><tr><th style="width:28px"><input type="checkbox" class="select-all" title="Select all shown · Shift+click selects a range · Esc clears"></th><th>Startup</th><th>Claim (Deutsch)</th><th>Versions</th><th>Updated</th><th></th></tr></thead>
             <tbody>
-              ${state.drafts.map((d) => `
+              ${shown.map((d) => `
                 <tr data-slug="${esc(d.slug)}" style="cursor:pointer">
-                  <td><input type="checkbox" class="op-tick" data-slug="${esc(d.slug)}" data-name="${esc(d.name)}" ${state.ticked.has(d.slug) ? "checked" : ""}></td>
+                  <td><input type="checkbox" class="row-select" data-id="${esc(d.slug)}"></td>
                   <td><strong>${esc(d.name)}</strong></td>
                   <td class="truncate dim" style="max-width:280px">${esc(d.claim, "—")}</td>
                   <td style="white-space:nowrap">${LANGS.map((l) => versionChip(d, l)).join(" ")}</td>
@@ -497,27 +504,24 @@ export default {
           </table>
         </div>`;
 
+      const filterEl = listCard.querySelector("#op-list-filter");
+      filterEl.addEventListener("input", () => {
+        state.listFilter = filterEl.value;
+        const pos = filterEl.selectionStart;
+        renderList();
+        const again = listCard.querySelector("#op-list-filter");
+        again.focus();
+        again.setSelectionRange(pos, pos);
+      });
+      state.ticked.forEach((slug) => { if (!state.drafts.some((d) => d.slug === slug)) state.ticked.delete(slug); });
+      wireSelection(listCard, { ids: shown.map((d) => d.slug), selected: state.ticked, onChange: renderList });
       const bulk = listCard.querySelector("#op-bulk");
-      const tickAll = listCard.querySelector("#op-tick-all");
-      const syncBulk = () => {
-        state.ticked = new Set([...state.ticked].filter((slug) => state.drafts.some((d) => d.slug === slug)));
-        const n = state.ticked.size;
-        tickAll.checked = n > 0 && n === state.drafts.length;
-        tickAll.indeterminate = n > 0 && n < state.drafts.length;
-        bulk.innerHTML = n ? `<strong style="font-size:12px">${n} selected</strong>
-          <button class="btn btn--sm" id="op-delete-sel" title="Delete the selected one-pagers and free their disk space">🗑 Delete selected</button>` : "";
-        bulk.querySelector("#op-delete-sel")?.addEventListener("click", deleteSelectedOnePagers);
-      };
-      listCard.querySelectorAll(".op-tick").forEach((cb) => {
-        cb.addEventListener("click", (e) => e.stopPropagation());
-        cb.addEventListener("change", () => { cb.checked ? state.ticked.add(cb.dataset.slug) : state.ticked.delete(cb.dataset.slug); syncBulk(); });
-      });
-      tickAll.addEventListener("change", () => {
-        listCard.querySelectorAll(".op-tick").forEach((cb) => { cb.checked = tickAll.checked; });
-        state.ticked = new Set(tickAll.checked ? state.drafts.map((d) => d.slug) : []);
-        syncBulk();
-      });
-      syncBulk();
+      const n = state.ticked.size;
+      bulk.innerHTML = n ? `<strong style="font-size:12px">${n} selected</strong>
+        <button class="btn btn--sm" id="op-delete-sel" title="Delete the selected one-pagers and free their disk space">🗑 Delete selected</button>
+        <button class="btn btn--ghost btn--sm" id="op-clear-sel">Clear (Esc)</button>` : "";
+      bulk.querySelector("#op-delete-sel")?.addEventListener("click", deleteSelectedOnePagers);
+      bulk.querySelector("#op-clear-sel")?.addEventListener("click", () => { state.ticked.clear(); renderList(); });
 
       listCard.querySelectorAll('[data-act="delete"]').forEach((b) =>
         b.addEventListener("click", (e) => { e.stopPropagation(); deleteOnePager(b.dataset.slug, b.dataset.name); }));
@@ -848,6 +852,7 @@ export default {
     buildForm();
     await loadList();
     const stopBatchPoll = poll(pollBatch, () => (state.batchRunning ? 4000 : 30000));
-    return () => { stopBatchPoll(); window.removeEventListener("resize", fitFrame); };
+    const stopEsc = clearOnEscape(state.ticked, () => renderList());
+    return () => { stopBatchPoll(); stopEsc(); window.removeEventListener("resize", fitFrame); };
   },
 };

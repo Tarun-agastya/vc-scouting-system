@@ -28,13 +28,12 @@ class _FakeResponse:
 
 # ── provider order ───────────────────────────────────────────────────────────
 
-def test_provider_order_is_tavily_then_searxng_then_duckduckgo():
-    """SearXNG sits between Tavily and DuckDuckGo deliberately — it's the
-    more robust free option, placed ahead of the fallback (DuckDuckGo's own
-    scrape) that failed first and is why Tavily was added in the first
-    place."""
+def test_provider_order_is_paid_first_then_free():
+    """Paid APIs first: SearXNG's Bing/Yep answered a startup query with
+    unrelated pages, and callers stage facts from these results. Serper is the
+    last paid one because its 2,500 credits are one-time."""
     names = [name for name, _ in web_search._PROVIDERS]
-    assert names == ["tavily", "searxng", "duckduckgo"]
+    assert names == ["exa", "tavily", "serper", "searxng", "duckduckgo"]
 
 
 # ── SearXNG result parsing ───────────────────────────────────────────────────
@@ -112,3 +111,61 @@ def test_search_falls_through_all_three_to_empty_list(monkeypatch):
     monkeypatch.setattr(web_search, "_PROVIDERS", [
         ("tavily", boom), ("searxng", boom), ("duckduckgo", boom)])
     assert web_search.search("Acme GmbH") == []
+
+
+# ── Exa and Serper (27 Oct 2026) ─────────────────────────────────────────────
+
+@pytest.fixture
+def paid(tmp_path, monkeypatch):
+    from config import settings
+    monkeypatch.setattr(settings, "search_usage_path", str(tmp_path / "usage.json"))
+    monkeypatch.setattr(settings, "exa_api_key", "e")
+    monkeypatch.setattr(settings, "serper_api_key", "s")
+    monkeypatch.setattr(settings, "exa_monthly_usd", 1.0)
+    monkeypatch.setattr(settings, "serper_monthly_cap", 2)
+    return settings
+
+
+def test_exa_maps_highlights_and_records_its_real_cost(paid, monkeypatch):
+    monkeypatch.setattr(web_search.httpx, "post", lambda *a, **k: _FakeResponse({
+        "costDollars": {"total": 0.008},
+        "results": [{"url": "https://a.de", "title": "A", "highlights": ["Acme  makes", "widgets."]},
+                    {"title": "no url"}]}))
+    out = web_search._search_exa("Acme", 5, 15.0)
+    assert out == [{"title": "A", "url": "https://a.de", "snippet": "Acme makes widgets."}]
+    assert web_search.usage_this_month()["exa_usd"] == pytest.approx(0.008)
+
+
+def test_exa_stops_at_its_monthly_budget(paid, monkeypatch):
+    monkeypatch.setattr(web_search, "usage_this_month", lambda: {"exa_usd": 1.0, "serper": 0})
+    monkeypatch.setattr(web_search.httpx, "post", lambda *a, **k: pytest.fail("Exa called over budget"))
+    with pytest.raises(web_search._SearchUnavailable):
+        web_search._search_exa("Acme", 5, 15.0)
+
+
+def test_serper_maps_organic_results_and_stops_at_its_cap(paid, monkeypatch):
+    monkeypatch.setattr(web_search.httpx, "post", lambda *a, **k: _FakeResponse(
+        {"organic": [{"link": "https://b.de", "title": "B", "snippet": "Acme"}]}))
+    assert web_search._search_serper("Acme", 5, 15.0) == [
+        {"title": "B", "url": "https://b.de", "snippet": "Acme"}]
+    web_search._search_serper("Acme", 5, 15.0)
+    with pytest.raises(web_search._SearchUnavailable):
+        web_search._search_serper("Acme", 5, 15.0)
+    assert web_search.usage_this_month()["serper"] == 2
+
+
+def test_a_failed_paid_call_is_not_recorded(paid, monkeypatch):
+    monkeypatch.setattr(web_search.httpx, "post", lambda *a, **k: _FakeResponse(status_code=402))
+    with pytest.raises(Exception):
+        web_search._search_exa("Acme", 5, 15.0)
+    assert web_search.usage_this_month() == {"exa_usd": 0.0, "serper": 0}
+
+
+def test_empty_searxng_falls_through_but_an_empty_paid_answer_is_final(monkeypatch):
+    calls = []
+    def provider(name, result):
+        return name, lambda *a: calls.append(name) or result
+    monkeypatch.setattr(web_search, "_PROVIDERS", [
+        provider("searxng", []), provider("exa", []), provider("tavily", [{"url": "x"}])])
+    assert web_search.search("Acme") == []
+    assert calls == ["searxng", "exa"], "Exa's empty answer must not be paid for again at Tavily"

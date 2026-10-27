@@ -234,3 +234,60 @@ def test_enrichment_status_reports_a_queue_and_an_eta():
     # An empty queue must not claim time remaining.
     if s["queue_remaining"] == 0:
         assert s["eta_hours"] == 0
+
+
+# ── Bulk actions on ticked rows (27 Oct 2026) ────────────────────────────────
+
+def _ids(db, *suffixes):
+    return [str(c.id) for c in db.query(RegionalCompany).filter(
+        RegionalCompany.name.in_([f"{PREFIX} {s}" for s in suffixes])).all()]
+
+
+def test_bulk_edit_sets_crm_columns_and_ignores_machine_fields(tmp_path):
+    db = SessionLocal()
+    try:
+        ids = _ids(db, "Near", "Far")
+        res = _run(R.bulk_edit_regional(R.RegionalBulkEdit(
+            ids=ids, changes=R.RegionalEdit(status="kontaktiert", prio=1)), db))
+        assert res["updated"] == 2 and res["applied"] == ["prio", "status"]
+        db.expire_all()
+        assert {c.status for c in db.query(RegionalCompany).filter(RegionalCompany.id.in_(ids))} == {"kontaktiert"}
+        with pytest.raises(Exception):
+            _run(R.bulk_edit_regional(R.RegionalBulkEdit(ids=ids, changes=R.RegionalEdit()), db))
+    finally:
+        db.close()
+
+
+def test_bulk_delete_keeps_a_copy(tmp_path, monkeypatch):
+    import builtins, json
+    written = []
+    real_open = builtins.open
+    def fake_open(path, *a, **k):
+        if "regional_" in str(path):
+            path = tmp_path / "out.jsonl"; written.append(path)
+        return real_open(path, *a, **k)
+    monkeypatch.setattr(builtins, "open", fake_open)
+    db = SessionLocal()
+    try:
+        ids = _ids(db, "Far")
+        assert _run(R.bulk_delete_regional(R.RegionalBulkDelete(ids=ids), db))["deleted"] == 1
+        assert db.query(RegionalCompany).filter(RegionalCompany.id.in_(ids)).count() == 0
+        assert json.loads(written[0].read_text().splitlines()[0])["company"]["name"] == f"{PREFIX} Far"
+    finally:
+        db.close()
+
+
+def test_export_of_ticked_rows_only():
+    db = SessionLocal()
+    try:
+        ids = _ids(db, "Near")
+        resp = _run(R.export_csv(ids=",".join(ids), db=db))
+        body = "".join(c if isinstance(c, str) else c.decode() for c in resp.body_iterator) \
+            if not hasattr(resp.body_iterator, "__anext__") else None
+        if body is None:
+            async def collect():
+                return "".join([c if isinstance(c, str) else c.decode() async for c in resp.body_iterator])
+            body = _run(collect())
+        assert f"{PREFIX} Near" in body and f"{PREFIX} Far" not in body
+    finally:
+        db.close()

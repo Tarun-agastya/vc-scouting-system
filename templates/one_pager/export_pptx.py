@@ -261,7 +261,7 @@ def build_slide(prs: Presentation, data: dict, base_dir: Path, tmp_dir: Path, dr
         p.line_spacing = 1.12
         if i:
             p.space_before = Pt(_pt(px * B.LINE_H))          # the template's blank line
-        _run(p, heading, px=px, bold=True, underline=True)
+        _run(p, heading, px=px * B.HEADING_SCALE, bold=True, underline=True)
         pb = tf.add_paragraph()
         pb.line_spacing = 1.12
         _run(pb, text, px=px)

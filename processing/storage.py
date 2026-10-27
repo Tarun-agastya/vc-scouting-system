@@ -148,6 +148,14 @@ def upsert_startup(
         _db.close()
 
     website = clean_company_website(startup.get("website") or "", name)
+    # Everything below — matcher, field diff, insert — must see the CLEANED
+    # website. On 26 Oct the cdtm.de crawl gave "Forto" the website
+    # cdtm.de/startups/forto: the matcher took cdtm.de as Forto's domain, so
+    # the "same name, no website" rule never ran, while the insert stored no
+    # website — 16-23 copies each of Forto, Trade Republic, Personio, RobCo
+    # and Razor Group. A matched sighting would also have filled the listing
+    # URL into the empty website field via the field diff.
+    startup = {**startup, "website": website}
     domain = extract_domain(website)
     # A fingerprint is only reliable identity with a real domain. No-website
     # records store NULL (repeated NULLs are allowed under UNIQUE) and rely on

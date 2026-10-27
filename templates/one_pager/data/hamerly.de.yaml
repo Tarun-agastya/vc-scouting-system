@@ -1,0 +1,152 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from Hamerly.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: hamerly.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Digitale Bautagebuch-Lösung für die Baustellenkoordination
+name: Hamerly
+website: https://hamerly.co/
+location: Zuzwil
+founded: k. A.
+team_size: k. A.
+sections:
+  loesung: >-
+    Hamerly bietet eine Software-Lösung für das Projektmanagement im Bauwesen an, die Aufgaben,
+    Kommunikation und Dokumentation an einem zentralen Ort zusammenführt. Die Plattform ermöglicht
+    es Bauleitern, Subunternehmen zu koordinieren, während Handwerker wie Elektriker oder
+    Installateure ihre Arbeit direkt vor Ort dokumentieren. Das System ersetzt unstrukturierte
+    Kommunikationswege durch eine nachvollziehbare digitale Dokumentation.
+  mehrwerte: >-
+    Die Lösung reduziert die Fehleranfälligkeit durch unklare Verantwortlichkeiten und fehlende
+    Dokumentation. Laut einer ASCE-Studie können dadurch Kosten für Nachbesserungen vor der
+    Fertigstellung vermieden werden, die im Durchschnitt 0,38 % des Vertragswertes ausmachen.
+  usp: >-
+    Im Gegensatz zu unstrukturierten Kanälen wie WhatsApp oder Papierdokumentationen bietet
+    Hamerly eine dedizierte Plattform für die Baubranche. Die Software ist speziell auf die
+    Anforderungen der DACH-Region zugeschnitten, inklusive DSGVO-Konformität und einer lückenlosen
+    Rückverfolgbarkeit aller Aufgaben und Kommunikationen.
+  zielgruppe: >-
+    Die Lösung richtet sich an Bauunternehmen, Generalunternehmen sowie spezialisierte Subunternehmen
+    wie Elektriker und Installateure in der DACH-Region. Die Software wird bereits von 50
+    Bauunternehmen in Europa eingesetzt.
+  geschaeftsmodell: >-
+    Das Unternehmen verfolgt ein B2B-Modell und bietet die Software als Abonnement an, wobei
+    die Basis-Version 99 Euro pro Projekt und Jahr kostet.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: 'Candidates in assets/hamerly/: web01.jpg, web02.jpg, web03.jpg, web04.jpg'
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: 'Candidates in assets/hamerly/: web01.jpg, web02.jpg, web03.jpg, web04.jpg'
+sources:
+- >-
+  HubDrive database record: Hamerly (id 07604056-e8d1-5700-af58-91ed6762e1f4) — used as a
+  lead only
+- >-
+  Website pages read: https://hamerly.co/en, https://hamerly.co/en/imprint, https://hamerly.co/fr/imprint,
+  https://hamerly.co/en/product/hr, https://hamerly.co/en/about, https://hamerly.co/de/elektriker-software,
+  https://hamerly.co/fr/about
+- 'Website: https://hamerly.co/'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: Zuzwil
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://hamerly.co/en/imprint
+      snippet: >-
+        IMPRINT Imprint Hamerly AG Corporation under Swiss law Herbergstrasse 31 9524 Zuzwil
+        (SG) Schweiz hello@hamerly.co Commercial Register Registered in the Commercial
+fact_candidates:
+  location:
+  - value: Zuzwil
+    raw: 9524 Zuzwil
+    kind: own_imprint
+    url: https://hamerly.co/en/imprint
+    snippet: >-
+      IMPRINT Imprint Hamerly AG Corporation under Swiss law Herbergstrasse 31 9524 Zuzwil
+      (SG) Schweiz hello@hamerly.co Commercial Register Registered in the Commercial
+  - value: Zuzwil
+    raw: 9524 Zuzwil
+    kind: own_imprint
+    url: https://hamerly.co/fr/imprint
+    snippet: >-
+      S Mentions légales Hamerly AG Société anonyme de droit suisse Herbergstrasse 31 9524
+      Zuzwil (SG) Schweiz hello@hamerly.co Registre du commerce Inscrite au Registre du comm
+sources_rejected:
+- url: https://rocketreach.co/noland-hamerly-etienne-hoss-management_b4483af6fcf6a0ec
+  reason: >-
+    names the company but none of its identity anchors (domain hamerly.co; cities zuzwil;
+    words antwort, approva, approve, chantie, communi, constru, documen, employe) — probably
+    another company with the same name, or a listing
+- url: https://www.owler.com/company/nheh
+  reason: >-
+    names the company but none of its identity anchors (domain hamerly.co; cities zuzwil;
+    words antwort, approva, approve, chantie, communi, constru, documen, employe) — probably
+    another company with the same name, or a listing
+- url: >-
+    https://salesflow.io/contact/paul-hamerly-member-angel-investor-and-due-diligence/
+  reason: >-
+    names the company but none of its identity anchors (domain hamerly.co; cities zuzwil;
+    words antwort, approva, approve, chantie, communi, constru, documen, employe) — probably
+    another company with the same name, or a listing
+- url: https://cs.baylor.edu/~hamerly/
+  reason: >-
+    names the company but none of its identity anchors (domain hamerly.co; cities zuzwil;
+    words antwort, approva, approve, chantie, communi, constru, documen, employe) — probably
+    another company with the same name, or a listing
+source_record:
+  id: 07604056-e8d1-5700-af58-91ed6762e1f4
+  name: Hamerly
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - location
+  - team
+  missing:
+  - founded
+  website_found_via: web search
+  searches:
+    paid: 0
+    cached: 0
+    free: 5
+review:
+  status: draft
+  open_questions:
+  - >-
+    Website https://hamerly.co/ was identified automatically (web search; its domain matches
+    the name) — confirm it is the company's own site.
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Section 'Target Group & Customers': '50' comes only from the HubDrive database record
+    (third-party). Check before export.
+  - >-
+    Images: 4 candidates were extracted to data/assets/hamerly/. Pick two and enter them under
+    'visuals' as image: assets/hamerly/<file> (in both language files).
+  - >-
+    No logo: The website could not be read (HTTPStatusError) and no logo lookup had it. Upload
+    one in the 'Logo' field, or save it under data/assets/hamerly/ and set 'logo:'.
+  - Web search found nothing clearly about Hamerly (no paid credits).

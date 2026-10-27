@@ -1,0 +1,189 @@
+# GT Hub One-Pager (English) — DRAFT, generated from Thüga.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: thuega.de.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: Largest association of municipal energy and water utilities in Germany
+name: Thüga
+website: https://www.thuega.de
+location: Munich
+founded: n/a
+team_size: '28569'
+logo: assets/thuega/logo.png
+sections:
+  loesung: >-
+    Thüga is an investment and consulting company that, as a central association, networks
+    around 100 municipal energy and water utilities in Germany. The company supports its partners
+    through consulting, process management, and the development of solutions for the energy
+    transition as well as digital transformation. Additionally, Thüga invests in technologies
+    such as Power-to-Gas and infrastructures for charging electric vehicles.
+  mehrwerte: >-
+    By bundling interests and utilizing synergies, Thüga enables its partners to provide a
+    more secure and sustainable energy supply. The group includes an infrastructure that serves
+    over 5.4 million electricity customers, 2.2 million gas customers, and 1 million water
+    customers throughout Germany annually.
+  usp: >-
+    In contrast to isolated utilities, Thüga offers the advantages of best-practice sharing
+    and joint initiatives as an association. The organization enables local utilities to manage
+    complex future topics such as hydrogen or the implementation of climate protection concepts
+    more efficiently through the pooled expertise and the size of the network.
+  zielgruppe: >-
+    The target group includes municipal energy and water utilities as well as regional utilities
+    in Germany. The size of the association is evidenced by the participation in around 100
+    partner companies as well as the supply of over 8.5 million total customers in the areas
+    of electricity, gas, and water.
+  geschaeftsmodell: >-
+    Thüga operates as an investment and consulting company, active through the provision of
+    consulting services, services along the value chain, and through participations in utility
+    companies.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    placeholder: >-
+      Candidates in assets/thuega/: web01.jpg, web02.jpg, web03.jpg, web04.jpg, web05.jpg,
+      web06.jpg
+  visual_how_it_works:
+    label: How the Solution Works
+    placeholder: >-
+      Candidates in assets/thuega/: web01.jpg, web02.jpg, web03.jpg, web04.jpg, web05.jpg,
+      web06.jpg
+sources:
+- >-
+  HubDrive database record: Thüga (id 6987289a-29f2-5f2b-a061-925d5ac648f6) — used as a lead
+  only
+- >-
+  Website pages read: https://www.thuega.de, https://www.thuega.de/impressum/, https://www.thuega.de/die-thuega/daten-und-fakten/,
+  https://www.thuega.de/die-thuega/, https://www.thuega.de/die-thuega/thuega-partner/, https://www.thuega.de/gute-unternehmensfuehrung/,
+  https://www.thuega.de/stadtwerke-der-zukunft/
+- 'Website: https://www.thuega.de'
+- 'Logo: a logo image on the website'
+facts:
+  team_size:
+    value: '28569'
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_site
+      url: https://www.thuega.de/die-thuega/daten-und-fakten/
+      snippet: >-
+        den Wärme in Mio. | 0,1 | 0,1 | 0,1 | Kunden Wasser in Mio. | 1,0 | 1,1 | 1,1 | Mitarbeitende
+        | 28.569 | 27.198 | 26.826 |
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: München
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://www.thuega.de/impressum/
+      snippet: >-
+        Thüga Aktiengesellschaft Nymphenburger Straße 39 80335 München Deutschland Tel.: +49
+        (0) 89-38197-0 info@thuega.de Vorsitzende des Aufsichtsra
+fact_candidates:
+  team_size:
+  - value: '28569'
+    raw: Mitarbeitende | 28.569
+    kind: own_site
+    url: https://www.thuega.de/die-thuega/daten-und-fakten/
+    snippet: >-
+      den Wärme in Mio. | 0,1 | 0,1 | 0,1 | Kunden Wasser in Mio. | 1,0 | 1,1 | 1,1 | Mitarbeitende
+      | 28.569 | 27.198 | 26.826 |
+    low: 28569.0
+    high: 28569.0
+  - value: 3000+
+    raw: mehr als 3.000 Mitarbeiterinnen
+    kind: own_site
+    url: https://www.thuega.de/gute-unternehmensfuehrung/
+    snippet: >-
+      eferkettensorgfaltspflichtengesetz) gilt seit 2023 zunächst für Unternehmen mit mehr
+      als 3.000 Mitarbeiterinnen und Mitarbeitern, seit 2024 dann für Firmen mit mehr als
+      1.000 Mitarbeiterinnen
+    low: 3000.0
+  - value: 1000+
+    raw: mehr als 1.000 Mitarbeiterinnen
+    kind: own_site
+    url: https://www.thuega.de/gute-unternehmensfuehrung/
+    snippet: >-
+      mehr als 3.000 Mitarbeiterinnen und Mitarbeitern, seit 2024 dann für Firmen mit mehr
+      als 1.000 Mitarbeiterinnen und Mitarbeitern. Die Unternehmen werden gemäß der UN-Leitprinzipien
+      für Wirtsc
+    low: 1000.0
+  location:
+  - value: Munich
+    raw: based in Munich
+    kind: database
+    url: hubdrive://startup/6987289a-29f2-5f2b-a061-925d5ac648f6
+    snippet: >-
+      . Description: Thüga Aktiengesellschaft is an investment and consulting company based
+      in Munich, founded in 1867. It is a shareholder in around 100 companies in the energy
+      and
+  - value: München
+    raw: 80335 München
+    kind: own_imprint
+    url: https://www.thuega.de/impressum/
+    snippet: >-
+      Thüga Aktiengesellschaft Nymphenburger Straße 39 80335 München Deutschland Tel.: +49
+      (0) 89-38197-0 info@thuega.de Vorsitzende des Aufsichtsra
+sources_rejected:
+- url: https://www.thuega-energie-gmbh.de/kundenportal.html
+  reason: >-
+    names the company but none of its identity anchors (domain thuega.de; cities muenchen,
+    munich, münchen; words aktieng, beratun, complia, downloa, energie, geschäf, gruppe, holding)
+    — probably another company with the same name, or a listing
+- url: https://www.thuega-energie-gmbh.de/
+  reason: >-
+    names the company but none of its identity anchors (domain thuega.de; cities muenchen,
+    munich, münchen; words aktieng, beratun, complia, downloa, energie, geschäf, gruppe, holding)
+    — probably another company with the same name, or a listing
+- url: https://de.wikipedia.org/wiki/Th%C3%BCga
+  reason: >-
+    names the company but none of its identity anchors (domain thuega.de; cities muenchen,
+    munich, münchen; words aktieng, beratun, complia, downloa, energie, geschäf, gruppe, holding)
+    — probably another company with the same name, or a listing
+source_record:
+  id: 6987289a-29f2-5f2b-a061-925d5ac648f6
+  name: Thüga
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - location
+  - team
+  missing:
+  - founded
+  website_found_via: your input
+  searches:
+    paid: 0
+    cached: 2
+    free: 0
+review:
+  status: draft
+  open_questions:
+  - Translated automatically from the Deutsch version — read it through before use.
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Section 'Benefits & Performance': '5,4' — the sources give 5,4 only with another unit;
+    '2,2' — the sources give 2,2 only with another unit; '1' comes only from the HubDrive
+    database record (third-party). Check before export.
+  - >-
+    Section 'Target Group & Customers': '8,5' is in no source — possibly calculated by the
+    model. Check before export.
+  - >-
+    Images: 6 candidates were extracted to data/assets/thuega/. Pick two and enter them under
+    'visuals' as image: assets/thuega/<file> (in both language files).
+  - >-
+    Logo taken automatically from a logo image on the website — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - Web search found nothing clearly about Thüga (no paid credits).

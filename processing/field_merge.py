@@ -106,12 +106,15 @@ def _row_to_dict(row) -> dict:
     return out
 
 
-def merge_records(db, keeper, loser, choices: dict, review_id=None) -> dict:
+def merge_records(db, keeper, loser, choices: dict, review_id=None, values: Optional[dict] = None) -> dict:
     """
     Apply a field-level merge and return the snapshot row.
 
     `choices` maps field -> "keeper" | "incoming". Anything absent keeps the
-    keeper's value. Refuses to run without persisting a snapshot first.
+    keeper's value. `values` sets fields to an explicit value instead — how a
+    merge of several copies at once (processing/duplicate_groups.py) applies a
+    value picked from a THIRD record; the snapshot covers it like any other.
+    Refuses to run without persisting a snapshot first.
     """
     from sqlalchemy.orm.attributes import flag_modified
 
@@ -139,6 +142,14 @@ def merge_records(db, keeper, loser, choices: dict, review_id=None) -> dict:
             continue
         keeper_before[field] = old_val
         applied[field] = new_val
+
+    for field, value in (values or {}).items():
+        if field in _NEVER_MERGE or field not in MERGEABLE_FIELDS:
+            continue
+        if _norm(value) == _norm(_val(keeper, field)):
+            continue
+        keeper_before[field] = _val(keeper, field)
+        applied[field] = value
 
     snapshot = MergeSnapshot(
         keeper_id=keeper.id, loser_id=loser.id,

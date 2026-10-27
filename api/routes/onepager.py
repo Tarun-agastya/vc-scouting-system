@@ -356,6 +356,11 @@ async def _run_batch(opts: dict) -> None:
                    "--draft-lang", opts["draft_lang"]]
             if opts.get("force"):
                 cmd.append("--force")
+            # A website a person typed next to the selection is THEIR input —
+            # used as given, not re-checked like a machine-gathered record value.
+            typed = (opts.get("websites") or {}).get(item["id"])
+            if typed:
+                cmd += ["--url", normalize_website(typed)]
             cmd += _search_flags(opts.get("web_search", True), opts.get("paid_search", True))
 
             lock = scout_controller.gpu_mutex

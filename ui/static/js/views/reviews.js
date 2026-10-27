@@ -9,10 +9,16 @@
    re-sighted across ingestion runs could otherwise show up dozens of times
    (Bliro 11x, Omegga/Alqem 18x each). possible_duplicate/anomaly reviews
    are genuine distinct pairs and stay ungrouped, in the flat /reviews list.
+
+   27 Oct 2026: possible duplicates are now ALSO one row per company (GET
+   /reviews/duplicate-groups) — every copy a column, a pick per field, one
+   merge for all of them. Every row of every kind can be selected; the bulk
+   toolbar approves, rejects or deletes any mix (POST /reviews/entries/bulk).
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { api, fmt, esc } from "../api.js";
 import { toast, confirmAction, poll, getRecentBatches } from "../router.js";
+import { wireSelection, clearOnEscape, nameList } from "../selection.js";
 
 const RISK = {
   high:    { mark: "🔴", label: "Conflict", chip: "chip--danger" },
@@ -29,6 +35,9 @@ function debounce(fn, ms) {
 }
 
 function rowLabel(entry) {
+  if (entry.kind === "dupgroup") {
+    return `${esc(entry.master_name)} <span class="dim">· ${entry.record_count} copies</span>`;
+  }
   if (entry.kind === "group") {
     const fieldCount = Object.keys(entry.fields || {}).length;
     return `${esc(entry.master_name)} <span class="dim">· ${entry.review_count} change${entry.review_count === 1 ? "" : "s"} across ${fieldCount} field${fieldCount === 1 ? "" : "s"}</span>`;
@@ -99,7 +108,7 @@ export default {
         <div id="bulk-toolbar"></div>
         <div class="inbox-grid" id="inbox-grid" style="align-items:start">
           <div class="card" id="review-list" style="padding:0;max-height:70vh;overflow-y:auto"></div>
-          <div class="card" id="review-detail"></div>
+          <div class="card" id="review-detail" style="min-width:0"></div>
         </div>
         <div class="row" id="pagination" style="gap:8px;justify-content:center"></div>
       </div>`;
@@ -296,10 +305,15 @@ export default {
       const groupsGetOffset = wantGroups;
       const singlesGetOffset = wantSingles && !wantGroups;
 
+      // Possible duplicates come one row per company (every copy in it) while
+      // pending; settled ones keep their per-pair history rows.
+      const wantDupGroups = state.status === "pending" && (!state.type || state.type === "possible_duplicate");
+
       try {
-        const [groupsRes, singlesRes] = await Promise.all([
+        const [groupsRes, singlesRes, dupRes] = await Promise.all([
           wantGroups ? api.listReviewsGrouped({ ...commonFilters, limit: PAGE_SIZE, offset: groupsGetOffset ? state.offset : 0 }) : Promise.resolve({ groups: [] }),
           wantSingles ? api.listReviews({ ...commonFilters, review_type: (state.type && state.type !== "field_update") ? state.type : undefined, limit: PAGE_SIZE, offset: singlesGetOffset ? state.offset : 0 }) : Promise.resolve({ reviews: [] }),
+          wantDupGroups ? api.listDuplicateGroups({ q: commonFilters.q, risk_level: commonFilters.risk_level, evidence_level: commonFilters.evidence_level, limit: 1000 }) : Promise.resolve({ groups: [] }),
         ]);
         state.primaryTotal = groupsGetOffset ? (groupsRes.total_groups || 0) : (singlesRes.total || 0);
         const groupEntries = (groupsRes.groups || []).map((g) => ({
@@ -310,13 +324,24 @@ export default {
           fields: g.fields || {}, current: g.current || {}, master_missing: g.master_missing,
           created_at: g.last_seen,
         }));
-        // field_update rows are represented via groups above — drop any
-        // stray singles of that type so nothing shows twice.
+        const dupEntries = (dupRes.groups || []).map((g) => ({
+          entryId: `dup:${g.group_id}`, kind: "dupgroup",
+          group_id: g.group_id, master_name: g.keeper_name, records: g.records || [],
+          record_count: g.record_count, review_ids: g.review_ids || [], review_count: g.review_count,
+          risk_level: g.risk_level, reasons: g.reasons || [], created_at: g.last_seen,
+        }));
+        const inDupGroup = new Set(dupEntries.flatMap((g) => g.review_ids));
+        // field_update rows are represented via groups above, and grouped
+        // duplicates by their company row — drop those singles so nothing
+        // shows twice.
         const singleEntries = (singlesRes.reviews || [])
-          .filter((r) => r.review_type !== "field_update")
+          .filter((r) => r.review_type !== "field_update" && !inDupGroup.has(r.id))
           .map((r) => ({ entryId: r.id, kind: "single", ...r }));
+        if (wantDupGroups && state.type === "possible_duplicate") {
+          state.primaryTotal = dupEntries.length + singleEntries.length;
+        }
 
-        state.reviews = [...groupEntries, ...singleEntries]
+        state.reviews = [...groupEntries, ...dupEntries, ...singleEntries]
           .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
       } catch (err) {
         listEl.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
@@ -332,7 +357,7 @@ export default {
       if (!preserveSelection) {
         state.selectedIds.clear();
       } else {
-        const loadedIds = new Set(state.reviews.filter((r) => r.kind === "single").map((r) => r.entryId));
+        const loadedIds = new Set(state.reviews.map((r) => r.entryId));
         for (const id of state.selectedIds) if (!loadedIds.has(id)) state.selectedIds.delete(id);
       }
       renderList();
@@ -342,12 +367,11 @@ export default {
     }
 
     function renderList() {
-      // Phase Q4 (29 Jul, after the queue hit 1,010 pending): bulk-select is
-      // only meaningful for pending reviews — approve/reject both require
-      // status=="pending". Grouped rows (Phase Y) don't have a single
-      // approve/reject action, so bulk-select only applies to single rows.
+      // Bulk-select is only meaningful for pending reviews — approve, reject
+      // and delete all act on something still waiting. Every kind of row can
+      // be selected (27 Oct 2026; before, grouped rows had no checkbox).
       const bulkEnabled = state.status === "pending";
-      const singles = state.reviews.filter((r) => r.kind === "single");
+      const ids = state.reviews.map((r) => r.entryId);
 
       if (!state.reviews.length) {
         listEl.innerHTML = `<div class="empty" style="padding:24px"><div class="empty__title">Nothing here</div>
@@ -355,25 +379,25 @@ export default {
         renderBulkToolbar();
         return;
       }
-      const allLoadedSelected = singles.length > 0 && singles.every((rv) => state.selectedIds.has(rv.entryId));
-      const header = bulkEnabled && singles.length ? `
-        <div class="row" style="padding:8px 12px;border-bottom:1px solid var(--border);gap:8px">
-          <input type="checkbox" id="select-all-loaded" ${allLoadedSelected ? "checked" : ""}>
-          <span class="dim" style="font-size:11px">Select all ${singles.length} loaded</span>
-        </div>` : "";
+      const header = bulkEnabled ? `
+        <label class="row" style="padding:8px 12px;border-bottom:1px solid var(--border);gap:8px;cursor:pointer">
+          <input type="checkbox" class="select-all">
+          <span class="dim" style="font-size:11px">Select all ${ids.length} loaded · Shift+click selects a range · Esc clears</span>
+        </label>` : "";
 
       listEl.innerHTML = header + state.reviews.map((entry) => {
         const risk = RISK[entry.risk_level] || RISK.none;
         const active = entry.entryId === state.selectedId;
-        const showCheckbox = bulkEnabled && entry.kind === "single";
         const subLabel = entry.kind === "group"
-          ? `Field change (grouped) · ${fmt.dateTime(entry.last_seen)}`
-          : `${TYPE_LABEL[entry.review_type]} · ${fmt.dateTime(entry.created_at)}`;
+          ? `Field change (grouped) · ${fmt.dateTime(entry.created_at)}`
+          : entry.kind === "dupgroup"
+            ? `Possible duplicate · ${entry.record_count} records, merge in one step · ${fmt.dateTime(entry.created_at)}`
+            : `${TYPE_LABEL[entry.review_type]} · ${fmt.dateTime(entry.created_at)}`;
         return `
           <div class="row" data-entry-id="${esc(entry.entryId)}"
                style="padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border);gap:8px;
                       ${active ? "background:var(--brand-lime-glow);border-left:3px solid var(--brand-lime)" : "border-left:3px solid transparent"}">
-            ${showCheckbox ? `<input type="checkbox" class="row-select" data-id="${esc(entry.entryId)}" ${state.selectedIds.has(entry.entryId) ? "checked" : ""} style="flex:none">` : (bulkEnabled ? `<span style="flex:none;width:13px"></span>` : "")}
+            ${bulkEnabled ? `<input type="checkbox" class="row-select" data-id="${esc(entry.entryId)}" style="flex:none">` : ""}
             <span style="flex:none">${risk.mark}</span>
             <div class="grow" style="min-width:0">
               <div class="truncate" style="font-size:13px;font-weight:550">${rowLabel(entry)}</div>
@@ -393,21 +417,7 @@ export default {
         }));
 
       if (bulkEnabled) {
-        listEl.querySelector("#select-all-loaded")?.addEventListener("click", (e) => {
-          e.stopPropagation();
-          if (e.target.checked) singles.forEach((rv) => state.selectedIds.add(rv.entryId));
-          else singles.forEach((rv) => state.selectedIds.delete(rv.entryId));
-          renderList();
-        });
-        listEl.querySelectorAll(".row-select").forEach((cb) => {
-          cb.addEventListener("click", (e) => e.stopPropagation());
-          cb.addEventListener("change", (e) => {
-            const id = e.target.dataset.id;
-            if (e.target.checked) state.selectedIds.add(id);
-            else state.selectedIds.delete(id);
-            renderBulkToolbar();
-          });
-        });
+        wireSelection(listEl, { ids, selected: state.selectedIds, onChange: renderList });
       }
       renderBulkToolbar();
     }
@@ -682,16 +692,21 @@ export default {
       }
     }
 
+    function selectedEntries() {
+      return state.reviews.filter((r) => state.selectedIds.has(r.entryId));
+    }
+
     function renderBulkToolbar() {
       const n = state.selectedIds.size;
       if (state.status !== "pending" || !n) { bulkToolbar.innerHTML = ""; return; }
       bulkToolbar.innerHTML = `
         <div class="card row wrap" style="gap:10px;align-items:center;background:var(--surface-2)">
           <strong style="font-size:13px">${n} selected</strong>
-          <button class="btn btn--primary btn--sm" id="bulk-approve-btn">✅ Approve selected</button>
-          <button class="btn btn--danger btn--sm" id="bulk-reject-btn">✋ Reject selected</button>
+          <button class="btn btn--primary btn--sm" id="bulk-approve-btn" title="Pairs and duplicate groups: merge. Field changes: apply each field's majority value.">✅ Approve / merge</button>
+          <button class="btn btn--sm" id="bulk-reject-btn" title="Duplicates: keep them as separate companies. Field changes: discard them.">✋ Reject / keep separate</button>
+          <button class="btn btn--danger btn--sm" id="bulk-delete-btn" title="Duplicates: delete the copies, keep the original. Field changes: delete the startup.">🗑 Delete selected</button>
           <span class="grow"></span>
-          <button class="btn btn--ghost btn--sm" id="bulk-clear-btn">Clear selection</button>
+          <button class="btn btn--ghost btn--sm" id="bulk-clear-btn">Clear selection (Esc)</button>
         </div>`;
 
       bulkToolbar.querySelector("#bulk-clear-btn").addEventListener("click", () => {
@@ -700,34 +715,220 @@ export default {
       });
       bulkToolbar.querySelector("#bulk-approve-btn").addEventListener("click", () => bulkAct("approve"));
       bulkToolbar.querySelector("#bulk-reject-btn").addEventListener("click", () => bulkAct("reject"));
+      bulkToolbar.querySelector("#bulk-delete-btn").addEventListener("click", () => bulkAct("delete"));
     }
 
-    async function bulkAct(kind) {
+    /* What each action does to each kind of row — said in the confirm, so
+       nobody deletes a startup thinking they dismissed a suggestion. */
+    const BULK_EFFECT = {
+      approve: { dupgroup: "merge all copies into one record", single: "merge the pair",
+                 group: "apply each field's majority value (ties stay for you)" },
+      reject:  { dupgroup: "keep the copies as separate companies", single: "keep both as separate companies",
+                 group: "discard the proposed changes" },
+      delete:  { dupgroup: "DELETE the copies and keep the original", single: "DELETE the incoming copy",
+                 group: "DELETE the startup itself" },
+    };
+
+    async function bulkAct(action) {
       if (state.busy) return;
-      const ids = [...state.selectedIds];
-      const verb = kind === "approve" ? "Approve" : "Reject";
-      if (!confirmAction(`${verb} ${ids.length} selected review${ids.length === 1 ? "" : "s"}? This applies to each one individually — same effect as clicking ${kind} on each, just in one step.`)) return;
+      const entries = selectedEntries();
+      if (!entries.length) return;
+      const byKind = {};
+      entries.forEach((e) => (byKind[e.kind] = byKind[e.kind] || []).push(e.master_name || e.incoming_name));
+      const kindName = { dupgroup: "duplicate group", single: "duplicate pair", group: "startup with field changes" };
+      const lines = Object.entries(byKind).map(([k, names]) =>
+        `• ${names.length} ${kindName[k]}${names.length === 1 ? "" : "s"} (${nameList(names, 4)}): ${BULK_EFFECT[action][k]}`);
+      const verb = { approve: "Approve", reject: "Reject", delete: "Delete" }[action];
+      const undo = action === "delete" ? "\n\nDeleted records are kept in backups/deletions." :
+                   action === "approve" ? "\n\nEvery merge can be undone under Recent merges." : "";
+      if (!confirmAction(`${verb} ${entries.length} selected?\n\n${lines.join("\n")}${undo}`)) return;
 
       state.busy = true;
       try {
-        const res = kind === "approve" ? await api.bulkApproveReviews(ids) : await api.bulkRejectReviews(ids);
-        const done = kind === "approve" ? res.approved : res.rejected;
+        const payload = entries.map((e) => ({
+          kind: e.kind,
+          id: e.kind === "dupgroup" ? e.group_id : e.kind === "group" ? e.master_id : e.id,
+          review_ids: e.review_ids || [],
+        }));
+        const res = await api.bulkInboxEntries(action, payload);
         const failN = (res.failed || []).length;
-        toast(
-          failN
-            ? `${verb}d ${done} of ${res.total} — ${failN} failed (see console)`
-            : `${verb}d ${done} review${done === 1 ? "" : "s"}`,
-          failN ? "error" : "ok",
-        );
-        if (failN) console.warn(`[Reviews] bulk-${kind} failures:`, res.failed);
+        const skips = (res.skipped || []).map((x) => x.why).filter(Boolean);
+        toast(`${verb}: ${res.done} done${failN ? ` · ${failN} failed` : ""}${skips.length ? ` · ${skips.join("; ")}` : ""}`,
+              failN ? "error" : "ok");
+        if (failN) console.warn(`[Reviews] bulk ${action} failures:`, res.failed);
         state.selectedIds.clear();
+        state.detailLocked = false;
         await loadCounts();
         await loadList();
       } catch (err) {
-        toast(`Bulk ${kind} failed: ${err.message}`, "error");
+        toast(`Bulk ${action} failed: ${err.message}`, "error");
       } finally {
         state.busy = false;
       }
+    }
+
+    /* ── Possible duplicates, one company: every copy a column ──────────
+       27 Oct 2026, the owner's ask: not four rows for one company — one,
+       with the copies side by side and a pick per field (several for a list
+       like tags). Each copy's column says what happens to it: merged into
+       the original, kept as a different company, or deleted. */
+    async function renderDupGroupDetail(entry) {
+      detailEl.dataset.showing = entry.entryId;
+      detailEl.innerHTML = `<div class="row" style="padding:40px;justify-content:center"><span class="spinner"></span></div>`;
+      let pv;
+      try { pv = await api.duplicateGroupPreview(entry.group_id); }
+      catch (err) {
+        detailEl.dataset.showing = "";
+        detailEl.innerHTML = `<div class="empty" style="padding:30px"><div class="empty__title">Can't show this group</div><div>${esc(err.message)}</div></div>`;
+        return;
+      }
+      if (state.selectedId !== entry.entryId) return;      // moved on while loading
+
+      const recs = pv.records;
+      const keeper = recs.find((r) => r.keeper);
+      const picks = {};
+      pv.fields.forEach((f) => { picks[f.field] = new Set(f.default); });
+      const mode = {};
+      recs.forEach((r) => { mode[r.id] = r.keeper ? "keep" : "merge"; });
+      let showSame = false;
+
+      const isEmpty = (v) => v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length);
+      const fmtValue = (v) => Array.isArray(v)
+        ? v.map((x) => `<span class="chip">${esc(x)}</span>`).join(" ")
+        : `<span style="display:block;max-height:8em;overflow:auto">${esc(String(v))}</span>`;
+      const inMerge = (id) => mode[id] === "keep" || mode[id] === "merge";
+
+      function cell(f, r) {
+        const v = f.values[r.id];
+        if (isEmpty(v)) return `<td class="dim" style="vertical-align:top">—</td>`;
+        const off = !inMerge(r.id);
+        return `<td style="vertical-align:top;font-size:12.5px;line-height:1.45;${off ? "opacity:.35" : ""}">
+          <label class="row" style="gap:7px;align-items:flex-start;cursor:${off ? "default" : "pointer"}">
+            <input type="${f.list ? "checkbox" : "radio"}" name="dg-${esc(f.field)}" class="dg-pick"
+                   data-field="${esc(f.field)}" data-rec="${esc(r.id)}"
+                   ${picks[f.field].has(r.id) && !off ? "checked" : ""} ${off ? "disabled" : ""}
+                   style="margin-top:3px;flex:none">
+            ${fmtValue(v)}
+          </label></td>`;
+      }
+
+      function draw() {
+        const differing = pv.fields.filter((f) => f.differs);
+        const same = pv.fields.filter((f) => !f.differs);
+        const nMerge = recs.filter((r) => mode[r.id] === "merge").length;
+        const nSep = recs.filter((r) => mode[r.id] === "separate").length;
+        const nDel = recs.filter((r) => mode[r.id] === "delete").length;
+        const rowsFor = (list) => list.map((f) => `
+          <tr>
+            <td class="dim" style="white-space:nowrap;font-size:11px;text-transform:uppercase;letter-spacing:.05em;vertical-align:top;padding-top:11px">
+              ${esc(f.field.replace(/_/g, " "))}${f.list ? `<div style="text-transform:none;letter-spacing:0">pick any</div>` : ""}</td>
+            ${recs.map((r) => cell(f, r)).join("")}
+          </tr>`).join("");
+
+        detailEl.innerHTML = `
+          <div class="stack" style="gap:14px">
+            <div class="row wrap" style="gap:10px;align-items:center">
+              <span>${(RISK[entry.risk_level] || RISK.none).mark}</span>
+              <strong style="font-size:15px">${esc(keeper.name)} — ${recs.length} records</strong>
+              <span class="chip">Possible duplicate</span>
+            </div>
+            <div class="dim" style="font-size:12px">
+              One column per record. Pick the value to keep on each row; for a list (tags) tick as many as you like.
+              Under each copy, choose whether it is merged in, a different company, or deleted.
+            </div>
+            <div class="table-wrap" style="overflow-x:auto">
+              <table class="table" id="dg-table">
+                <thead><tr>
+                  <th style="width:110px">Field</th>
+                  ${recs.map((r) => `
+                    <th style="min-width:210px;vertical-align:top;font-weight:400;text-transform:none;letter-spacing:0">
+                      <div class="row wrap" style="gap:6px;align-items:center">
+                        <strong style="font-size:13px">${esc(r.name)}</strong>
+                        ${r.keeper ? `<span class="chip chip--brand" style="font-size:10.5px">original · kept</span>` : ""}
+                      </div>
+                      <div class="dim" style="font-size:11px">added ${fmt.dateTime(r.created_at)}${r.source_url ? ` · <a href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer">source ↗</a>` : ""}</div>
+                      ${r.why_flagged ? `<div class="dim" style="font-size:11px;margin-top:3px">${esc(r.why_flagged)}</div>` : ""}
+                      ${r.keeper ? "" : `
+                        <select class="select dg-mode" data-rec="${esc(r.id)}" style="margin-top:6px;font-size:12px;padding:4px 6px">
+                          <option value="merge" ${mode[r.id] === "merge" ? "selected" : ""}>Merge into original</option>
+                          <option value="separate" ${mode[r.id] === "separate" ? "selected" : ""}>Different company — keep</option>
+                          <option value="delete" ${mode[r.id] === "delete" ? "selected" : ""}>Delete this copy</option>
+                        </select>`}
+                    </th>`).join("")}
+                </tr></thead>
+                <tbody>
+                  ${differing.length ? rowsFor(differing) : `<tr><td colspan="${recs.length + 1}" class="dim" style="padding:14px">Every field matches across these records.</td></tr>`}
+                  ${same.length && showSame ? rowsFor(same) : ""}
+                </tbody>
+              </table>
+            </div>
+            ${same.length ? `<button class="btn btn--ghost btn--sm" id="dg-toggle-same" style="align-self:flex-start">
+                ${showSame ? "Hide" : "Show"} ${same.length} field${same.length === 1 ? "" : "s"} that already match</button>` : ""}
+            <div class="row wrap" style="gap:10px;align-items:center">
+              <button class="btn btn--primary" id="dg-go">⚖️ Save: ${[
+                nMerge && `merge ${nMerge}`, nSep && `keep ${nSep} separate`, nDel && `delete ${nDel}`,
+              ].filter(Boolean).join(", ") || "nothing to do"}</button>
+              <button class="btn btn--sm" id="dg-all-separate">Keep all separate</button>
+              <button class="btn btn--danger btn--sm" id="dg-all-delete">Delete all copies</button>
+              <span class="dim" style="font-size:11px">Merges can be undone under Recent merges</span>
+            </div>
+          </div>`;
+
+        detailEl.querySelectorAll(".dg-pick").forEach((el) => el.addEventListener("change", (e) => {
+          state.detailLocked = true;
+          const { field, rec } = e.target.dataset;
+          const f = pv.fields.find((x) => x.field === field);
+          if (f.list) {
+            if (e.target.checked) picks[field].add(rec); else picks[field].delete(rec);
+          } else {
+            picks[field] = new Set([rec]);
+          }
+        }));
+        detailEl.querySelectorAll(".dg-mode").forEach((el) => el.addEventListener("change", (e) => {
+          state.detailLocked = true;
+          mode[e.target.dataset.rec] = e.target.value;
+          draw();
+        }));
+        detailEl.querySelector("#dg-toggle-same")?.addEventListener("click", () => { showSame = !showSame; draw(); });
+        detailEl.querySelector("#dg-go").addEventListener("click", () => save());
+        detailEl.querySelector("#dg-all-separate").addEventListener("click", () => {
+          if (!confirmAction(`Keep all ${recs.length} records of ${keeper.name} as separate companies?`)) return;
+          recs.forEach((r) => { if (!r.keeper) mode[r.id] = "separate"; });
+          save(true);
+        });
+        detailEl.querySelector("#dg-all-delete").addEventListener("click", () => {
+          if (!confirmAction(`Delete the ${recs.length - 1} cop${recs.length === 2 ? "y" : "ies"} of ${keeper.name} and keep only the original?\n\nThe deleted records are kept in backups/deletions.`)) return;
+          recs.forEach((r) => { if (!r.keeper) mode[r.id] = "delete"; });
+          save(true);
+        });
+      }
+
+      async function save(confirmed = false) {
+        const ofMode = (m) => recs.filter((r) => mode[r.id] === m).map((r) => r.id);
+        const del = ofMode("delete");
+        if (!confirmed && del.length && !confirmAction(`Delete ${del.length} cop${del.length === 1 ? "y" : "ies"}? The deleted records are kept in backups/deletions.`)) return;
+        const btn = detailEl.querySelector("#dg-go");
+        if (btn) { btn.disabled = true; btn.textContent = "Saving…"; }
+        try {
+          const res = await api.mergeDuplicateGroup(entry.group_id, {
+            picks: Object.fromEntries(Object.entries(picks).map(([f, set]) => [f, [...set]])),
+            separate: ofMode("separate"), delete: del,
+          });
+          toast([res.merged && `Merged ${res.merged} into ${keeper.name}`,
+                 res.separate && `${res.separate} kept separate`,
+                 res.deleted && `${res.deleted} deleted`].filter(Boolean).join(" · ") || "Nothing changed");
+          state.detailLocked = false;
+          detailEl.dataset.showing = "";
+          await loadCounts();
+          await loadList();
+        } catch (err) {
+          state.detailLocked = false;
+          toast(`Couldn't save: ${err.message}`, "error");
+          draw();
+        }
+      }
+
+      draw();
     }
 
     /* ── Phase Y: grouped detail — one section per field, all candidates ── */
@@ -992,6 +1193,14 @@ export default {
         detailEl.innerHTML = `<div class="empty" style="padding:40px">Select an item from the list</div>`;
         return;
       }
+      if (entry.kind === "dupgroup") {
+        // The poll repaints every 10s; re-fetching the preview each time
+        // would flicker. Repaint only when it is a different group.
+        if (detailEl.dataset.showing === entry.entryId) return;
+        renderDupGroupDetail(entry);
+        return;
+      }
+      detailEl.dataset.showing = "";
       if (entry.kind === "group") {
         renderGroupDetail(entry);
         return;
@@ -1211,6 +1420,7 @@ export default {
       }
     }
     document.addEventListener("keydown", onKeydown);
+    const stopEsc = clearOnEscape(state.selectedIds, renderList);
 
     mountBatchRow();
     loadResolverCard();
@@ -1224,6 +1434,7 @@ export default {
 
     return () => {
       document.removeEventListener("keydown", onKeydown);
+      stopEsc();
       stopPoll();
     };
   },

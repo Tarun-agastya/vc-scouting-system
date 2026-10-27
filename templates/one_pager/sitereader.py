@@ -79,6 +79,16 @@ def norm_name(name: str) -> str:
     return _norm(_LEGAL_WORDS.sub(" ", str(name)))
 
 
+_DE_TRANSLIT = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"})
+
+
+def name_forms(name: str) -> set:
+    """The company name as a domain could spell it. Unicode folding drops the
+    umlaut (Thüga -> thuga), but German domains transliterate it
+    (thuega.de) — so both forms count (Oct 2026: Thüga's own site was refused)."""
+    return {f for f in (norm_name(name), norm_name(str(name).translate(_DE_TRANSLIT))) if f}
+
+
 def host(url: str) -> str:
     h = urlparse(url if "//" in str(url) else f"//{url}").netloc.lower().split(":")[0]
     return h[4:] if h.startswith("www.") else h
@@ -90,16 +100,17 @@ def is_official_domain(url: str, name: str) -> bool:
     eidolamaterials.ch, hula.earth, getbliro.com. A listing or news site
     (munich-startup.de, tech.eu) never matches, whatever it says about them.
     """
-    n = norm_name(name)
+    forms = name_forms(name)
     h = host(url)
-    if not n or not h:
+    if not forms or not h:
         return False
     labels = h.split(".")
     first = _norm(labels[0])
     candidates = {first, _norm("".join(labels[:-1])), _norm("".join(labels))}
-    if n in candidates:
+    if forms & candidates:
         return True
-    if any(first == n + s for s in _NAME_SUFFIXES) or any(first == p + n for p in _NAME_PREFIXES):
+    if any(first == n + s for n in forms for s in _NAME_SUFFIXES) or \
+            any(first == p + n for n in forms for p in _NAME_PREFIXES):
         return True
     # "REEcover AG" -> reecover; "Hula Earth" -> hula.earth handled above.
     return False

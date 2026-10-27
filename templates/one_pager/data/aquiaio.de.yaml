@@ -1,0 +1,109 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from aquiAIo.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: aquiaio.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Smart Maintenance für Wasserversorger via Sensorik und KI
+name: aquiAIo
+location: k. A.
+founded: k. A.
+team_size: k. A.
+sections:
+  loesung: >-
+    Das Unternehmen bietet eine Smart Maintenance Lösung als Dienstleistung für Wasserversorger
+    an. Die technische Umsetzung erfolgt durch den Einsatz von intelligenten Sensorknoten
+    in Kombination mit künstlicher Intelligenz. Durch diese Kombination werden Wartungsprozesse
+    in der Wasserinfrastruktur automatisiert und optimiert.
+  mehrwerte: ''
+  usp: ''
+  zielgruppe: >-
+    Die Zielgruppe des Unternehmens sind Wasserversorger. Das Unternehmen positioniert sich
+    im Bereich Manufacturing & Industry 4.0, um die Wartung von Wasserinfrastrukturen durch
+    technologische Lösungen zu verbessern.
+  geschaeftsmodell: >-
+    Das Unternehmen verfolgt ein B2B-Geschäftsmodell, bei dem die Smart Maintenance als Dienstleistung
+    an Wasserversorger verkauft wird.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: No images could be extracted — please add them to assets/aquiaio/ by hand
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: No images could be extracted — please add them to assets/aquiaio/ by hand
+sources:
+- >-
+  HubDrive database record: aquiAIo (id 9075c520-bc09-5e34-9a7b-c714b6f29acc) — used as a
+  lead only
+- 'Source article: https://accelerator.unternehmertum.de/portfolio'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: null
+    reason: none
+    conflict: false
+fact_candidates: {}
+source_record:
+  id: 9075c520-bc09-5e34-9a7b-c714b6f29acc
+  name: aquiAIo
+research:
+  covered:
+  - business_model
+  missing:
+  - product
+  - figures
+  - competition
+  - traction
+  - founded
+  - location
+  - team
+  website_found_via: null
+  searches:
+    paid: 0
+    cached: 0
+    free: 3
+review:
+  status: draft
+  open_questions:
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Location not found in any source (deck, website, web search) — enter it in the 'Location'
+    field.
+  - >-
+    Section 'Benefits & Performance' could not be drafted from the deck — please write it.
+  - >-
+    Section 'USP & Competitive Differentiation' could not be drafted from the deck — please
+    write it.
+  - No usable images were found on the website — please add two by hand.
+  - >-
+    Not found anywhere (database, website, web search): What the product is and how it works.
+    Add it in 'Your input' and regenerate, or the section stays thin.
+  - >-
+    Not found anywhere (database, website, web search): Competitors or the usual alternative.
+    Add it in 'Your input' and regenerate, or the section stays thin.
+  - >-
+    Not found anywhere (database, website, web search): Customers, pilots, partners or other
+    traction. Add it in 'Your input' and regenerate, or the section stays thin.
+  - >-
+    No official website found (the record has none, and no search result's domain matches
+    the company name). Add it in 'Your input' and regenerate.
+  - Paid web search was switched off for this draft.
+  - >-
+    No logo: no website was given, so none could be looked up. Upload one in the 'Logo' field,
+    or save it under data/assets/aquiaio/ and set 'logo:'.
+  - Web search found nothing clearly about aquiAIo (no paid credits).

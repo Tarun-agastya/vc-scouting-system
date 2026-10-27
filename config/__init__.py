@@ -145,6 +145,16 @@ class Settings(BaseSettings):
     # remapped, or a shared instance is used instead of the local one).
     searxng_url: str = "http://localhost:8888"
 
+    # Exa + Serper (27 Oct 2026) — paid backups once Tavily's credits ran low.
+    # Tried after SearXNG: Exa (dollar credit, $0.007 a search), then Tavily,
+    # then Serper (a ONE-TIME 2,500 searches, so last). Monthly caps are
+    # counted locally in search_usage_path; see ingestion/web_search.py.
+    exa_api_key: Optional[str] = None
+    serper_api_key: Optional[str] = None
+    exa_monthly_usd: float = 5.0
+    serper_monthly_cap: int = 300
+    search_usage_path: str = "logs/search_usage.json"
+
     # API
     api_host: str = "0.0.0.0"
     api_port: int = 8000

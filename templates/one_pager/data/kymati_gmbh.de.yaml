@@ -1,0 +1,129 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from KYMATI GmbH.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: kymati_gmbh.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Präzisions-Radarsensoren für die Industrieautomatisierung
+name: KYMATI GmbH
+location: k. A.
+founded: '2018'
+team_size: k. A.
+sections:
+  loesung: >-
+    Die KYMATI GmbH entwickelt und vermarktet eine proprietäre Produktpalette an Radarsensoren.
+    Diese Sensoren zeichnen sich durch eine hohe Präzision aus und sind bereits auf den internationalen
+    Märkten der Industrieautomatisierung akzeptiert. Die Technologie basiert auf dem Know-how
+    ehemaliger Experten aus den Bereichen Radar-Technologie und Deckfinder-Systeme.
+  mehrwerte: >-
+    Die eingesetzten Radarsensoren ermöglichen eine präzise Erfassung von Objekten innerhalb
+    von Produktionsumgebungen. Durch die hohe Präzision der Sensoren wird eine zuverlässige
+    Überwachung und Steuerung in Prozessen der Industrieautomatisierung ermöglicht.
+  usp: >-
+    Das Unternehmen nutzt die Expertise von ehemaligen Core-Tech-Teams von Symeo und Airbus.
+    Diese Erfahrung ermöglicht die Entwicklung von Radarsensor-Lösungen, die eine überlegene
+    Präzision im Vergleich zu Standardlösungen bieten.
+  zielgruppe: >-
+    Die Zielgruppe umfasst Unternehmen im Bereich der Industrieautomatisierung. Die Technologie
+    ist bereits auf internationalen Märkten in diesem Sektor etabliert und akzeptiert.
+  geschaeftsmodell: >-
+    Das Unternehmen verfolgt ein B2B-Geschäftsmodell durch den Verkauf seiner proprietären
+    Radarsensor-Produktpalette an Industriekunden.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: No images could be extracted — please add them to assets/kymati_gmbh/ by
+      hand
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: No images could be extracted — please add them to assets/kymati_gmbh/ by
+      hand
+sources:
+- >-
+  HubDrive database record: KYMATI GmbH (id d21f04c9-7e86-50b3-bf75-393b377306ce) — used as
+  a lead only
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: '2018'
+    reason: single
+    conflict: false
+    source:
+      kind: database
+      url: hubdrive://startup/d21f04c9-7e86-50b3-bf75-393b377306ce
+      snippet: >-
+        Teams von Symeo (Radar-Spin-off von Siemens) und Airbus (Deckfinder-Team) haben 2018
+        gemeinsam KYMATI gegründet. Industry: Manufacturing & Industry 4.0 Business model:
+        B2B Country: Germany Fu
+  location:
+    value: null
+    reason: none
+    conflict: false
+fact_candidates:
+  founded:
+  - value: '2018'
+    raw: 2018 gemeinsam KYMATI gegründet
+    kind: database
+    url: hubdrive://startup/d21f04c9-7e86-50b3-bf75-393b377306ce
+    snippet: >-
+      Teams von Symeo (Radar-Spin-off von Siemens) und Airbus (Deckfinder-Team) haben 2018
+      gemeinsam KYMATI gegründet. Industry: Manufacturing & Industry 4.0 Business model: B2B
+      Country: Germany Fu
+    low: 2018.0
+    high: 2018.0
+source_record:
+  id: d21f04c9-7e86-50b3-bf75-393b377306ce
+  name: KYMATI GmbH
+research:
+  covered:
+  - product
+  - business_model
+  - founded
+  - location
+  missing:
+  - figures
+  - competition
+  - traction
+  - team
+  website_found_via: null
+  searches:
+    paid: 0
+    cached: 0
+    free: 2
+review:
+  status: draft
+  open_questions:
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded '2018' rests only on the HubDrive database record, startup — check it before
+    export.
+  - >-
+    Location not found in any source (deck, website, web search) — enter it in the 'Location'
+    field.
+  - >-
+    Section 'Benefits & Performance' has no concrete figure — the sources gave none the model
+    could use. Add one in 'Your input' (e.g. tonnes, %, cost saving); the PowerPoint export
+    requires it.
+  - No usable images were found on the website — please add two by hand.
+  - >-
+    Not found anywhere (database, website, web search): Competitors or the usual alternative.
+    Add it in 'Your input' and regenerate, or the section stays thin.
+  - >-
+    Not found anywhere (database, website, web search): Customers, pilots, partners or other
+    traction. Add it in 'Your input' and regenerate, or the section stays thin.
+  - >-
+    No official website found (the record has none, and no search result's domain matches
+    the company name). Add it in 'Your input' and regenerate.
+  - Paid web search was switched off for this draft.
+  - >-
+    No logo: no website was given, so none could be looked up. Upload one in the 'Logo' field,
+    or save it under data/assets/kymati_gmbh/ and set 'logo:'.
+  - Web search found nothing clearly about KYMATI GmbH (no paid credits).

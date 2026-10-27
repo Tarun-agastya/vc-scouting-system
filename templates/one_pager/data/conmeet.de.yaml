@@ -1,0 +1,259 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from conmeet.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: conmeet.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: KI-zentriertes ERP-System für Handwerk und Bau
+name: conmeet
+website: https://www.conmeet.io/
+location: k. A.
+founded: '2023'
+team_size: 10–500
+logo: assets/conmeet/logo.png
+sections:
+  loesung: >-
+    conmeet bietet eine cloud-native Plattform, die Projektmanagement, Beschaffung, Terminplanung,
+    Baustellenabläufe, Dokumentation, Finanzen und Rechnungsstellung in einem einzigen System
+    vereint. Die Software ersetzt fragmentierte Einzeltools durch eine durchgängige Datenbasis,
+    wodurch manuelle Datenübertragungen und redundante Erfassungen eliminiert werden. Ein
+    integrierter KI-Layer automatisiert zudem wiederkehrende Prozessketten von der Kundenanfrage
+    bis zur Fakturierung.
+  mehrwerte: >-
+    Das System ermöglicht eine effiziente Materialwirtschaft, bei der Materialpositionen vom
+    Angebot bis zum Verbrauch konsistent nachverfolgt werden. Durch die Konsolidierung aller
+    Prozesse auf einer Datenbasis werden Fehlbedienungen reduziert und die operative Kominsitx
+    für Unternehmen mit 10 bis 500 Mitarbeitern deutlich verringert.
+  usp: >-
+    Im Gegensatz zu generischen Softwarelösungen bildet conmeet die spezifischen Abläufe von
+    Handwerks- und Baugewerken ab. Die Plattform bietet eine hohe Funktionstiefe in Bereichen
+    wie Nachtragsmanagement und Intercompany-Verrechnung für Unternehmensgruppen, während
+    sie gleichzeitig eine intuitive Bedienoberfläche für Monteure und die Buchhaltung bereitstellt.
+  zielgruppe: >-
+    Die Zielgruppe umfasst Handwerksbetriebe und Bauunternehmen in der DACH-Region mit 10
+    bis 500 Mitarbeitern. Dies umfasst sowohl ambitionierte junge Betriebe als auch etablierte
+    Mittelständler und komplexe Unternehmensgruppen mit mehreren rechtlich eigenständigen
+    Gesellschaften.
+  geschaeftsmodell: >-
+    Das Unternehmen verfolgt ein B2B-Modell und verkauft seine Softwarelösung als umfassendes
+    ERP-System für die Bau- und Handwerksbranche.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: 'Candidates in assets/conmeet/: web01.jpg'
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: 'Candidates in assets/conmeet/: web01.jpg'
+sources:
+- >-
+  HubDrive database record: conmeet (id 54f26983-54eb-53ce-8f43-5c3249de89b8) — used as a
+  lead only
+- >-
+  Website pages read: https://conmeet.io/, https://conmeet.io/impressum, https://conmeet.io/software/materialwirtschaft-lager,
+  https://conmeet.io/software/unternehmensgruppen, https://conmeet.io/unternehmen, https://conmeet.io/ki/ki-support
+- 'Website: https://www.conmeet.io/'
+- 'Logo: a logo image on the website'
+- 'Web search: https://inforcapital.com/companies/conmeet/'
+facts:
+  team_size:
+    value: 10–500
+    reason: single
+    conflict: false
+    source:
+      kind: news
+      url: https://inforcapital.com/companies/conmeet/
+      snippet: >-
+        on, and invoicing into a single shared real-time database, targeting firms with 10
+        to 500 employees in the DACH region. Its AI layer—branded conmeet://next—deploys autonomous
+        agen
+  founded:
+    value: '2023'
+    reason: agreed
+    conflict: false
+    source:
+      kind: news
+      url: https://inforcapital.com/companies/conmeet/
+      snippet: >-
+        $7.3M Raised | InforCapital. conmeet is a Borken-based ConstructionTech startup founded
+        in 2023. $7.3M raised across 2 rounds; latest led by Reimann Investors Venture Capital.
+  location:
+    value: null
+    reason: conflict
+    conflict: true
+    alternatives:
+    - value: Borken
+      kind: own_imprint
+      url: https://conmeet.io/impressum
+    - value: Borken
+      kind: news
+      url: https://inforcapital.com/companies/conmeet/
+    - value: Registergericht
+      kind: own_imprint
+      url: https://conmeet.io/impressum
+    - value: Munich
+      kind: database
+      url: hubdrive://startup/54f26983-54eb-53ce-8f43-5c3249de89b8
+fact_candidates:
+  team_size:
+  - value: 10–500
+    raw: 10 to 500 employees
+    kind: news
+    url: https://inforcapital.com/companies/conmeet/
+    snippet: >-
+      on, and invoicing into a single shared real-time database, targeting firms with 10 to
+      500 employees in the DACH region. Its AI layer—branded conmeet://next—deploys autonomous
+      agen
+    low: 10.0
+    high: 500.0
+  founded:
+  - value: '2023'
+    raw: Founded in 2023
+    kind: database
+    url: hubdrive://startup/54f26983-54eb-53ce-8f43-5c3249de89b8
+    snippet: >-
+      operating system for mid-sized trades and construction businesses. Description: Founded
+      in 2023 by Benedikt Kisner, Leandro Ananias and Lennart Eckerlein, conmeet has develope
+    low: 2023.0
+    high: 2023.0
+  - value: '2023'
+    raw: founded in 2023
+    kind: news
+    url: https://inforcapital.com/companies/conmeet/
+    snippet: >-
+      $7.3M Raised | InforCapital. conmeet is a Borken-based ConstructionTech startup founded
+      in 2023. $7.3M raised across 2 rounds; latest led by Reimann Investors Venture Capital.
+    low: 2023.0
+    high: 2023.0
+  location:
+  - value: Munich
+    raw: 'City: Munich'
+    kind: database
+    url: hubdrive://startup/54f26983-54eb-53ce-8f43-5c3249de89b8
+    snippet: >-
+      fragmented workflows. Industry: Construction & Real Estate Business model: B2B City:
+      Munich Country: Germany Founded: 2023 Funding stage: Seed
+  - value: Borken
+    raw: 46325 Borken
+    kind: own_imprint
+    url: https://conmeet.io/impressum
+    snippet: >-
+      Impressum Anbieter conmeet GmbH Am Fliegerberg 1 46325 Borken Vertreten durch die Geschäftsführer:
+      Leandro Ananias, Lennart Eckerlein, Benedi
+  - value: Registergericht
+    raw: 21418 Registergericht
+    kind: own_imprint
+    url: https://conmeet.io/impressum
+    snippet: >-
+      info@conmeet.io Telefon: +49 2861 80321 0 Registereintrag Handelsregister: HRB 21418
+      Registergericht: Amtsgericht Coesfeld Umsatzsteuer-ID DE 362961319 Angaben zu audiovisuellen
+      Me
+  - value: Borken
+    raw: based in Borken
+    kind: news
+    url: https://inforcapital.com/companies/conmeet/
+    snippet: >-
+      rs Venture Capital. conmeet About conmeet conmeet is a ConstructionTech startup based
+      in Borken, Germany that has raised $7.3M in venture capital across 2 funding rounds
+      since
+  funding_total:
+  - value: USD 7.3M
+    raw: raised $7.3M
+    kind: news
+    url: https://inforcapital.com/companies/conmeet/
+    snippet: >-
+      conmeet conmeet is a ConstructionTech startup based in Borken, Germany that has raised
+      $7.3M in venture capital across 2 funding rounds since 2023. The company reached Seed
+    low: 7300000.0
+    high: 7300000.0
+  - value: EUR 6M
+    raw: raises €6M
+    kind: news
+    url: https://inforcapital.com/companies/conmeet/
+    snippet: >-
+      nstitutional investors across 2 rounds Recent news about conmeet Fundingconmeet raises
+      €6M to power construction businesses with AIAugust 2026 Questions about conmeet How
+    low: 6000000.0
+    high: 6000000.0
+sources_rejected:
+- url: >-
+    https://www.eu-startups.com/2026/02/german-ai-contech-startup-conmeet-secures-e1-3-million-pre-seed-as-it-exits-stealth-mode/
+  reason: >-
+    names the company but none of its identity anchors (domain conmeet.io; cities borken,
+    muenchen, munich, münchen, registergericht; words arbeite, arbeits, artikel, baustel,
+    betrieb, einkauf, gesells, handwer) — probably another company with the same name, or
+    a listing
+- url: https://www.crunchbase.com/person/benedict-kisner
+  reason: >-
+    names the company but none of its identity anchors (domain conmeet.io; cities borken,
+    muenchen, munich, münchen, registergericht; words arbeite, arbeits, artikel, baustel,
+    betrieb, einkauf, gesells, handwer) — probably another company with the same name, or
+    a listing
+- url: >-
+    https://www.startupresearcher.com/news/ai-construction-tech-startup-conmeet-secures-6-million-in-seed-funding
+  reason: >-
+    names the company but none of its identity anchors (domain conmeet.io; cities borken,
+    muenchen, munich, münchen, registergericht; words arbeite, arbeits, artikel, baustel,
+    betrieb, einkauf, gesells, handwer) — probably another company with the same name, or
+    a listing
+- url: >-
+    https://tech.eu/2026/08/05/conmeet-raises-eur6m-to-power-construction-businesses-with-ai/
+  reason: >-
+    names the company but none of its identity anchors (domain conmeet.io; cities borken,
+    muenchen, munich, münchen, registergericht; words arbeite, arbeits, artikel, baustel,
+    betrieb, einkauf, gesells, handwer) — probably another company with the same name, or
+    a listing
+source_record:
+  id: 54f26983-54eb-53ce-8f43-5c3249de89b8
+  name: conmeet
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - founded
+  - location
+  - team
+  missing: []
+  website_found_via: a link in the source article
+  searches:
+    paid: 0
+    cached: 0
+    free: 1
+review:
+  status: draft
+  open_questions:
+  - >-
+    Website https://www.conmeet.io/ was identified automatically (a link in the source article;
+    its domain matches the name) — confirm it is the company's own site.
+  - >-
+    Location: sources disagree and none clearly outranks the others — left as 'k. A.'. They
+    say: Borken (the company's Impressum, conmeet.io); Borken (a third-party page, inforcapital.com);
+    Registergericht (the company's Impressum, conmeet.io); Munich (the HubDrive database record,
+    startup). Enter the right value in the 'Location' field.
+  - >-
+    Team size '10–500' rests only on a third-party page, inforcapital.com — check it before
+    export.
+  - >-
+    Section 'Benefits & Performance': '10' — appears in a source, but about something else:
+    “…anagement, procurement, site documentation, and invoicing into a single shared real-time
+    database, targeting firms with 10 to 500 employees …”; '500' — appears in a source, but
+    about something else: “…ent, procurement, site documentation, and invoicing into a single
+    shared real-time database, targeting firms with 10 to 500 employees in the…”. Check before
+    export.
+  - >-
+    Section 'Target Group & Customers': '10' comes only from inforcapital.com (third-party);
+    '500' comes only from inforcapital.com (third-party). Check before export.
+  - >-
+    Images: 1 candidates were extracted to data/assets/conmeet/. Pick two and enter them under
+    'visuals' as image: assets/conmeet/<file> (in both language files).
+  - >-
+    Logo taken automatically from a logo image on the website — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - >-
+    Web search added 1 third-party source(s) (no paid credits). Facts from them come from
+    third parties — check them against the links under 'sources'.

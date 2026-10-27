@@ -1,0 +1,239 @@
+# GT Hub One-Pager (English) — DRAFT, generated from NavVis.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: navvis.de.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: 3D mapping technology for the digitalization of industrial plants
+name: NavVis
+website: https://www.navvis.com
+location: n/a
+founded: '2013'
+team_size: n/a
+logo: assets/navvis/logo.png
+sections:
+  loesung: >-
+    NavVis develops high-precision 3D mapping technologies to create digital twins of large
+    industrial plants and commercial spaces. The solution combines mobile reality capture
+    systems of the LX series with the IVION platform to transform physical spaces into intelligent,
+    web-accessible data models. These serve as a central data source for planning and control.
+  mehrwerte: >-
+    The technology enables the creation of digital twins that reduce rework and downtime.
+    The IVION platform already hosts more than two billion square meters of industrial plants,
+    construction sites, and buildings, providing the basis for automation and AI-supported
+    decisions.
+  usp: >-
+    In contrast to conventional methods, NavVis uses precise SLAM technology that meets accuracy
+    standards for surveying equipment. The solution enables the automatic alignment of scan
+    data and the creation of photorealistic point clouds, which serve as a reliable "Source
+    of Spatial Truth" for the entire engineering chain.
+  zielgruppe: >-
+    The target group includes companies in the field of Manufacturing & Industry 4.0 as well
+    as professional surveying specialists. High acceptance is underscored by the fact that
+    customers already use NavVis technology for 90% of their projects.
+  geschaeftsmodell: >-
+    The company follows a B2B model and sells hardware solutions (LX series) as well as the
+    associated software platform IVION for data management and visualization.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    placeholder: 'Candidates in assets/navvis/: web01.jpg'
+  visual_how_it_works:
+    label: How the Solution Works
+    placeholder: 'Candidates in assets/navvis/: web01.jpg'
+sources:
+- >-
+  HubDrive database record: NavVis (id cb4b4969-1dfc-53ae-80e9-02038d535f9e) — used as a lead
+  only
+- 'Source article: https://www.baystartup.de/startupdate/hall-of-fame'
+- >-
+  Website pages read: https://www.navvis.com, https://www.navvis.com/imprint, https://www.navvis.com/company/about,
+  https://www.navvis.com/company/careers, https://www.navvis.com/company/contact, https://www.navvis.com/company/trust-center
+- 'Website: https://www.navvis.com'
+- 'Logo: a logo image on the website'
+- 'Web search: https://de.navvis.com/'
+- 'Web search: https://de.navvis.com/company/about'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: '2013'
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_site
+      url: https://www.navvis.com/company/about
+      snippet: >-
+        Reality You Trust. — NavVis is the Source of Spatial Truth for the built world. Founded
+        in 2013, the company was built on a single conviction: the people who build and operate
+  location:
+    value: null
+    reason: conflict
+    conflict: true
+    alternatives:
+    - value: Munich
+      kind: own_imprint
+      url: https://www.navvis.com/imprint
+    - value: München
+      kind: own_site
+      url: https://www.navvis.com/company/about
+    - value: München
+      kind: own_site
+      url: https://www.navvis.com/company/contact
+    - value: München
+      kind: own_site
+      url: https://de.navvis.com/company/about
+    - value: München
+      kind: news
+      url: https://www.baystartup.de/startupdate/hall-of-fame
+    - value: Munich
+      kind: database
+      url: hubdrive://startup/cb4b4969-1dfc-53ae-80e9-02038d535f9e
+    - value: Responsible
+      kind: own_imprint
+      url: https://www.navvis.com/imprint
+    - value: Nav
+      kind: own_imprint
+      url: https://www.navvis.com/imprint
+fact_candidates:
+  founded:
+  - value: '2013'
+    raw: 'Founded: 2013'
+    kind: database
+    url: hubdrive://startup/cb4b4969-1dfc-53ae-80e9-02038d535f9e
+    snippet: >-
+      Manufacturing & Industry 4.0 Business model: B2B City: Munich Country: Germany Founded:
+      2013 Employees: 51-200
+    low: 2013.0
+    high: 2013.0
+  - value: '2013'
+    raw: 'Gegründet: 2013'
+    kind: news
+    url: https://www.baystartup.de/startupdate/hall-of-fame
+    snippet: >-
+      z zu steigern und neue Wege der Rauminteraktion und -verwaltung zu erschließen. Gegründet:
+      2013
+    low: 2013.0
+    high: 2013.0
+  - value: '2013'
+    raw: Founded in 2013
+    kind: own_site
+    url: https://www.navvis.com/company/about
+    snippet: >-
+      Reality You Trust. — NavVis is the Source of Spatial Truth for the built world. Founded
+      in 2013, the company was built on a single conviction: the people who build and operate
+    low: 2013.0
+    high: 2013.0
+  - value: '2013'
+    raw: 2013 gegründet
+    kind: own_site
+    url: https://de.navvis.com/company/about
+    snippet: >-
+      ertrauen. — NavVis ist die Quelle räumlicher Wahrheit für die gebaute Welt. Das 2013
+      gegründete Unternehmen basiert auf einer einzigen Überzeugung: Die Menschen, die die
+      phys
+    low: 2013.0
+    high: 2013.0
+  location:
+  - value: Munich
+    raw: 'City: Munich'
+    kind: database
+    url: hubdrive://startup/cb4b4969-1dfc-53ae-80e9-02038d535f9e
+    snippet: >-
+      oor navigation apps. Industry: Manufacturing & Industry 4.0 Business model: B2B City:
+      Munich Country: Germany Founded: 2013 Employees: 51-200
+  - value: München
+    raw: Mit Sitz in München
+    kind: news
+    url: https://www.baystartup.de/startupdate/hall-of-fame
+    snippet: >-
+      s deutsches Unternehmen im Bereich der Indoor-Mapping- und Navigationslösungen. Mit
+      Sitz in München entwickelt NavVis hochpräzise 3D-Mapping-Technologie, die insbesondere
+      für die
+  - value: Munich
+    raw: 80636 Munich
+    kind: own_imprint
+    url: https://www.navvis.com/imprint
+    snippet: >-
+      Imprint Office Address NavVis GmbH Blutenburgstr. 18 80636 Munich Germany Office Management
+      +49 89 7169 250 20 info@navvis.com www.navvis.com Com
+  - value: Responsible
+    raw: 00001 Responsible
+    kind: own_imprint
+    url: https://www.navvis.com/imprint
+    snippet: >-
+      s per Art. 27a German VAT Act / Umsatzsteuergesetz) Wirtschafts-ID: DE289647731-00001
+      Responsible for the content according to § 55 para 2 RStV: Felix Reinshagen (address
+      as abo
+  - value: Nav
+    raw: 2021 Nav
+    kind: own_imprint
+    url: https://www.navvis.com/imprint
+    snippet: >-
+      is. Content displayed may be subject to copyright of third parties. Copyright © 2021
+      NavVis GmbH. All rights reserved. Liability To the extent permitted by law, any lia
+sources_rejected:
+- url: https://www.unternehmertum.de/start-ups/navvis
+  reason: >-
+    names the company but none of its identity anchors (domain navvis.com; cities muenchen,
+    munich, münchen, nav, responsible; words built, capture, content, employe, files, hosting,
+    industr, instanc) — probably another company with the same name, or a listing
+- url: https://www.unternehmertum.de/start-ups/navvis
+  reason: >-
+    names the company but none of its identity anchors (domain navvis.com; cities muenchen,
+    munich, münchen, nav, responsible; words built, capture, content, employe, files, hosting,
+    industr, instanc) — probably another company with the same name, or a listing
+source_record:
+  id: cb4b4969-1dfc-53ae-80e9-02038d535f9e
+  name: NavVis
+research:
+  covered:
+  - product
+  - figures
+  - traction
+  - business_model
+  - founded
+  - location
+  - team
+  missing:
+  - competition
+  website_found_via: database
+  searches:
+    paid: 0
+    cached: 0
+    free: 3
+review:
+  status: draft
+  open_questions:
+  - Translated automatically from the Deutsch version — read it through before use.
+  - >-
+    Location: sources disagree and none clearly outranks the others — left as 'k. A.'. They
+    say: Munich (the company's Impressum, navvis.com); München (the company's website, navvis.com);
+    München (the company's website, navvis.com); München (the company's website, de.navvis.com);
+    München (a third-party page, baystartup.de); Munich (the HubDrive database record, startup);
+    Responsible (the company's Impressum, navvis.com); Nav (the company's Impressum, navvis.com).
+    Enter the right value in the 'Location' field.
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Section 'Benefits & Performance' has no concrete figure — the sources gave none the model
+    could use. Add one in 'Your input' (e.g. tonnes, %, cost saving); the PowerPoint export
+    requires it.
+  - >-
+    Images: 1 candidates were extracted to data/assets/navvis/. Pick two and enter them under
+    'visuals' as image: assets/navvis/<file> (in both language files).
+  - >-
+    Not found anywhere (database, website, web search): Competitors or the usual alternative.
+    Add it in 'Your input' and regenerate, or the section stays thin.
+  - >-
+    Logo taken automatically from a logo image on the website — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - >-
+    Web search added 2 third-party source(s) (no paid credits). Facts from them come from
+    third parties — check them against the links under 'sources'.

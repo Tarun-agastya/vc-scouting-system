@@ -43,13 +43,28 @@ specifically because DuckDuckGo's OWN scrape is the thing that failed first,
 20 lines above — SearXNG is the more robust free option, not an equal
 alternative to it.
 
+27 Oct 2026 — Tavily's 1,000 monthly credits were down to 4, so the order is
+now Exa -> Tavily -> Serper -> SearXNG -> DuckDuckGo. Exa is a dollar
+credit ($0.007 a search, snippets included); Serper is Google results from a
+ONE-TIME 2,500 searches, so it goes last of the paid ones. Neither has a
+usable monthly limit of its own, so each is capped per month here
+(settings.exa_monthly_usd, settings.serper_monthly_cap) on a small local
+usage file. SearXNG stays BEHIND the paid ones: with Bing/Yep as its engines
+it answered "KONUX railway startup Munich" with ventilation-equipment pages
+(27 Oct 2026) — the decoy problem above, and this module's callers stage
+facts from what it returns. An empty answer from a paid provider is taken as
+the answer, so one query never pays twice.
+
 This whole module is the ONE explicit exception to the "all inference stays
 local" invariant (A.1) — the search query (a public startup name) leaves the
 machine; the LLM reasoning over the results still runs locally.
 """
+import json
 import logging
 import threading
 import time
+from datetime import datetime
+from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
 
 import httpx
@@ -89,7 +104,120 @@ class _SearchUnavailable(Exception):
     """A provider is unconfigured or its call failed — try the next one."""
 
 
-# ── Tavily (primary) ─────────────────────────────────────────────────────────
+# ── Monthly usage (Exa, Serper) ─────────────────────────────────────────────
+
+_usage_lock = threading.Lock()
+
+
+def _usage_file() -> Path:
+    from config import settings
+
+    path = Path(settings.search_usage_path)
+    return path if path.is_absolute() else Path(__file__).resolve().parent.parent / path
+
+
+def _month() -> str:
+    return datetime.now().strftime("%Y-%m")
+
+
+def usage_this_month() -> dict:
+    """{"exa_usd": float, "serper": int} spent by the pipeline this month."""
+    try:
+        data = json.loads(_usage_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    m = data.get(_month(), {})
+    return {"exa_usd": float(m.get("exa_usd", 0)), "serper": int(m.get("serper", 0))}
+
+
+def _record_usage(key: str, amount: float) -> None:
+    with _usage_lock:
+        path = _usage_file()
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        m = data.setdefault(_month(), {})
+        m[key] = round(m.get(key, 0) + amount, 4)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+        except OSError as exc:
+            logger.warning(f"[WebSearch] could not record {key} usage: {exc}")
+
+
+# ── Exa (first paid) ─────────────────────────────────────────────────────────
+
+_EXA_URL = "https://api.exa.ai/search"
+_EXA_COST_USD = 0.007        # one search with highlights, as billed Oct 2026
+
+
+def _search_exa(query: str, max_results: int, timeout: float) -> list:
+    from config import settings
+
+    if not settings.exa_api_key:
+        raise _SearchUnavailable("EXA_API_KEY not configured")
+    if usage_this_month()["exa_usd"] + _EXA_COST_USD > settings.exa_monthly_usd:
+        raise _SearchUnavailable(f"monthly Exa budget of ${settings.exa_monthly_usd:g} used up")
+
+    resp = httpx.post(
+        _EXA_URL,
+        headers={"x-api-key": settings.exa_api_key},
+        json={
+            "query": query,
+            "numResults": max_results,
+            "type": "auto",
+            # Highlights are the snippet; they cost nothing extra.
+            "contents": {"highlights": {"numSentences": 3, "highlightsPerUrl": 1}},
+        },
+        timeout=timeout,
+    )
+    resp.raise_for_status()          # 402 = out of credit -> next provider
+    data = resp.json()
+    cost = (data.get("costDollars") or {}).get("total")
+    _record_usage("exa_usd", float(cost) if cost is not None else _EXA_COST_USD)
+
+    return [
+        {
+            "title": r.get("title") or "",
+            "url": r.get("url", ""),
+            "snippet": " ".join(" ".join(r.get("highlights") or []).split()),
+        }
+        for r in data.get("results", [])
+        if r.get("url")
+    ][:max_results]
+
+
+# ── Serper (last paid — one-time credits) ────────────────────────────────────
+
+_SERPER_URL = "https://google.serper.dev/search"
+
+
+def _search_serper(query: str, max_results: int, timeout: float) -> list:
+    from config import settings
+
+    if not settings.serper_api_key:
+        raise _SearchUnavailable("SERPER_API_KEY not configured")
+    if usage_this_month()["serper"] >= settings.serper_monthly_cap:
+        raise _SearchUnavailable(f"monthly Serper cap of {settings.serper_monthly_cap} used up")
+
+    resp = httpx.post(
+        _SERPER_URL,
+        headers={"X-API-KEY": settings.serper_api_key},
+        json={"q": query, "num": max_results},
+        timeout=timeout,
+    )
+    resp.raise_for_status()
+    _record_usage("serper", 1)
+
+    return [
+        {"title": r.get("title", ""), "url": r.get("link", ""), "snippet": r.get("snippet", "")}
+        for r in resp.json().get("organic", [])
+        if r.get("link")
+    ][:max_results]
+
+
+# ── Tavily ───────────────────────────────────────────────────────────────────
 
 _TAVILY_URL = "https://api.tavily.com/search"
 
@@ -207,16 +335,22 @@ def _search_duckduckgo(query: str, max_results: int, timeout: float) -> list:
 
 
 _PROVIDERS = [
+    ("exa", _search_exa),
     ("tavily", _search_tavily),
+    ("serper", _search_serper),
     ("searxng", _search_searxng),
     ("duckduckgo", _search_duckduckgo),
 ]
 
+# Free providers whose empty answer is not trusted as "nothing exists": an
+# upstream engine blocking SearXNG also looks like zero results.
+_FALL_THROUGH_WHEN_EMPTY = {"searxng"}
+
 
 def search(query: str, max_results: int = 5, timeout: float = 15.0) -> list:
     """
-    Query the web via whichever provider actually works, in order (Tavily,
-    then self-hosted SearXNG, then DuckDuckGo as a last resort). Synchronous
+    Query the web via whichever provider actually works, in order (Exa,
+    Tavily, Serper, then self-hosted SearXNG, then DuckDuckGo). Synchronous
     (matches
     reasoning/qwen_client.py's sync-client pattern; the caller dispatches it
     off the event loop via run_in_executor, same as every Ollama call).
@@ -227,7 +361,11 @@ def search(query: str, max_results: int = 5, timeout: float = 15.0) -> list:
     """
     for name, fn in _PROVIDERS:
         try:
-            return fn(query, max_results, timeout)
+            results = fn(query, max_results, timeout)
+            if not results and name in _FALL_THROUGH_WHEN_EMPTY:
+                logger.info(f"[WebSearch] {name} found nothing for {query!r}; trying the next provider")
+                continue
+            return results
         except Exception as exc:
             logger.warning(f"[WebSearch] {name} unavailable for {query!r}: {exc}")
 

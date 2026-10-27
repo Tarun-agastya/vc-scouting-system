@@ -95,6 +95,8 @@ export const api = {
   /** Phase Q3: bulk Interested/Not Interested marking. status: "interested" | "not_interested" | null (clears back to unset). */
   markInterest: (ids, status) => post("/scout/mark-interest", { ids, status }),
   /** block=true: also stop it being ingested again ("not a startup"). */
+  /** Name type-ahead (⌘K palette) — keyword only, a few ms per keystroke. */
+  suggestStartups: (q, limit = 6) => get("/scout/suggest", { q, limit }),
   bulkDeleteStartups: (ids, block = false) => post("/scout/startups/bulk-delete", { ids, block }, { timeout: 120000 }),
   deleteStartup: (id, block = false) => del(`/scout/startup/${id}`, { confirm: "true", block: block ? "true" : "false" }),
   /** Review Inbox: delete the startup a grouped entry is about (and block it by default). */
@@ -174,6 +176,15 @@ export const api = {
   /** Phase Q4: approve/reject a human-selected set of reviews in one call — still 100% human-triggered, just fewer clicks. */
   bulkApproveReviews: (ids) => post("/reviews/bulk-approve", { ids }),
   bulkRejectReviews: (ids) => post("/reviews/bulk-reject", { ids }),
+  /** Possible duplicates, one entry per company with every copy (27 Oct 2026). */
+  listDuplicateGroups: (filters) => get("/reviews/duplicate-groups", filters),
+  duplicateGroupPreview: (groupId) => get(`/reviews/duplicate-groups/${groupId}/preview`),
+  /** picks {field: [recordId…]}, separate [recordId…], delete [recordId…] */
+  mergeDuplicateGroup: (groupId, body) =>
+    post(`/reviews/duplicate-groups/${groupId}/merge`, body, { timeout: 120000 }),
+  /** The inbox bulk toolbar: action approve|reject|delete on rows of any kind. */
+  bulkInboxEntries: (action, entries) =>
+    post("/reviews/entries/bulk", { action, entries }, { timeout: 300000 }),
   /** target: "incoming" | "master" | "both" — neither merge nor keep, just remove the data */
   deleteReview: (id, target, block = false) => post(`/reviews/${id}/delete?target=${target}&block=${block}`),
   /** Exact SQL-aggregated risk-level breakdown (Phase Z-4) — never disagrees
@@ -214,6 +225,9 @@ export const api = {
   /** Server-side CSV of the CURRENT filter set (not just the loaded page),
    *  semicolon-delimited + BOM so German Excel opens it with umlauts intact. */
   regionalExportUrl: (filters) => `/regional/export.csv${qs(filters)}`,
+  regionalExportSelectedUrl: (ids) => `/regional/export.csv?ids=${ids.map(encodeURIComponent).join(",")}`,
+  regionalBulkEdit: (ids, changes) => post("/regional/bulk-edit", { ids, changes }),
+  regionalBulkDelete: (ids) => post("/regional/bulk-delete", { ids }),
 
   // ── One-pager generator ───────────────────────────────────────────────
   /** Drafts on disk, one entry per startup with its "de" and "en" versions. */
@@ -287,6 +301,7 @@ export const api = {
   addWebSource: (src) => post("/sources/web", src),
   addRssFeed: (feed) => post("/sources/rss", feed),
   deleteWebSource: (id) => del(`/sources/web/${id}`),
+  deleteRssFeed: (url) => del(`/sources/rss?url=${encodeURIComponent(url)}`),
 
   // ── Site profiles (Phase R-2 — adaptive pipeline) ───────────────────────
   /** What the structural inspector has learned about each source's page shape. */
