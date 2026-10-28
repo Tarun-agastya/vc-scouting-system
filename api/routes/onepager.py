@@ -191,6 +191,8 @@ def startup_record(startup_id: str) -> dict:
             "founded_year": s.founded_year, "employee_count": s.employee_count,
             "funding_stage": s.funding_stage, "total_funding_usd": s.total_funding_usd,
             "source_url": s.source_url,
+            # Only read for other spellings of the name (research.spelling_variants).
+            "source_excerpt": s.source_excerpt,
         }
     finally:
         db.close()

@@ -302,6 +302,13 @@ def _cache_get(query: str) -> Optional[list]:
     return None
 
 
+def _cache_provider(query: str) -> Optional[str]:
+    try:
+        return json.loads(_cache_path(query).read_text(encoding="utf-8")).get("provider")
+    except (OSError, ValueError):
+        return None
+
+
 def _cache_put(query: str, results: list, provider: str) -> None:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     _cache_path(query).write_text(json.dumps(
@@ -435,6 +442,17 @@ def _names_company(result: dict, name: str) -> bool:
     return not _profile_of_other_company(result.get("url", ""), name)
 
 
+def _answers(results: list, name: str) -> bool:
+    """Does any result concern the company: it names it, or its domain is
+    built on the name (how a missing website is found)?"""
+    import sitereader
+
+    n = sitereader.norm_name(name)
+    return any(_names_company(r, name) or
+               (len(n) >= 4 and sitereader._norm(_domain(r.get("url", "")).split(".")[0]).startswith(n))
+               for r in results)
+
+
 def queries_for(name: str) -> List[str]:
     """Two questions the deck most often leaves open: the company facts (city,
     founding, team) and outside evidence (funding, customers, press). Plain
@@ -470,27 +488,33 @@ def search(name: str, queries: List[str], website: Optional[str] = None, *,
             continue
         rep.queries.append(q)
         results = _cache_get(q)
+        provider = _cache_provider(q) if results is not None else None
         if results is not None:
             rep.cached += 1
         else:
             results = _searxng(q)
             if results:
                 rep.free += 1
-                _cache_put(q, results, "searxng")
-            elif allow_paid and rep.paid >= max_paid:
+                provider = "searxng"
+                _cache_put(q, results, provider)
+        # Free results that never mention the company are noise, not an answer:
+        # for "aquiAIo" (Oct 2026) SearXNG returned Hotels.com and Google
+        # Translate help for every query, and that stopped the paid fallback
+        # and was cached for later runs. A PAID answer is final, even an
+        # empty one, so the same query is never bought twice.
+        if provider in (None, "searxng") and not _answers(results, name):
+            if allow_paid and rep.paid >= max_paid:
                 rep.notes.append(f"Paid web search skipped: per-draft limit of {max_paid} paid searches reached.")
-                results = []
             elif allow_paid:
-                results, provider, skipped = _paid_search(q, own)
-                if results is None:
+                paid, provider, skipped = _paid_search(q, own)
+                if paid is None:
                     rep.notes.append(f"Paid web search skipped: {'; '.join(skipped)}.")
-                    results = []
                 else:
                     rep.paid += 1
-                    _cache_put(q, results, provider)
+                    _cache_put(q, paid, provider)
+                    results = paid
             else:
                 rep.notes.append("Paid web search was switched off for this draft.")
-                results = []
 
         for r in results:
             u = r["url"].split("#")[0]

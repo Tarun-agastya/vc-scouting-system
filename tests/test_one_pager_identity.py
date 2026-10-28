@@ -131,3 +131,13 @@ def test_audit_redecides_from_stored_candidates(tmp_path):
     truth = {"bliro": {"team_size": {"value": "30–31"}}}
     assert fa.audit(tmp_path, truth)[0][4] == "WRONG"                       # what shipped
     assert fa.audit(tmp_path, truth, re_decide=True)[0][2:] == ("ca. 28", "30–31", "close")
+
+
+def test_spelling_variants_from_the_source_text():
+    """UnternehmerTUM's tile: heading 'aquiAIo', text 'aquAIo' (the real name)."""
+    import research
+
+    text = "aquiAIo:\naquiAIo aquAIo offers smart maintenance as a service to water utilities."
+    assert research.spelling_variants("aquiAIo", text) == ["aquAIo"]
+    assert research.spelling_variants("Acme Robotics", "Acme Robotix builds arms") == [], "one-word names only"
+    assert research.spelling_variants("Qodia", "Qodia, Quora and Codia") == [], "short names give false variants"

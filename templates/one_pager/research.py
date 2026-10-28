@@ -107,6 +107,7 @@ class Research:
     notes: List[str] = field(default_factory=list)
     record: dict = field(default_factory=dict)
     rejected: List[tuple] = field(default_factory=list)      # (url, reason) — F5
+    warnings: List[str] = field(default_factory=list)        # first in open_questions
 
     @property
     def missing(self) -> List[str]:
@@ -138,6 +139,24 @@ def record_text(rec: dict) -> str:
         if v not in (None, "", []):
             lines.append(f"{label}: {v}")
     return "\n".join(lines)
+
+
+def spelling_variants(name: str, text: str) -> List[str]:
+    """Other spellings of a one-word name in the record's own source text.
+    Portfolio pages have typos: UnternehmerTUM's tile is headed "aquiAIo" and
+    its text says "aquAIo" — the real name (its domain was aquaio.de). Near
+    spellings only: same first two letters, 85% similar."""
+    import difflib
+
+    n = sitereader.norm_name(name)
+    if len(n) < 5 or len(str(name).split()) > 1:
+        return []
+    out = set()
+    for w in re.findall(r"\w[\w.-]*\w", text or ""):
+        nw = sitereader._norm(w)
+        if nw != n and len(nw) >= 4 and nw[:2] == n[:2] and difflib.SequenceMatcher(None, nw, n).ratio() >= 0.85:
+            out.add(w)
+    return sorted(out)
 
 
 def run(rec: dict, *, website: Optional[str] = None, website_via: str = "your input",
@@ -187,6 +206,24 @@ def run(rec: dict, *, website: Optional[str] = None, website_via: str = "your in
                 websearch.rebuild(res.web, name, found)
                 log(f"✓ Website found via web search: {found}")
 
+    # 3b. The name found nothing, but the source text spells it another way:
+    # one search for that spelling. The page keeps the record's name — only a
+    # person renames — but is told about the other spelling.
+    variants = spelling_variants(name, " ".join(
+        [str(rec.get(k) or "") for k in ("source_excerpt", "short_description", "description")] + [res.article]))
+    for v in variants[:1]:
+        res.warnings.append(f"The source also writes the name as '{v}'. If that is the company's real "
+                            f"name, correct the name and regenerate.")
+        if allow_web and not res.web.results and not res.website:
+            log(f"• Nothing found for '{name}' — searching the source's other spelling '{v}'")
+            websearch.search(v, [FACTS_QUERY.format(name=v)], None, allow_paid=allow_paid,
+                             max_paid=MAX_PAID_SEARCHES, rep=res.web)
+            found = sitereader.discover_website(v, websearch.all_result_urls(res.web))
+            if found:
+                res.website, res.website_via = found, f"web search for '{v}'"
+                websearch.rebuild(res.web, name, found)
+                log(f"✓ Website found via web search: {found}")
+
     # 4. The company's own site (free, the richest source).
     if res.website:
         res.site = sitereader.read_site(res.website)
@@ -232,6 +269,11 @@ def run(rec: dict, *, website: Optional[str] = None, website_via: str = "your in
             _identity_filter(res, rec, log)
     if res.web:
         res.notes.extend(res.web.notes)
+        if not res.website and not res.web.results and res.web.queries:
+            res.warnings.insert(0,
+                f"Next to nothing about {name} exists online: no website, and no search result "
+                f"names it{'' if res.web.paid else ' (free search only)'}. The company may have "
+                f"closed or been renamed — check that it still exists before using this page.")
     return res
 
 

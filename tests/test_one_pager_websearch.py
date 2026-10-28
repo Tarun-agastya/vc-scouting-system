@@ -192,3 +192,43 @@ def test_exa_and_serper_results_are_mapped_to_the_common_shape(monkeypatch):
     assert ws._serper("q", exclude="acme.de") == [
         {"title": "B", "url": "https://b.de", "snippet": "Acme", "published_date": "Mar 1, 2025"}]
     assert sent[ws.SERPER_SEARCH]["q"] == "q -site:acme.de"
+
+
+# ── Noise is not an answer (aquiAIo, Oct 2026) ───────────────────────────────
+
+NOISE = {"title": "Hotels.com - Deals & Discounts", "url": "https://www.hotels.com/",
+         "snippet": "Book hotels worldwide."}
+
+
+def test_free_noise_falls_through_to_paid_search(env, monkeypatch):
+    """SearXNG answered every query about 'aquiAIo' with unrelated pages; that
+    must not count as an answer and stop the paid fallback."""
+    monkeypatch.setattr(ws, "_searxng", lambda q: [NOISE])
+    rep = ws.search_company("Acme Robotics")
+    assert rep.paid == len(env) == ws.MAX_SEARCHES_PER_DRAFT
+    assert "https://news.example/acme" in rep.urls and "https://www.hotels.com/" not in rep.urls
+
+
+def test_cached_free_noise_does_not_block_a_later_paid_run(env, monkeypatch):
+    monkeypatch.setattr(ws, "_searxng", lambda q: [NOISE])
+    ws.search_company("Acme Robotics", allow_paid=False)
+    assert env == []
+    rep = ws.search_company("Acme Robotics")
+    assert rep.paid == ws.MAX_SEARCHES_PER_DRAFT, "cached noise must not stand in for an answer"
+
+
+def test_a_paid_empty_answer_is_never_bought_twice(env, monkeypatch):
+    monkeypatch.setattr(ws, "_tavily", lambda q, exclude=None: env.append(q) or [])
+    ws.search_company("Acme Robotics")
+    before = len(env)
+    rep = ws.search_company("Acme Robotics")
+    assert len(env) == before and rep.paid == 0
+
+
+def test_a_result_on_the_companys_own_domain_is_an_answer(env, monkeypatch):
+    """No title or snippet naming it, but the domain is the name: that is how a
+    missing website is found, so it is not noise."""
+    monkeypatch.setattr(ws, "_searxng", lambda q: [{"title": "Home", "url": "https://acmerobotics.de/",
+                                                    "snippet": "Welcome"}])
+    rep = ws.search_company("Acme Robotics")
+    assert env == [] and rep.paid == 0

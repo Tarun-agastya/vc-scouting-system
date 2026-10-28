@@ -329,6 +329,7 @@ def build_yaml(*, name, slug, drafted, deck_obj, images, url, url_ok, llm_note, 
                 f"matches the name) — confirm it is the company's own site.")
         open_questions.extend(research.missing_questions(research_))
         open_questions.extend(n for n in research_.notes if n not in open_questions)
+        open_questions[:0] = research_.warnings
     else:
         sources = [f"Pitch deck: {deck_obj.path.name} ({len(deck_obj.slides)} slides, {deck_obj.kind.upper()})"]
         content_slides = [s.number for s in deck_obj.slides if s.is_content]
