@@ -26,7 +26,8 @@ const RISK = {
   anomaly: { mark: "⚠️", label: "Anomaly", chip: "chip--warning" },
   none:    { mark: "⚪", label: "—", chip: "" },
 };
-const TYPE_LABEL = { field_update: "Field change", possible_duplicate: "Possible duplicate", anomaly: "Anomaly" };
+const TYPE_LABEL = { field_update: "Field change", possible_duplicate: "Possible duplicate", anomaly: "Anomaly",
+                     legitimacy_check: "Is this a startup?" };
 const PROFILE_FIELDS = ["name", "description", "website", "city", "country", "funding_stage", "founded_year", "industry"];
 
 function debounce(fn, ms) {
@@ -42,6 +43,7 @@ function rowLabel(entry) {
     const fieldCount = Object.keys(entry.fields || {}).length;
     return `${esc(entry.master_name)} <span class="dim">· ${entry.review_count} change${entry.review_count === 1 ? "" : "s"} across ${fieldCount} field${fieldCount === 1 ? "" : "s"}</span>`;
   }
+  if (entry.review_type === "legitimacy_check") return esc(entry.master_name);
   return `${esc(entry.incoming_name)} <span class="dim">~ ${esc(entry.master_name)}</span>`;
 }
 
@@ -74,6 +76,7 @@ export default {
         <div class="kpis" id="counts"></div>
         <div class="row wrap" id="type-tabs" style="gap:6px"></div>
         <div id="blocked-box"></div>
+        <div id="rejected-box"></div>
         <div class="card">
           <div class="row wrap" style="gap:8px">
             <input class="input" id="f-q" placeholder="Filter by company…" style="max-width:200px" value="${esc(state.q)}">
@@ -88,6 +91,7 @@ export default {
               <option value="field_update">Field change</option>
               <option value="possible_duplicate">Possible duplicate</option>
               <option value="anomaly">Anomaly</option>
+              <option value="legitimacy_check">Is this a startup?</option>
             </select>
             <select class="select" id="f-risk" style="max-width:150px">
               <option value="">All risk levels</option>
@@ -135,7 +139,8 @@ export default {
       const tabs = [["", "Everything", Object.values(c).reduce((a, b) => a + b, 0)],
                     ["possible_duplicate", "🔗 Duplicates", c.possible_duplicate || 0],
                     ["field_update", "Field changes", c.field_update || 0],
-                    ["anomaly", "⚠️ Anomalies", c.anomaly || 0]];
+                    ["anomaly", "⚠️ Anomalies", c.anomaly || 0],
+                    ["legitimacy_check", "❓ Is this a startup?", c.legitimacy_check || 0]];
       tabsEl.innerHTML = tabs.map(([t, label, n]) => `
         <button class="btn btn--sm ${state.type === t ? "btn--primary" : "btn--ghost"}" data-tab="${t}">
           ${label} <span class="chip" style="margin-left:4px">${n}</span></button>`).join("");
@@ -386,7 +391,7 @@ export default {
         </label>` : "";
 
       listEl.innerHTML = header + state.reviews.map((entry) => {
-        const risk = RISK[entry.risk_level] || RISK.none;
+        const risk = entry.review_type === "legitimacy_check" ? { mark: "❓" } : (RISK[entry.risk_level] || RISK.none);
         const active = entry.entryId === state.selectedId;
         const subLabel = entry.kind === "group"
           ? `Field change (grouped) · ${fmt.dateTime(entry.created_at)}`
@@ -1085,6 +1090,143 @@ export default {
       }));
     }
 
+
+    /* ── "Is this a startup?" (27 Oct 2026, processing/legitimacy.py) ─────
+       A new name the check was unsure about, which the overnight second
+       opinion and a free web search could not settle either. Keep it,
+       give it its real name (when the text named a founder or a
+       description instead), or send it to "Kept out" — restorable. */
+    function renderLegitimacyDetail(rv, entry) {
+      const ev = rv.evidence || {};
+      const m = rv.master || {};
+      const doubts = ((ev.legitimacy || {}).reasons || []).filter((r) => r.weight < 0);
+      const judge = ev.judge || null;
+      const web = ev.web || null;
+      const suggested = ev.suggested_name || "";
+      const isPending = rv.status === "pending";
+      detailEl.innerHTML = `
+        <div class="stack" style="gap:16px">
+          <div class="row">
+            <span style="font-size:18px">❓</span>
+            <span class="card__title" style="font-size:15px">Is “${esc(m.name || rv.master_name)}” a startup?</span>
+            <span class="dim" style="margin-left:auto;font-size:12px">via ${esc(rv.source, "unknown source")}</span>
+          </div>
+          <div class="card">
+            <div style="font-size:13px;line-height:1.5">${esc(m.one_liner || m.description || "No description")}</div>
+            <div class="dim" style="font-size:12px;margin-top:6px">${[m.city, m.country, m.website].filter(Boolean).map((x) => esc(x)).join(" · ") || "No location or website"}</div>
+          </div>
+          <div class="card" style="border-color:var(--warning)">
+            <div class="dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Why it was held</div>
+            <div class="row wrap" style="gap:6px">${doubts.map((r) => `<span class="chip chip--warning" style="font-size:11px">${esc(r.detail)}</span>`).join("") || '<span class="dim">—</span>'}</div>
+            ${judge ? `<div style="font-size:13px;margin-top:10px"><strong>Second opinion:</strong> ${esc((judge.entity_type || "").replace(/_/g, " "))}
+              <span class="dim">(${esc(judge.confidence)})</span> — ${esc(judge.reason || "")}</div>` : ""}
+          </div>
+          ${web && web.results && web.results.length ? `
+            <div class="card">
+              <div class="dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Free web search · ${esc(web.query)}</div>
+              <div class="stack" style="gap:6px">${web.results.map((r) => `
+                <div style="font-size:12px"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title || r.url)}</a>
+                  <div class="dim">${esc(r.snippet || "")}</div></div>`).join("")}</div>
+            </div>` : ""}
+          ${rv.master_excerpt ? `
+            <details class="card"><summary style="cursor:pointer;font-size:13px">Source text</summary>
+              <div style="font-size:12px;line-height:1.5;white-space:pre-wrap;margin-top:8px">${esc(rv.master_excerpt)}</div></details>` : ""}
+          ${isPending ? `
+            <div class="stack" style="gap:10px">
+              <div class="row wrap" style="gap:10px">
+                <button class="btn btn--primary" id="keep-btn">✅ Keep — it's a startup</button>
+                <button class="btn btn--danger" id="out-btn" title="Removed from your startups and listed under 'Kept out' — you can restore it">🚫 Not a startup</button>
+              </div>
+              <div class="row wrap" style="gap:8px">
+                <input class="input" id="rename-input" placeholder="The company's real name…" value="${esc(suggested)}" style="max-width:260px">
+                <button class="btn" id="rename-btn">✏️ Rename and keep</button>
+                ${suggested ? `<span class="dim" style="font-size:12px">Suggested from the source text</span>` : ""}
+              </div>
+            </div>` : `<span class="chip">Already ${esc(rv.status)}</span>`}
+        </div>`;
+      detailEl.querySelector("#keep-btn")?.addEventListener("click", () => act("approve", entry.id));
+      detailEl.querySelector("#out-btn")?.addEventListener("click", () => act("reject", entry.id));
+      detailEl.querySelector("#rename-btn")?.addEventListener("click", async () => {
+        const name = detailEl.querySelector("#rename-input").value.trim();
+        if (!name) { toast("Type the company's name first", "error"); return; }
+        if (state.busy) return;
+        state.busy = true;
+        try {
+          await api.renameAndKeep(entry.id, name);
+          toast(`Renamed to “${name}” and kept`);
+          await loadCounts();
+          await loadList();
+        } catch (err) { toast(`Rename failed: ${err.message}`, "error"); }
+        finally { state.busy = false; }
+      });
+    }
+
+    /* Names the check kept out of the startups table: why, and a way back. */
+    const rejected = { items: [], total: 0, q: "", selected: new Set() };
+    async function loadRejected() {
+      const box = el.querySelector("#rejected-box");
+      if (!box) return;
+      let res;
+      try { res = await api.listRejectedCandidates({ q: rejected.q || undefined, limit: 200 }); } catch { return; }
+      rejected.items = res.items || [];
+      rejected.total = res.total || 0;
+      if (!rejected.total && !rejected.q) { box.innerHTML = ""; return; }
+      renderRejected();
+    }
+    function renderRejected() {
+      const box = el.querySelector("#rejected-box");
+      const wasOpen = box.querySelector("details")?.open;
+      const ids = rejected.items.map((r) => r.id);
+      const n = ids.filter((i) => rejected.selected.has(i)).length;
+      box.innerHTML = `
+        <details ${wasOpen ? "open" : ""} style="border:1px solid var(--border);border-radius:8px;padding:8px 12px">
+          <summary style="cursor:pointer;font-size:13px">🧹 Kept out — not startups
+            <span class="chip" style="margin-left:6px">${rejected.total}</span>
+            <span class="dim" style="font-size:12px"> · labels, people, events, funds and old firms the check turned away. Restore any mistake.</span></summary>
+          <div class="row wrap" style="gap:8px;margin:8px 0">
+            <input class="input" id="rej-q" placeholder="Filter…" style="max-width:200px" value="${esc(rejected.q)}">
+            <label class="row" style="gap:6px;font-size:12px"><input type="checkbox" class="select-all"> Select all ${ids.length}</label>
+            <button class="btn btn--sm" id="rej-restore" ${n ? "" : "disabled"}>↩️ Restore ${n || ""}</button>
+            <button class="btn btn--ghost btn--sm" id="rej-delete" ${n ? "" : "disabled"}>Forget ${n || ""}</button>
+          </div>
+          <div class="stack" style="gap:2px;max-height:50vh;overflow-y:auto">
+            ${rejected.items.map((r) => `
+              <div style="border-top:1px solid var(--border);padding:6px 0">
+                <div class="row" style="gap:8px;font-size:13px">
+                  <input type="checkbox" class="row-select" data-id="${esc(r.id)}">
+                  <strong>${esc(r.name)}</strong>
+                  <span class="chip" style="font-size:11px">${esc((r.kind || "").replace(/_/g, " "))}</span>
+                  <span class="dim" style="font-size:12px">${esc(r.source || "")} · ${fmt.dateTime(r.last_seen)}${r.seen_count > 1 ? ` · seen ${r.seen_count}×` : ""}</span>
+                  <button class="btn btn--ghost btn--sm" style="margin-left:auto" data-restore="${esc(r.id)}">Restore</button>
+                </div>
+                <div class="row wrap" style="gap:4px;margin:4px 0 0 24px">
+                  ${(r.reasons || []).map((x) => `<span class="chip chip--warning" style="font-size:11px">${esc(x.detail)}</span>`).join("")}
+                </div>
+                ${r.description ? `<div class="dim" style="font-size:12px;margin-left:24px">${esc(r.description)}</div>` : ""}
+              </div>`).join("")}
+          </div>
+        </details>`;
+      wireSelection(box, { ids, selected: rejected.selected, onChange: renderRejected });
+      box.querySelector("#rej-q").addEventListener("input", debounce((e) => { rejected.q = e.target.value; loadRejected(); }, 300));
+      const run = async (action, list) => {
+        try {
+          const res = await api.rejectedCandidatesBulk(action, list);
+          list.forEach((i) => rejected.selected.delete(i));
+          const ok = (res.done || []).length, bad = (res.failed || []).length;
+          toast(`${action === "restore" ? "Restored" : "Forgotten"}: ${ok}${bad ? ` · ${bad} failed (${esc(res.failed[0].error)})` : ""}`, bad ? "error" : undefined);
+          loadRejected();
+          if (action === "restore") { loadCounts(); loadList(); }
+        } catch (err) { toast(err.message, "error"); }
+      };
+      box.querySelectorAll("[data-restore]").forEach((b) => b.addEventListener("click", () => run("restore", [b.dataset.restore])));
+      box.querySelector("#rej-restore").addEventListener("click", () => run("restore", [...rejected.selected]));
+      box.querySelector("#rej-delete").addEventListener("click", () => {
+        if (confirmAction(`Forget ${rejected.selected.size} name(s)? They disappear from this list; a later sighting is judged again.`)) {
+          run("delete", [...rejected.selected]);
+        }
+      });
+    }
+
     /* ── Per-field history, loaded on demand ─────────────────────────────── */
     async function toggleFieldHistory(entry, btn) {
       const field = btn.getAttribute("data-history-toggle");
@@ -1212,6 +1354,7 @@ export default {
       try { rv = await api.getReview(entry.id); }
       catch (err) { detailEl.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
 
+      if (rv.review_type === "legitimacy_check") { renderLegitimacyDetail(rv, entry); return; }
       const risk = RISK[rv.risk_level] || RISK.none;
       const isPending = rv.status === "pending";
 
@@ -1383,6 +1526,7 @@ export default {
         else if (kind === "undo-merge") await api.undoMerge(id);
         else await api.deleteReview(id, target, block);
         if (kind === "delete") loadBlocked();
+        if (kind === "reject") loadRejected();   // a "Not a startup" lands in Kept out
         toast(
           kind === "approve" ? "Approved" :
           kind === "reject" ? "Rejected — won't be flagged again" :
@@ -1430,6 +1574,7 @@ export default {
     // Poll the list (not the detail — avoid yanking focus/scroll from an open
     // detail panel) so new reviews appear without a manual refresh.
     loadBlocked();
+    loadRejected();
     const stopPoll = poll(() => { loadCounts(); loadList(true); }, 10000);
 
     return () => {

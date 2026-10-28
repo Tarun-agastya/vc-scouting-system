@@ -113,6 +113,8 @@ def upsert_startup(
       status    — one of: "new_master" | "no_op" | "staged_update"
                   | "staged_duplicate" | "staged_anomaly"
                   | "auto_merged_empty_duplicate"
+                  | "rejected" (record_id None — not a startup, kept in
+                    rejected_candidates; processing/legitimacy.py)
     """
     from database.connection import SessionLocal
     from database.models import Startup
@@ -189,6 +191,27 @@ def upsert_startup(
         report = build_match_report(startup, db, incoming_vector, source_url=source_url)
         logger.info(f"[Storage] Match '{name}': {report.outcome} "
                     f"(conf={report.confidence}, {report.reason})")
+
+        # ── Is it a startup? (processing/legitimacy.py, 27 Oct 2026) ─────────
+        # Only a NEW name is judged: a sighting of a known company is evidence
+        # the earlier judgement (or a person) already let in. In report mode
+        # the verdict is only recorded (raw_data["_legitimacy"]) for measuring.
+        held = None
+        if report.outcome == "no_match":
+            from processing import legitimacy
+            verdict = legitimacy.judge_new(startup)
+            if verdict is not None:
+                startup["_legitimacy"] = {k: verdict[k] for k in ("verdict", "score", "kind", "reasons")}
+                if verdict["verdict"] != "accept":
+                    logger.info(f"[Storage] '{name}': {legitimacy.summary(verdict)}"
+                                f"{'' if legitimacy.enforcing() else ' (report mode — stored anyway)'}")
+                if legitimacy.enforcing():
+                    if verdict["verdict"] == "reject":
+                        legitimacy.record_rejection(db, startup, verdict, source=source,
+                                                    source_url=source_url, source_name=source_name)
+                        return None, "rejected"
+                    if verdict["verdict"] == "hold" or legitimacy.needs_spot_check(verdict, source):
+                        held = verdict
 
         # ── Exact same record → no_op or staged field-update (never overwrite) ─
         if report.outcome == "exact_same_record":
@@ -320,6 +343,8 @@ def upsert_startup(
             db.commit()
             return str(new_row.id), ("staged_anomaly" if rtype == "anomaly" else "staged_duplicate")
 
+        if held is not None:
+            legitimacy.open_check(db, new_row, held, spot_check=held["verdict"] == "accept")
         db.commit()
         return str(new_row.id), "new_master"
 
@@ -464,6 +489,7 @@ def _insert_master(db, startup, name, website, fingerprint, stable_id,
     # /add-startup) — .pop(..., None) handles that fine.
     source_excerpt = startup.pop("_source_excerpt", None)
     grounding_note = startup.pop("_grounding", None)
+    startup.pop("_legitimacy_override", None)
     verification_evidence = {"h1_grounding": grounding_note} if grounding_note else None
 
     # Phase V-2: classify into config/taxonomy.yaml's controlled vocabulary —

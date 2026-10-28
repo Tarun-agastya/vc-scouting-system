@@ -7,6 +7,13 @@ from typing import Optional, List, Dict
 import httpx
 from config import settings
 
+# What an extracted name can be. Only "startup" is a lead; the rest are what
+# newsletters and listing pages also name (processing/legitimacy.py).
+ENTITY_TYPES = (
+    "startup", "established_company", "person", "investor_or_fund",
+    "event_or_program", "organisation", "media", "description_not_name",
+)
+
 # JSON Schema for structured startup extraction.
 # Wrapped in an object (not top-level array) for maximum grammar compatibility.
 # Optional string fields use anyOf-null so the model can express "not found".
@@ -93,6 +100,43 @@ _WEB_VERIFICATION_SCHEMA = {
         },
     },
     "required": ["identity_match", "summary", "findings"],
+}
+
+# What each extracted name IS (processing/legitimacy.py) — a separate short
+# call, NOT fields on the extraction schema. Measured 27 Oct 2026: adding them
+# to extraction (first or last in the item, with a short prompt block) lost
+# real startups — 3-4 of 6 found vs 6 of 6, one chunk coming back empty and a
+# long list running past the timeout. Extraction stays exactly as it was.
+_ENTITY_LABEL_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "labels": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name":           {"type": "string"},
+                    "entity_type":    {"type": "string", "enum": list(ENTITY_TYPES)},
+                    "name_is_stated": {"type": "boolean"},
+                },
+                "required": ["name", "entity_type", "name_is_stated"],
+            },
+        }
+    },
+    "required": ["labels"],
+}
+
+# processing/legitimacy.py's second opinion on an uncertain name.
+_ENTITY_JUDGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "entity_type":  {"type": "string", "enum": list(ENTITY_TYPES)},
+        "is_startup":   {"type": "boolean"},
+        "company_name": {"type": "string"},
+        "confidence":   {"type": "string", "enum": ["high", "medium", "low"]},
+        "reason":       {"type": "string"},
+    },
+    "required": ["entity_type", "is_startup", "company_name", "confidence", "reason"],
 }
 
 # String fields that should be None (not "") when the model returns empty/zero.
@@ -644,6 +688,10 @@ class QwenClient:
 
                 junk_cfg = get_institutional_junk_config()
                 startups = [s for s in startups if not _is_implausible_startup_name(s.get("name"), junk_cfg)]
+                if startups:
+                    labels = self.label_entities(text, [s.get("name") or "" for s in startups])
+                    for s in startups:
+                        s["_entity"] = dict(labels.get((s.get("name") or "").strip().lower()) or {})
 
                 grounding_cfg = get_grounding_config()
                 excerpt = text[:2000]
@@ -651,6 +699,11 @@ class QwenClient:
                     if grounding_cfg.get("enabled", True):
                         s = _ground_startup(s, text, grounding_cfg)
                     s["_source_excerpt"] = excerpt
+                    # Against the FULL chunk — the stored excerpt is cut at
+                    # 2,000 characters and the name can sit further down.
+                    if isinstance(s.get("_entity"), dict):
+                        from processing.legitimacy import _in_text
+                        s["_entity"]["name_in_text"] = _in_text(s.get("name") or "", text)
                 if len(startups) == 1 and not startups[0].get("funding_stage"):
                     stage = stage_stated_in(text)
                     if stage:
@@ -725,6 +778,67 @@ class QwenClient:
                     logger.warning(f"[Recheck] Attempt 1 failed ({exc}), retrying in 2s…")
                     time.sleep(2)
 
+        raise last_exc
+
+    def label_entities(self, text: str, names: list) -> dict:
+        """
+        {name.lower(): {"type", "name_is_stated"}} — what each extracted name
+        refers to in `text` (processing/legitimacy.py). The small extraction
+        model, one short call per chunk. Never raises: on any failure the
+        names go unlabelled and the check judges them by shape alone.
+        """
+        from reasoning.prompts import ENTITY_LABEL_PROMPT, SYSTEM_EXTRACTOR
+
+        names = [n for n in names if n]
+        if not names:
+            return {}
+        prompt = ENTITY_LABEL_PROMPT.format(names="\n".join(f"- {n}" for n in names), text=text)
+        try:
+            with self._semaphore:
+                response = self._extract_client().chat(
+                    model=settings.ollama_extract_model,
+                    messages=[{"role": "system", "content": SYSTEM_EXTRACTOR},
+                              {"role": "user", "content": prompt}],
+                    format=_ENTITY_LABEL_SCHEMA, think=False,
+                    options={"temperature": 0, "num_predict": 40 + 30 * len(names)},
+                )
+            out = {}
+            for lab in json.loads(response["message"]["content"]).get("labels") or []:
+                key = (lab.get("name") or "").strip().lower()
+                if key and lab.get("entity_type") in ENTITY_TYPES:
+                    out[key] = {"type": lab["entity_type"], "name_is_stated": lab.get("name_is_stated")}
+            return out
+        except Exception as exc:
+            logger.warning(f"[Label] entity labelling failed ({exc}); names left unlabelled")
+            return {}
+
+    def judge_entity(self, name: str, text: str, description: str = "", founders=None) -> dict:
+        """
+        Second opinion for processing/legitimacy.py: what does `name` refer to
+        in `text`? The reasoning model, structured output, same call shape and
+        one retry as recheck_record. Returns _ENTITY_JUDGE_SCHEMA's dict.
+        Raises on repeated failure — the caller leaves the record for later.
+        """
+        from reasoning.prompts import ENTITY_JUDGE_PROMPT, SYSTEM_VERIFIER
+
+        prompt = ENTITY_JUDGE_PROMPT.format(
+            name=name, text=(text or "")[:2000], description=description or "—",
+            founders=", ".join(founders or []) or "—")
+        messages = [{"role": "system", "content": SYSTEM_VERIFIER}, {"role": "user", "content": prompt}]
+        last_exc: Exception = RuntimeError("no attempts made")
+        for attempt in range(2):
+            try:
+                with self._semaphore:
+                    response = self._verify_client().chat(
+                        model=self.model, messages=messages, format=_ENTITY_JUDGE_SCHEMA, think=False,
+                        options={"temperature": 0, "num_predict": 800, "num_ctx": 8192},
+                    )
+                return json.loads(self._strip_thinking(response["message"]["content"]))
+            except Exception as exc:
+                last_exc = exc
+                if attempt == 0:
+                    logger.warning(f"[JudgeEntity] Attempt 1 failed ({exc}), retrying in 2s…")
+                    time.sleep(2)
         raise last_exc
 
     def web_verify_record(self, prompt: str) -> dict:

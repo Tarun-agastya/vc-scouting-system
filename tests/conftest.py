@@ -21,7 +21,7 @@ def _purge():
     /change-log rows + Qdrant points. Safe: only touches PYTEST-prefixed data."""
     from database.connection import SessionLocal
     from database.models import (DecisionAudit, DuplicateReview, ExcludedEntity, FieldChange,
-                                 Startup, SuppressedMatch)
+                                 RejectedCandidate, Startup, SuppressedMatch)
     from vector_db.qdrant_store import qdrant_store
 
     db = SessionLocal()
@@ -48,6 +48,9 @@ def _purge():
         # Block-list entries a test created (processing/exclusions.py) — left
         # alone they would block the same PYTEST name in every later run.
         db.query(ExcludedEntity).filter(ExcludedEntity.name.like(f"{PREFIX}%")).delete(
+            synchronize_session=False)
+        # Names the "is it a startup?" check kept out (processing/legitimacy.py).
+        db.query(RejectedCandidate).filter(RejectedCandidate.name.like(f"{PREFIX}%")).delete(
             synchronize_session=False)
         # The trust ledger (A4) is written by a flush hook on ANY review a
         # person resolves — test reviews included — under the same

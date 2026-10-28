@@ -165,6 +165,9 @@ export const api = {
     get(`/scout/startup/${startupId}/history`, { field, limit }),
   approveReview: (id) => post(`/reviews/${id}/approve`),
   rejectReview: (id) => post(`/reviews/${id}/reject`),
+  renameAndKeep: (id, name) => post(`/reviews/${id}/rename`, { name }),
+  listRejectedCandidates: (filters) => get("/reviews/rejected-candidates", filters),
+  rejectedCandidatesBulk: (action, ids) => post("/reviews/rejected-candidates/bulk", { action, ids }, { timeout: 180000 }),
   /** Reverses an approved possible_duplicate/anomaly merge — reinserts the deleted row, leaves the master untouched. */
   undoMerge: (id) => post(`/reviews/${id}/undo-merge`),
 

@@ -874,6 +874,29 @@ async def resolve_single_field(master_id: str, field: str,
     }
 
 
+# NOTE: declared BEFORE @router.get("/{review_id}"), which would otherwise swallow it.
+@router.get("/rejected-candidates")
+async def list_rejected_candidates(q: Optional[str] = None, limit: int = 200, offset: int = 0,
+                                   db: Session = Depends(get_db)):
+    """Names the check kept out of the startups table, newest first."""
+    from database.models import RejectedCandidate
+
+    query = db.query(RejectedCandidate).filter(RejectedCandidate.status == "rejected")
+    if q:
+        query = query.filter(RejectedCandidate.name.ilike(f"%{q.strip()}%"))
+    total = query.count()
+    rows = (query.order_by(RejectedCandidate.last_seen.desc(), RejectedCandidate.id)
+            .offset(max(0, offset)).limit(max(1, min(limit, 500))).all())
+    return {"total": total, "items": [{
+        "id": str(c.id), "name": c.name, "kind": c.kind, "score": c.score,
+        "reasons": [x for x in (c.reasons or []) if (x.get("weight") or 0) < 0],
+        "description": (c.data or {}).get("one_liner") or (c.data or {}).get("description"),
+        "excerpt": (c.source_excerpt or "")[:600], "source": c.source_name or c.source,
+        "source_url": c.source_url, "seen_count": c.seen_count,
+        "first_seen": c.first_seen, "last_seen": c.last_seen,
+    } for c in rows]}
+
+
 @router.get("/{review_id}")
 async def get_review(review_id: str, db: Session = Depends(get_db)):
     """Full side-by-side detail for one review."""
@@ -893,6 +916,7 @@ async def get_review(review_id: str, db: Session = Depends(get_db)):
         "run_id": r.run_id,
         "created_at": r.created_at,
         "master": _row_to_startup_dict(master) if master else None,
+        "master_excerpt": (master.source_excerpt or "")[:1500] if master else None,
         "master_id": str(r.master_id) if r.master_id else None,
         "incoming": r.incoming_data,
         "incoming_id": str(r.incoming_id) if r.incoming_id else None,
@@ -919,6 +943,14 @@ def _do_approve(db, r: DuplicateReview) -> dict:
         _apply_field_updates(db, master, r.proposed_changes)
         _reindex(db, master)
         result = {"applied_fields": list((r.proposed_changes or {}).keys())}
+    elif r.review_type == "legitimacy_check":
+        # "Keep — it is a startup." Remembered on the record so nothing asks again.
+        from sqlalchemy.orm.attributes import flag_modified
+        raw = dict(master.raw_data or {})
+        raw["_legitimacy"] = {**(raw.get("_legitimacy") or {}), "settled": "kept by a person"}
+        master.raw_data = raw
+        flag_modified(master, "raw_data")
+        result = {"kept": str(master.id)}
     else:  # possible_duplicate | anomaly
         loser = db.query(Startup).filter(Startup.id == r.incoming_id).first()
         if loser and str(loser.id) != str(master.id):
@@ -1088,6 +1120,16 @@ def _do_reject(db, r: DuplicateReview) -> dict:
     """
     if r.status != "pending":
         raise HTTPException(status_code=409, detail=f"Review already {r.status}")
+
+    if r.review_type == "legitimacy_check":
+        # "Not a startup" — out of the startups table, into Rejected (restorable).
+        from processing import legitimacy
+        reasons = list(((r.evidence or {}).get("legitimacy") or {}).get("reasons") or [])
+        reasons.append({"signal": "person_said_not_a_startup", "weight": -9, "detail": "a person said: not a startup"})
+        cid = legitimacy.move_out(db, str(r.master_id), reasons=reasons,
+                                  kind=((r.evidence or {}).get("judge") or {}).get("entity_type"), by="a person")
+        # (r itself is gone — remove_startup deletes the reviews naming the record)
+        return {"status": "rejected", "review_type": "legitimacy_check", "rejected_candidate": cid}
 
     from processing.review_actions import record_rejection
     return record_rejection(db, r)
@@ -1586,3 +1628,68 @@ async def undo_merge_route(snapshot_id: str, db: Session = Depends(get_db)):
     if result["status"] == "conflict":
         raise HTTPException(status_code=409, detail=result["detail"])
     return result
+
+
+
+# ── "Is it a startup?" — rename a held record, and the Rejected list ─────────
+
+class RenameRequest(BaseModel):
+    name: str
+
+
+@router.post("/{review_id}/rename")
+async def rename_and_keep(review_id: str, request: RenameRequest, db: Session = Depends(get_db)):
+    """A held record whose name was a founder or a description: a person gives
+    the real company name; the record is renamed and kept."""
+    from processing.deduplicator import normalize_company_name
+
+    r = db.query(DuplicateReview).filter(DuplicateReview.id == review_id).first()
+    if not r or r.review_type != "legitimacy_check":
+        raise HTTPException(status_code=404, detail="Not an 'is this a startup?' review")
+    new = (request.name or "").strip()
+    if len(new) < 2:
+        raise HTTPException(status_code=422, detail="Give the company's name")
+    master = db.query(Startup).filter(Startup.id == r.master_id).first()
+    if not master:
+        raise HTTPException(status_code=410, detail="Record no longer exists")
+    old = master.name
+    from processing.change_log import changes_from
+    with changes_from("human", detail="renamed in 'Is this a startup?'"):
+        master.name = new
+        master.normalized_name = normalize_company_name(new)
+        db.flush()
+    r.master_name = new
+    out = _do_approve(db, r)
+    _reindex(db, master)
+    return {**out, "renamed": {"from": old, "to": new}}
+
+
+class RejectedBulkRequest(BaseModel):
+    ids: List[str]
+    action: str          # restore | delete
+
+
+@router.post("/rejected-candidates/bulk")
+async def rejected_candidates_bulk(request: RejectedBulkRequest, db: Session = Depends(get_db)):
+    """Restore (store as a startup) or delete (forget) rejected names."""
+    from database.models import RejectedCandidate
+    from processing import legitimacy
+
+    if request.action not in ("restore", "delete"):
+        raise HTTPException(status_code=422, detail="action must be restore or delete")
+    done, failed = [], []
+    for cid in request.ids:
+        try:
+            if request.action == "restore":
+                done.append(legitimacy.restore(db, cid))
+            else:
+                c = db.query(RejectedCandidate).filter(RejectedCandidate.id == cid).first()
+                if c is None or c.status != "rejected":
+                    raise LookupError("not a rejected candidate")
+                c.status, c.resolved_at = "deleted", datetime.utcnow()
+                db.commit()
+                done.append({"id": cid, "name": c.name})
+        except Exception as exc:
+            db.rollback()
+            failed.append({"id": cid, "error": str(exc)[:200]})
+    return {"action": request.action, "done": done, "failed": failed}

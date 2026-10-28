@@ -262,6 +262,7 @@ class DuplicateReview(Base):
     run_id  = Column(String(64), nullable=True)
 
     status     = Column(String(30), default="pending", index=True)  # pending | approved | rejected | deleted
+    #   | checking (a legitimacy_check not yet judged overnight — not shown in the inbox)
 
     created_at  = Column(DateTime, default=datetime.utcnow)
     resolved_at = Column(DateTime, nullable=True)
@@ -666,6 +667,39 @@ class RegionalCompany(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
+
+
+class RejectedCandidate(Base):
+    """
+    An extracted name the "is it a startup?" check kept OUT of the startups
+    table (27 Oct 2026, processing/legitimacy.py): a label ("Das Berliner
+    Startup"), an event, a fund, an old firm. Kept here, not deleted, so the
+    owner can see what was turned away and why, and restore a mistake in one
+    click — Restore stores it through upsert_startup like any new sighting.
+
+    Unlike ExcludedEntity this blocks nothing: every new sighting is judged
+    afresh (cheaply — no model call), so a name that later turns up with real
+    evidence (its own website) gets in. A repeat sighting only bumps
+    seen_count. One row per normalised name while status = "rejected".
+    """
+    __tablename__ = "rejected_candidates"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    normalized_name = Column(String(300), index=True, nullable=False)
+    name = Column(String(500))
+    kind = Column(String(40))                 # the likely entity type
+    score = Column(Integer)
+    reasons = Column(JSON)                    # [{signal, weight, detail}]
+    data = Column(JSON)                       # the extracted record, to restore from
+    source_excerpt = Column(Text, nullable=True)
+    source = Column(String(200))
+    source_url = Column(Text, nullable=True)
+    source_name = Column(String(300), nullable=True)
+    seen_count = Column(Integer, default=1)
+    status = Column(String(20), default="rejected", index=True)   # rejected | restored | deleted
+    first_seen = Column(DateTime, default=datetime.utcnow)
+    last_seen = Column(DateTime, default=datetime.utcnow)
+    resolved_at = Column(DateTime, nullable=True)
 
 
 class ExcludedEntity(Base):

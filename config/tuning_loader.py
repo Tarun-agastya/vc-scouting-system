@@ -220,6 +220,16 @@ DEFAULTS = {
         # output tokens per call, moving it well clear of the timeout.
         "names_per_chunk": 6,
     },
+    "legitimacy": {
+        "enabled": True,
+        "mode": "report",
+        "hold_at": -2,
+        "reject_at": -4,
+        "max_age_years": 20,
+        "articles": [],
+        "person_titles": [],
+        "category_words": {},
+    },
 }
 
 # ── mtime cache ──────────────────────────────────────────────────────────────
@@ -261,6 +271,7 @@ def _load() -> dict:
             "institutional_junk": {**DEFAULTS["institutional_junk"], **(raw.get("institutional_junk") or {})},
             "chunking":         {**DEFAULTS["chunking"], **(raw.get("chunking") or {})},
             "inspector":        {**DEFAULTS["inspector"], **(raw.get("inspector") or {})},
+            "legitimacy":       {**DEFAULTS["legitimacy"], **(raw.get("legitimacy") or {})},
         }
         # nested weights dict: merge per-key so a partial edit keeps the rest
         insp = raw.get("inspector") or {}
@@ -346,3 +357,10 @@ def get_inspector_config() -> dict:
      'render_gain_threshold': float, 'detail_link_min_coverage': float, ...}
     """
     return _load()["inspector"]
+
+
+def get_legitimacy_config() -> dict:
+    """processing/legitimacy.py: {'enabled', 'mode': 'report'|'enforce',
+    'hold_at', 'reject_at', 'max_age_years', 'articles', 'person_titles',
+    'category_words': {kind: [word, ...]}}"""
+    return _load()["legitimacy"]

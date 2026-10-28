@@ -67,6 +67,8 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
 
+from typing import Optional
+
 import httpx
 from bs4 import BeautifulSoup
 
@@ -347,7 +349,11 @@ _PROVIDERS = [
 _FALL_THROUGH_WHEN_EMPTY = {"searxng"}
 
 
-def search(query: str, max_results: int = 5, timeout: float = 15.0) -> list:
+FREE_PROVIDERS = ("searxng", "duckduckgo")
+
+
+def search(query: str, max_results: int = 5, timeout: float = 15.0,
+           providers: Optional[tuple] = None) -> list:
     """
     Query the web via whichever provider actually works, in order (Exa,
     Tavily, Serper, then self-hosted SearXNG, then DuckDuckGo). Synchronous
@@ -358,8 +364,13 @@ def search(query: str, max_results: int = 5, timeout: float = 15.0) -> list:
     Returns [{"title": str, "url": str, "snippet": str}, ...], best-effort —
     empty list only if every provider is unavailable or fails, rather than
     raising, so a search hiccup never crashes a verification batch.
+
+    `providers` limits the chain — FREE_PROVIDERS for work that must never
+    spend paid credits (the "is it a startup?" check, processing/legitimacy.py).
     """
     for name, fn in _PROVIDERS:
+        if providers is not None and name not in providers:
+            continue
         try:
             results = fn(query, max_results, timeout)
             if not results and name in _FALL_THROUGH_WHEN_EMPTY:

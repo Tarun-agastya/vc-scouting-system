@@ -618,3 +618,62 @@ Return:
 - Never state, imply, or estimate how many entities a page contains. That is
   measured separately and freshly from the live page on every crawl — you
   are not given that number and must not invent one."""
+
+
+# ── Is it a startup? (processing/legitimacy.py, 27 Oct 2026) ─────────────────
+# Second opinion on a name the extraction-time check was unsure about. The
+# question is narrow on purpose: what the name refers to, judged ONLY from the
+# text — never from what the model happens to know about the name.
+ENTITY_JUDGE_PROMPT = """A scouting system extracted the name "{name}" from the text below and
+stored it as a startup. Decide what "{name}" actually refers to IN THIS TEXT.
+
+Stored description: {description}
+Stored founders: {founders}
+
+Answer:
+- entity_type: one of
+    "startup"              a young company with its own brand name
+    "established_company"  an old or large firm, a sponsor or partner
+    "person"               a human being
+    "investor_or_fund"     a VC, fund, angel network, family office
+    "event_or_program"     an event, award, programme, competition
+    "organisation"         a hub, association, university, public body, initiative
+    "media"                a newsletter, publication, podcast
+    "description_not_name" a description or category, not anyone's name
+- is_startup: true only if the text is about a startup and "{name}" is that
+  startup's own name.
+- company_name: if the text is about a startup but "{name}" is NOT its name
+  (it is a founder, or a description), the startup's real name exactly as the
+  text writes it — or "" if the text does not give it. Never invent one.
+- confidence: "high" only if the text leaves no doubt; else "medium" or "low".
+- reason: one short sentence quoting the words that decided it.
+
+Text:
+{text}"""
+
+
+# Labels the names extraction already returned (reasoning/qwen_client.label_entities).
+ENTITY_LABEL_PROMPT = """These names were extracted from the text below as possible startups.
+For EACH name, say what it refers to in this text.
+
+- entity_type:
+    "startup"              a young company, and this is its own name
+    "established_company"  an old or large firm, a sponsor or partner
+    "person"               a human being (founder, investor, author)
+    "investor_or_fund"     a VC, fund, angel network, family office
+    "event_or_program"     an event, award, prize, programme, competition
+    "organisation"         a hub, association, university, public body, initiative
+    "media"                a newsletter, publication, podcast
+    "description_not_name" the text describes a company without naming it
+                           ("Das Berliner Startup", "Robotik-Startup")
+- name_is_stated: true if the text writes this exact name as the company's own
+  name; false if it is a founder's name or a description standing in for an
+  unnamed company.
+
+Return one label per name, with the name copied exactly.
+
+Names:
+{names}
+
+Text:
+{text}"""

@@ -421,6 +421,7 @@ institutional_junk:
   # course catalogue) and is listed as a known gap in RUNBOOK.md.
   academic_office_pattern: "^(?:stud\\.?\\s*dekan(?:in)?|studiendekan(?:in|at)?|prodekan(?:in)?|dekan(?:in)?|rektor(?:in)?|kanzler(?:in)?|wissenschaftliche[rs]?\\s+leitung|studiengang(?:s)?leitung|lehrstuhl|professur|fakult[\u00e4a]t|pr[\u00fcu]fungsausschuss|medienausschuss|qualit[\u00e4a]tsmanagement|[\u00f6o]ffentlichkeitsarbeit|studienberatung)\\b"
 
+
 # Phase P-1 (29 Jul): a soft, config-toggleable scouting bias for whichever
 # theses in config/theses.yaml are marked `priority: true` (e.g. SÜDPACK's
 # flexible/foil packaging + sterile-medical packaging focus). A chunk that
@@ -634,3 +635,35 @@ grounding:
     - belegschaft
     - mann team
     - köpfe
+
+# Is it a startup? (27 Oct 2026, processing/legitimacy.py). Replaces growing
+# name lists with a judgement built from general signals: what the extractor
+# says the name IS (entity_type), whether the text states it as the company's
+# own name, whether it is in the source text at all, whether it is a person
+# or a category label by its SHAPE, and whether the company is too old to be a
+# startup. A website whose domain matches the name outweighs most doubts.
+#
+# The word lists below are grammar — what a description or an event is called
+# in German and English — never names of real organisations.
+#
+# mode: report  scores and logs every new record, changes nothing
+#       enforce  holds the uncertain ones for a check, keeps the clear junk
+#                out of the startups table (listed, restorable)
+legitimacy:
+  enabled: true
+  mode: enforce      # 28 Oct 2026: eval showed 0 of 60 real startups kept out
+  hold_at: -2        # score at or below → held for a check
+  reject_at: -4      # score at or below → kept out (listed under "Rejected")
+  max_age_years: 20  # the INCLUDE rule: founded in the past 20 years
+  # German only: English "The" starts real brands ("The Exploration Company").
+  articles: [das, der, die, den, dem, des, ein, eine, einen, unser, unsere]
+  person_titles: [dr, prof, dipl, mag, ing, herr, frau, mr, mrs, ms]
+  # A name that ENDS in one of these is a category or an institution, not a
+  # brand ("Robotik-Startup", "CyberChampions Award", "GovTech Factory").
+  category_words:
+    # near-certain: a brand does not end in "-Startup" (weighs -3)
+    description_not_name: [startup, startups, start-up, start-ups, gründer, gründerin, gründerinnen, gründerteam, unternehmen, firma, firmen, companies]
+    # the rest only hint (weigh -1): real startups end in "Factory" or "Hub" too
+    event_or_program: [award, awards, preis, prize, summit, festival, conference, konferenz, kongress, messe, expo, meetup, hackathon, challenge, wettbewerb, competition, pitch, day, days, week, woche, camp, bootcamp, programm, program, programme, series, tour, gala]
+    investor_or_fund: [ventures, venture, capital, fonds, fund, funds, invest, investments, partners, beteiligungsgesellschaft, angels, family office]
+    organisation: [hub, factory, colab, initiative, netzwerk, network, verband, verein, community, cluster, accelerator, akzelerator, inkubator, incubator, gründerzentrum, zentrum, center, centre, institut, institute, stiftung, foundation, agentur, agency, kammer, ministerium, universität, university, hochschule]

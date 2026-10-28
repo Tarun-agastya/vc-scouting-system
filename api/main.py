@@ -218,6 +218,17 @@ async def lifespan(app: FastAPI):
             from processing.review_explainer import explain_pending_reviews
             await explain_pending_reviews(limit=30)
 
+        async def _scheduled_legitimacy_check():
+            """
+            Nightly (27 Oct 2026): settle the names the "is it a startup?"
+            check held — a second opinion, then a free web search, then the
+            owner's Review Inbox (processing/legitimacy.py). Nothing is held
+            unless legitimacy.mode is "enforce", so in report mode this finds
+            no work.
+            """
+            from processing.legitimacy import check_held
+            await check_held(limit=40)
+
         async def _scheduled_recheck():
             """
             Nightly (Phase H-3): re-verify a batch of the unverified backlog
@@ -330,6 +341,15 @@ async def lifespan(app: FastAPI):
             func=_scheduled_llm_explain,
             trigger=CronTrigger(hour=2, minute=0),
             id="llm_explain",
+            replace_existing=True,
+        )
+
+        # "Is it a startup?" — settle held names at 02:30, between the
+        # explainer and the recheck (the GPU mutex queues them anyway).
+        scheduler.add_job(
+            func=_scheduled_legitimacy_check,
+            trigger=CronTrigger(hour=2, minute=30),
+            id="legitimacy_check",
             replace_existing=True,
         )
 
