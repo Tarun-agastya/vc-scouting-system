@@ -285,8 +285,11 @@ def draft(name: str, deck_text: str, extra_text: str = "", lang: str = "en",
     Returns a dict with every key present (unsupported ones as None), or None
     if Ollama could not be reached or returned unusable output. Never raises.
     """
-    if not deck_text.strip():
-        logger.warning("[llm] no deck text to draft from")
+    # A site that times out or is built in JavaScript gives no text, but web
+    # search may still have found the company (Sunventory, Oct 2026: only a
+    # pv-magazine article) — that is enough to draft from.
+    if not (deck_text.strip() or web_text.strip() or manual_text.strip()):
+        logger.warning("[llm] no deck, website or web text to draft from")
         return None
 
     body = ""

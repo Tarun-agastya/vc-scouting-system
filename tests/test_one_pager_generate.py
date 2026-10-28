@@ -608,3 +608,15 @@ def test_shortening_may_not_invent_a_figure(monkeypatch):
     long_claim = "Plattform für die Automatisierung von Vertriebsprozessen im deutschen Außendienst"
     monkeypatch.setattr(llm_mod, "_chat", lambda *a, **k: {"claim": "Plattform für 30 % schnelleren Vertrieb"})
     assert llm_mod.shorten_claim(long_claim, "de") == long_claim
+
+
+def test_an_unreadable_website_still_drafts_from_web_search(monkeypatch):
+    """Sunventory (Oct 2026): its site timed out, a pv-magazine article was
+    found — the draft must use it, not give up for want of website text."""
+    seen = []
+    monkeypatch.setattr(llm_mod, "_chat", lambda system, user, **k: seen.append(user) or {})
+    llm_mod.draft("Sunventory", "", "", lang="de", web_text="Sunventory digitalisiert die Wareneingangskontrolle",
+                  source_kind="record")
+    assert seen and "Wareneingangskontrolle" in seen[0]
+    seen.clear()
+    assert llm_mod.draft("Nobody", "", "", lang="de", source_kind="record") is None and not seen
