@@ -318,16 +318,16 @@ def test_every_list_has_range_select_and_esc_clears(browser):
         ctx, page = _fresh_page(browser)
         page.goto(f"{BASE}/dashboard/#/{route}", wait_until="networkidle", timeout=45000)
         page.wait_for_timeout(3000)
-        if page.locator(".row-select").count() < 3:
+        if page.locator(".row-select:visible").count() < 3:
             ctx.close()
             continue
-        page.locator(".row-select").nth(0).click()
-        page.locator(".row-select").nth(2).click(modifiers=["Shift"])
+        page.locator(".row-select:visible").nth(0).click()
+        page.locator(".row-select:visible").nth(2).click(modifiers=["Shift"])
         page.wait_for_timeout(400)
-        ticked = sum(page.locator(".row-select").nth(i).is_checked() for i in range(3))
+        ticked = sum(page.locator(".row-select:visible").nth(i).is_checked() for i in range(3))
         page.keyboard.press("Escape")
         page.wait_for_timeout(400)
-        left = sum(page.locator(".row-select").nth(i).is_checked() for i in range(3))
+        left = sum(page.locator(".row-select:visible").nth(i).is_checked() for i in range(3))
         ctx.close()
         assert ticked == 3, f"{route}: Shift+click did not select the range"
         assert left == 0, f"{route}: Esc did not clear the selection"

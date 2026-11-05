@@ -8,7 +8,9 @@ from typing import Optional
 
 class Settings(BaseSettings):
     # Database
-    database_url: str = "postgresql://scout:scoutpass123@localhost:5432/vc_scouting"
+    database_url: str = "postgresql://scout@localhost:5432/vc_scouting"  # real value in .env (DATABASE_URL)
+    # Read by docker-compose.yml from the same .env; declared so Settings accepts it.
+    postgres_password: str = ""
 
     # Qdrant
     qdrant_host: str = "localhost"
