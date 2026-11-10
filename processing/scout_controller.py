@@ -7,10 +7,12 @@ This is the *muscle* of the system: it runs ingestion jobs but makes NO
 scouting decisions (those live in the agent, Phase 4).  Its single job is to
 guarantee the Mac is never oversubscribed, by enforcing three invariants:
 
-1. **GPU mutex (A.3).**  A single ``asyncio.Lock`` serializes every heavy LLM
-   job.  All ingestion runs acquire it; the Phase 4 agent's 14B reasoning
-   calls will acquire the SAME lock (``scout_controller.gpu_mutex``) so the
-   agent and the extraction loop can never run at once.
+1. **GPU mutex (A.3).**  A single lock serializes every heavy LLM job.  All
+   ingestion runs acquire it; the API's interactive model calls acquire the
+   SAME lock (``scout_controller.gpu_mutex``) so they and the extraction loop
+   can never run at once.  Since Phase 3 of the rollout (Nov 2026) the runs
+   happen in the worker process and the lock is shared across processes —
+   see processing/gpu_lock.py.
 
 2. **Sequential sources.**  Multi-source runs (accelerators / universities /
    all) execute one source at a time — each acquires the mutex independently,
@@ -20,12 +22,14 @@ guarantee the Mac is never oversubscribed, by enforcing three invariants:
    probed.  If either is down the run is *skipped and logged* — never crashes
    the server or the scheduler.
 
-It also keeps a bounded in-memory **run history** so callers (and the agent)
-can poll ``GET /ingestion/status`` to know what ran, when, and with what result.
+It also keeps a bounded in-memory **run history**. In the worker every record
+is also written to Postgres through ``on_change`` (processing/run_status.py),
+which is what ``GET /ingestion/status`` in the API reads.
 
 Singleton: import ``scout_controller`` — do not instantiate copies.
 """
 import asyncio
+import contextvars
 import logging
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -41,6 +45,13 @@ _MAX_HISTORY = 50
 
 def _now() -> str:
     return datetime.utcnow().isoformat()
+
+
+# The queue job a run belongs to, set by the worker around each job it runs.
+# Stamped on every RunRecord created inside it, so "Stop" on a run in the
+# dashboard can find the job to cancel. None outside the worker.
+current_job_id: "contextvars.ContextVar[Optional[str]]" = contextvars.ContextVar(
+    "current_job_id", default=None)
 
 
 # ── Run record ─────────────────────────────────────────────────────────────────
@@ -69,6 +80,10 @@ class RunRecord:
     batch_id:    Optional[str] = None
     batch_index: Optional[int] = None
     batch_total: Optional[int] = None
+
+    # The queue job this run belongs to (see current_job_id). Not part of
+    # to_dict(): the dashboard's payload shape stays exactly as it was.
+    job_id: Optional[str] = field(default=None, repr=False)
 
     def to_dict(self) -> dict:
         # While running, prefer the live in-flight counters over the (still
@@ -188,9 +203,6 @@ def _metrics_to_dict(metrics) -> dict:
 class ScoutController:
 
     def __init__(self):
-        # Lazily created inside the running event loop so the Lock binds to the
-        # correct loop (important on Python 3.9).
-        self._gpu_lock: Optional[asyncio.Lock] = None
         self._runs: "OrderedDict[str, RunRecord]" = OrderedDict()
         self._current_run_id: Optional[str] = None
         # run_id -> the asyncio.Task actually executing _execute() for it, so
@@ -198,22 +210,41 @@ class ScoutController:
         # blunt "restart the whole API process" hammer that was the only
         # option before (see stop_run's docstring).
         self._tasks: dict = {}
+        # Called with a RunRecord whenever one is created or changes status.
+        # The worker installs processing/run_status.save_record here; left
+        # None (scripts, tests) nothing is written anywhere.
+        self.on_change: Optional[Callable[[RunRecord], None]] = None
+        # What a cancelled run says it was stopped by. The worker sets this
+        # while shutting down for a deploy, when its jobs are queued again.
+        self.stop_reason: Optional[str] = None
+
+    def _changed(self, rec: RunRecord) -> None:
+        if self.on_change is None:
+            return
+        try:
+            self.on_change(rec)
+        except Exception as exc:          # bookkeeping must never stop a run
+            logger.warning(f"[Controller] could not record run {rec.run_id}: {exc}")
+
+    def active_records(self) -> list:
+        """Queued and running records — the worker re-saves these every couple
+        of seconds so the dashboard's live counters keep ticking."""
+        return [r for r in self._runs.values() if r.status in ("queued", "running")]
 
     # ── GPU mutex ──────────────────────────────────────────────────────────────
 
     @property
-    def gpu_mutex(self) -> asyncio.Lock:
+    def gpu_mutex(self):
         """
-        The single GPU mutex.  Acquire it around ANY heavy Ollama job.
-
-        The Phase 4 agent must wrap its 14B reasoning calls in:
+        The single GPU mutex.  Acquire it around ANY heavy Ollama job:
             async with scout_controller.gpu_mutex:
                 ...
-        so agent reasoning never collides with the extraction loop.
+        One lock for every process on the machine (processing/gpu_lock.py),
+        so a dashboard search in the API never collides with a sweep in the
+        worker.
         """
-        if self._gpu_lock is None:
-            self._gpu_lock = asyncio.Lock()
-        return self._gpu_lock
+        from processing.gpu_lock import gpu_lock
+        return gpu_lock
 
     # ── Health checks ──────────────────────────────────────────────────────────
 
@@ -251,14 +282,17 @@ class ScoutController:
         batch_id: Optional[str] = None,
         batch_index: Optional[int] = None,
         batch_total: Optional[int] = None,
+        run_id: Optional[str] = None,
     ) -> RunRecord:
         rec = RunRecord(
-            run_id=str(uuid4()), kind=kind, source=source,
+            run_id=run_id or str(uuid4()), kind=kind, source=source,
             batch_id=batch_id, batch_index=batch_index, batch_total=batch_total,
+            job_id=current_job_id.get(),
         )
         self._runs[rec.run_id] = rec
         while len(self._runs) > _MAX_HISTORY:
             self._runs.popitem(last=False)
+        self._changed(rec)
         return rec
 
     async def _execute(
@@ -288,6 +322,7 @@ class ScoutController:
                 rec.status = "skipped"
                 rec.error = reason
                 rec.ended_at = _now()
+                self._changed(rec)
                 logger.warning(f"[Controller] Skipping '{rec.source}' — {reason}")
                 return rec
 
@@ -295,6 +330,7 @@ class ScoutController:
                 self._current_run_id = rec.run_id
                 rec.status = "running"
                 rec.started_at = _now()
+                self._changed(rec)
                 logger.info(f"[Controller] ▶ Running {rec.kind} '{rec.source}' ({rec.run_id})")
                 try:
                     rec.metrics = await work() or {}
@@ -307,6 +343,7 @@ class ScoutController:
                 finally:
                     rec.ended_at = _now()
                     self._current_run_id = None
+                    self._changed(rec)
         except asyncio.CancelledError:
             # User-requested stop (stop_run()). Record it as a distinct
             # outcome rather than "failed" — nothing went wrong, someone
@@ -315,9 +352,10 @@ class ScoutController:
             # cancellation raised inside an `async with` body always runs
             # __aexit__ before propagating).
             rec.status = "cancelled"
-            rec.error = "Stopped by user"
+            rec.error = self.stop_reason or "Stopped by user"
             rec.ended_at = _now()
             self._current_run_id = None
+            self._changed(rec)
             logger.warning(f"[Controller] ⏹ Stopped '{rec.source}' ({rec.run_id})")
             # Re-raise: a multi-source sweep (run_all/run_accelerators/…)
             # calls _execute() once per source via plain `await` inside the
@@ -767,6 +805,40 @@ class ScoutController:
 
     # ── Targeted command surface (the agent's lever) ─────────────────────────────
 
+    def _targeted(self, kind, source_id, url, source_type, run_id=None):
+        """(record, work) for one targeted run — see submit_targeted."""
+        if kind == "rss":
+            rec = self._new_run("rss", "rss-feeds", run_id=run_id)
+            work: Callable[[], Awaitable[dict]] = lambda: self._work_rss(50, rec)
+        elif kind == "newsletter":
+            rec = self._new_run("newsletter", "gmail-newsletters", run_id=run_id)
+            work = lambda: self._work_newsletters(50, rec)
+        elif source_id:
+            src = self._find_registry_source(source_id)  # raises ValueError if unknown
+            target_url, target_type = src.primary_url, src.source_type.value
+            render = getattr(src, "render_mode", "auto") == "always"
+            rec = self._new_run("web", src.source_name, run_id=run_id)
+            work = lambda: self._work_web(target_url, target_type, rec, render)
+        elif url:
+            rec = self._new_run("web", url, run_id=run_id)
+            work = lambda: self._work_web(url, source_type, rec)
+        else:
+            raise ValueError(
+                "targeted run requires kind='rss'|'newsletter', a source_id, or a url"
+            )
+        return rec, work
+
+    @staticmethod
+    def check_targeted(kind=None, source_id=None, url=None) -> None:
+        """Raise ValueError for a request _targeted() would refuse — lets the
+        API answer 422 before it queues anything."""
+        if kind in ("rss", "newsletter") or url:
+            return
+        if source_id:
+            ScoutController._find_registry_source(source_id)
+            return
+        raise ValueError("targeted run requires kind='rss'|'newsletter', a source_id, or a url")
+
     def submit_targeted(
         self,
         *,
@@ -786,30 +858,20 @@ class ScoutController:
           - url                  → ad-hoc web scrape
 
         Raises ValueError on an unresolvable request (route → HTTP 422).
-        Must be called from within the running event loop.
+        Must be called from within the running event loop. (The API now
+        queues targeted runs for the worker, which awaits run_targeted.)
         """
-        if kind == "rss":
-            rec = self._new_run("rss", "rss-feeds")
-            work: Callable[[], Awaitable[dict]] = lambda: self._work_rss(50, rec)
-        elif kind == "newsletter":
-            rec = self._new_run("newsletter", "gmail-newsletters")
-            work = lambda: self._work_newsletters(50, rec)
-        elif source_id:
-            src = self._find_registry_source(source_id)  # raises ValueError if unknown
-            target_url, target_type = src.primary_url, src.source_type.value
-            render = getattr(src, "render_mode", "auto") == "always"
-            rec = self._new_run("web", src.source_name)
-            work = lambda: self._work_web(target_url, target_type, rec, render)
-        elif url:
-            rec = self._new_run("web", url)
-            work = lambda: self._work_web(url, source_type, rec)
-        else:
-            raise ValueError(
-                "targeted run requires kind='rss'|'newsletter', a source_id, or a url"
-            )
-
+        rec, work = self._targeted(kind, source_id, url, source_type)
         asyncio.create_task(self._execute(rec, work))
         return rec.run_id
+
+    async def run_targeted(
+        self, *, kind: Optional[str] = None, source_id: Optional[str] = None,
+        url: Optional[str] = None, source_type: str = "general", run_id: Optional[str] = None,
+    ) -> RunRecord:
+        """submit_targeted, awaited — under the run_id the API already handed out."""
+        rec, work = self._targeted(kind, source_id, url, source_type, run_id=run_id)
+        return await self._execute(rec, work)
 
     @staticmethod
     def _find_registry_source(source_id: str):

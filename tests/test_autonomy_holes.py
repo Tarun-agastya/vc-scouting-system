@@ -226,9 +226,10 @@ def test_skipping_the_backup_gate_requires_scoping_to_specific_records(monkeypat
 
 def test_scheduler_retries_a_missed_run_instead_of_skipping_the_night():
     """APScheduler's default misfire grace is 1 second: an event-loop stall at
-    01:00 skips the whole night's run, silently, with nothing to notice."""
+    01:00 skips the whole night's run, silently, with nothing to notice.
+    (The schedule moved from api/main.py to the worker in Nov 2026.)"""
     import inspect
-    import api.main as m
+    import worker.schedule as m
     src = inspect.getsource(m)
     assert "misfire_grace_time" in src and "coalesce" in src
 

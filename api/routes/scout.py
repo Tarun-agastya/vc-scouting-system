@@ -1,7 +1,7 @@
 import logging
 from typing import Optional, List
 from urllib.parse import urlparse
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, HttpUrl
 from database.connection import get_db
@@ -149,7 +149,6 @@ async def search_startups(request: ScoutRequest, db: Session = Depends(get_db)):
 @router.post("/add-startup")
 async def add_startup(
     request: StartupAddRequest,
-    background_tasks: BackgroundTasks,
 ):
     """
     Manually add a startup to PostgreSQL and Qdrant.
@@ -160,7 +159,7 @@ async def add_startup(
 
     If the startup already exists, its record is enriched and
     source_history is extended rather than creating a duplicate row.
-    AI analysis runs in the background after the response is returned.
+    AI analysis runs in the worker after the response is returned.
     """
     from processing.storage import upsert_startup
 
@@ -186,8 +185,11 @@ async def add_startup(
             detail="Could not store startup — is Ollama running?",
         )
 
-    # AI analysis in background (does not block the response)
-    background_tasks.add_task(_run_ai_analysis, record_id)
+    # AI analysis in the worker (does not block the response, and is not lost
+    # if the API restarts before it finishes — it used to be a FastAPI
+    # background task in this process).
+    from processing import jobs
+    jobs.enqueue("ai_analysis", {"startup_id": str(record_id)})
 
     return {
         "status": "ok",
@@ -973,23 +975,3 @@ async def sector_report(sector: str, db: Session = Depends(get_db)):
     async with scout_controller.gpu_mutex:
         report = await loop.run_in_executor(None, generate_sector_report, sector, startup_dicts)
     return {"sector": sector, "startups_analyzed": len(startups), "report": report}
-
-
-# ── Background Task ───────────────────────────────────────────────────────────
-
-async def _run_ai_analysis(startup_id: str):
-    """
-    Background task: enrich a startup with AI analysis. Run via
-    BackgroundTasks after /add-startup responds. Async (Starlette awaits an
-    async background task directly in the event loop rather than threading
-    it) specifically so it can hold scout_controller.gpu_mutex — the
-    blocking Ollama call itself still goes through run_in_executor so it
-    never blocks the loop while the mutex is held.
-    """
-    import asyncio
-    from reasoning.analyzer import enrich_startup_in_db
-    from processing.scout_controller import scout_controller
-
-    loop = asyncio.get_event_loop()
-    async with scout_controller.gpu_mutex:
-        await loop.run_in_executor(None, enrich_startup_in_db, startup_id)

@@ -205,8 +205,10 @@ def startup_record(startup_id: str) -> dict:
 # scouting pipeline's own 14B model wants ~9 GB of the same 24. Five is about
 # ten minutes of GPU, handed back between startups so ingestion can interleave.
 MAX_BATCH = 5
-_batch: dict = {}                 # the current or last batch; one at a time
-_batch_task = None                # held so the event loop can't garbage-collect it mid-run
+# A batch is a job for the worker process (worker/handlers.onepager_batch),
+# which calls run_batch() below and keeps the batch's state on the job — so it
+# survives an API restart, and a worker restart resumes it.
+_BATCH_JOB = "onepager_batch"
 
 
 def normalize_website(raw: str) -> str:
@@ -290,10 +292,27 @@ def _batch_names(ids: List[str]) -> dict:
         db.close()
 
 
+def _batch_running() -> bool:
+    from processing import jobs
+    return bool(jobs.unfinished(_BATCH_JOB))
+
+
 @router.get("/batch")
 async def batch_status():
     """The current (or last) batch of one-pagers from the database."""
-    return {"max_batch": MAX_BATCH, "batch": _batch or None}
+    from processing import jobs
+
+    job = jobs.latest(_BATCH_JOB)
+    if job is None:
+        return {"max_batch": MAX_BATCH, "batch": None}
+    batch = dict(job["progress"] or job["params"].get("batch") or {})
+    if job["status"] not in jobs.UNFINISHED and not batch.get("finished_at"):
+        # Failed or stopped before it could write its own end.
+        batch["finished_at"] = job["finished_at"]
+        batch["items"] = [dict(i, status="failed", message=job["error"] or "Stopped.")
+                          if i["status"] in ("queued", "waiting", "running") else i
+                          for i in batch.get("items", [])]
+    return {"max_batch": MAX_BATCH, "batch": batch}
 
 
 @router.post("/from-database")
@@ -313,7 +332,7 @@ async def create_from_database(body: FromDatabase):
                                    f"of the machine's GPU. Run the rest as a second batch.")
     if body.draft_lang not in _LANGS:
         raise HTTPException(status_code=422, detail=f"draft_lang must be one of {', '.join(_LANGS)}.")
-    if _batch and not _batch.get("finished_at"):
+    if _batch_running():
         raise HTTPException(status_code=409, detail="A batch is already running — wait for it to finish.")
     names = _batch_names(ids)
     unknown = [i for i in ids if i not in names]
@@ -327,27 +346,35 @@ async def create_from_database(body: FromDatabase):
         save_website(i, w)
 
     import datetime as _dt
-    _batch.clear()
-    _batch.update({
+    from processing import jobs
+
+    batch = {
         "id": uuid.uuid4().hex[:8],
         "started_at": _dt.datetime.now().isoformat(timespec="seconds"),
         "finished_at": None,
         "options": body.dict(),
         "items": [{"id": i, "name": names[i], "status": "queued", "message": "", "slug": None,
                    "seconds": None, "missing": [], "open_items": None} for i in ids],
-    })
-    global _batch_task
-    _batch_task = asyncio.create_task(_run_batch(dict(_batch["options"])))
-    return {"max_batch": MAX_BATCH, "batch": _batch}
+    }
+    jobs.enqueue(_BATCH_JOB, {"batch": batch})
+    return {"max_batch": MAX_BATCH, "batch": batch}
 
 
-async def _run_batch(opts: dict) -> None:
+async def run_batch(batch: dict, save) -> None:
+    """
+    Work through a batch, one startup at a time, calling save(batch) after
+    every change so a dashboard poll sees it. Runs in the worker. An item that
+    already finished (a resumed batch) is not done twice.
+    """
     import datetime as _dt
     import json as _json
     import time as _time
     from processing.scout_controller import scout_controller
 
-    for item in _batch["items"]:
+    opts = batch["options"]
+    for item in batch["items"]:
+        if item["status"] in ("done", "skipped", "failed"):
+            continue
         tmpdir = Path(tempfile.mkdtemp(prefix="onepager_record_"))
         t0 = _time.monotonic()
         try:
@@ -368,8 +395,10 @@ async def _run_batch(opts: dict) -> None:
             lock = scout_controller.gpu_mutex
             if lock.locked():
                 item["status"], item["message"] = "waiting", "Waiting for the GPU — an ingestion run is using it."
+                save(batch)
             async with lock:
                 item["status"], item["message"] = "running", "Researching and drafting…"
+                save(batch)
                 proc = await _run_async(cmd, _GENERATE_TIMEOUT_S)
             out = proc.stdout or ""
             if proc.returncode != 0:
@@ -400,7 +429,9 @@ async def _run_batch(opts: dict) -> None:
         finally:
             item["seconds"] = round(_time.monotonic() - t0)
             shutil.rmtree(tmpdir, ignore_errors=True)
-    _batch["finished_at"] = _dt.datetime.now().isoformat(timespec="seconds")
+            save(batch)
+    batch["finished_at"] = _dt.datetime.now().isoformat(timespec="seconds")
+    save(batch)
 
 
 def _input_flags(location, founded, team_size, notes) -> list:

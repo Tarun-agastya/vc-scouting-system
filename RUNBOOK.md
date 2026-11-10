@@ -15,9 +15,9 @@ Run these three. If all three look right, the system is fine — everything else
 ```bash
 cd ~/vc-scouting-system/vc-scouting-system
 
-curl -s http://localhost:8000/health          # → {"status":"ok","startups_in_db":2974}
+curl -s http://localhost:8000/health          # → {"status":"ok","startups_in_db":2974,"worker":{"alive":true,...}}
 docker ps --format "table {{.Names}}\t{{.Status}}"   # → 3 containers, all (healthy)
-launchctl list | grep -E "vcscouting|gthub"   # → com.vcscouting.api has a real PID
+launchctl list | grep -E "vcscouting|gthub"   # → com.vcscouting.api AND com.vcscouting.worker have a real PID
 cat press_monitor/_last_run.json              # → {"status":"sent", ...} from this morning
 ```
 
@@ -25,9 +25,9 @@ cat press_monitor/_last_run.json              # → {"status":"sent", ...} from 
 
 | Check | Healthy output | Meaning |
 |---|---|---|
-| `/health` | `{"status":"ok","startups_in_db":<number>}` | API + Qdrant both alive. The number only ever grows. |
+| `/health` | `{"status":"ok","startups_in_db":<number>,"worker":{"alive":true}}` | API + Qdrant alive, and the worker beat within the last 30 s. The number only ever grows. `"alive": false` means nothing queued will run — see §4.1b. |
 | `docker ps` | `vc_postgres`, `vc_qdrant`, `vc_searxng` — all `(healthy)` | Databases + search fallback up. |
-| `launchctl list` | `com.vcscouting.api` shows a **number** in column 1 | API service running. `-` means dead. |
+| `launchctl list` | `com.vcscouting.api` and `com.vcscouting.worker` each show a **number** in column 1 | Both services running. `-` means dead. |
 | `_last_run.json` | `"status": "sent"` (or `not_published` / `no_matches`) dated today | This morning's press run. `"status": "failed"` carries the error. A date older than today, or no file at all, means the 08:00 job didn't run — check `logs/pressmonitor.error.log`. |
 
 For `com.vcscouting.dockerstack` and `com.gthub.pressmonitor`, a `-` in column 1 is **normal** — they are one-shot jobs, not services. They only hold a PID while actually running. Column 2 is their last exit code; `0` = last run succeeded.
@@ -46,17 +46,24 @@ a call for you to make.
 
 Nothing here needs a human. This is the full unattended schedule.
 
+Since 9 Nov 2026 the schedule and every run live in the **worker** process
+(`com.vcscouting.worker`, `worker/main.py`), not in the API. The API only puts
+work in a queue (the `jobs` table) and serves the dashboard, so restarting the
+API never interrupts a sweep. Restarting the worker puts its running jobs back
+in the queue and the next start resumes them (a sweep starts its current
+source again).
+
 | When | Job | What it does | Where it's defined |
 |---|---|---|---|
-| **Mon + Thu 05:00** | Full sweep | RSS → accelerators → universities → newsletters. The main data intake. | `api/main.py` scheduler |
+| **Mon + Thu 05:00** | Full sweep | RSS → accelerators → universities → newsletters. The main data intake. | `worker/schedule.py` |
 | **Daily 08:00** | Press monitor | Downloads the Memminger Zeitung e-paper, scans for watched keywords, emails a digest. | `com.gthub.pressmonitor` (separate launchd job) |
-| **Daily 13:00** | Gmail top-up | Incremental newsletter check so mail arriving between sweeps isn't delayed. | `api/main.py` scheduler |
-| **Nightly 02:00** | LLM explain | Local 14B model writes a plain-language explanation for pending reviews. Guidance only — never decides. | `api/main.py` scheduler |
-| **Nightly 03:00** | Verification recheck | Re-verifies up to 80 unverified records against their own stored source text. Local only, no web calls. | `api/main.py` scheduler |
-| **Nightly 04:00** | Web verify | Enriches up to 20 name-only stubs using a web search. **The only job that leaves the machine.** | `api/main.py` scheduler |
-| **Nightly 04:30** | Reclassify | Safety net for records whose inline classification failed. | `api/main.py` scheduler |
+| **Daily 13:00** | Gmail top-up | Incremental newsletter check so mail arriving between sweeps isn't delayed. | `worker/schedule.py` |
+| **Nightly 02:00** | LLM explain | Local 14B model writes a plain-language explanation for pending reviews. Guidance only — never decides. | `worker/schedule.py` |
+| **Nightly 03:00** | Verification recheck | Re-verifies up to 80 unverified records against their own stored source text. Local only, no web calls. | `worker/schedule.py` |
+| **Nightly 04:00** | Web verify | Enriches up to 20 name-only stubs using a web search. **The only job that leaves the machine.** | `worker/schedule.py` |
+| **Nightly 04:30** | Reclassify | Safety net for records whose inline classification failed. | `worker/schedule.py` |
 
-All of the API-scheduler jobs queue on a single **GPU mutex**, so they never fight each other for Ollama. The press monitor is a separate process and shares only Ollama and the Gmail credential.
+All of the scheduled jobs queue on a single **GPU mutex**, shared by the worker and the API through Postgres (`processing/gpu_lock.py`), so they never fight each other — or a dashboard search — for Ollama. The nightly backup (00:30), review resolver (01:00/01:30, off unless enabled), is-it-a-startup check (02:30) and digest (07:00) are in `worker/schedule.py` too. The press monitor is a separate process and shares only Ollama and the Gmail credential.
 
 **Over a month with nobody watching, expect:** ~8 full sweeps, ~30 press digests, ~30 Gmail top-ups, and the nightly maintenance jobs every night. The startup count grows; the review queue grows (see §5).
 
@@ -104,6 +111,19 @@ launchctl kickstart -k gui/$(id -u)/com.vcscouting.api   # restart it
 ```
 
 The service has `KeepAlive`, so it restarts itself every 10s on crash. If it's flapping, it's almost always because Postgres or Qdrant isn't up yet — fix §4.2 first, and the API recovers on its own.
+
+### 4.1b Runs don't start / Ingestion page says "Worker offline"
+
+```bash
+launchctl list | grep vcscouting.worker   # is it running?
+tail -50 logs/worker.error.log            # why did it stop?
+launchctl kickstart -k gui/$(id -u)/com.vcscouting.worker   # restart it
+```
+
+Nothing is lost while the worker is down: button presses and scheduled jobs
+wait in the queue and start when it is back. A job that was running when the
+worker crashed is retried once; if it crashes the worker a second time it is
+marked failed instead of looping.
 
 ### 4.2 Containers down / "connection refused" to Postgres or Qdrant
 
@@ -184,6 +204,7 @@ Safe, in this order:
 cd ~/vc-scouting-system/vc-scouting-system
 docker compose up -d
 launchctl kickstart -k gui/$(id -u)/com.vcscouting.api
+launchctl kickstart -k gui/$(id -u)/com.vcscouting.worker
 sleep 15 && curl -s http://localhost:8000/health
 ```
 
@@ -221,7 +242,8 @@ python3 scripts/clear_stale_dedup_reviews.py --apply # execute
 docker compose up -d                          # start Postgres + Qdrant + SearXNG
 docker compose restart qdrant                 # restart one service
 docker ps                                     # status
-launchctl kickstart -k gui/$(id -u)/com.vcscouting.api   # restart API
+launchctl kickstart -k gui/$(id -u)/com.vcscouting.api      # restart API (safe mid-sweep)
+launchctl kickstart -k gui/$(id -u)/com.vcscouting.worker   # restart worker (running jobs are re-queued)
 launchctl list | grep -E "vcscouting|gthub"   # service status
 ```
 
@@ -374,7 +396,7 @@ Don't spend time on these:
 - **Log files at ~55 MB each** (`logs/api.log`, `logs/api.error.log`). No rotation is configured, but growth is ~55 MB/month against 764 GB free. Harmless. Truncate any time with `: > logs/api.log` if you want them tidy.
 - **Unused Ollama models** (`qwen3.5:9b`, `gemma4:12b`, `qwen3:8b`, ~19 GB) left over from model A/B testing. Safe to remove with `ollama rm <name>` — the system does not use them.
 - **`startupsucht.com`'s homepage returns 403.** Cloudflare, intermittently — it answers `curl` and Googlebot but not always a browser-shaped request. **The source is healthy**: the crawler works from the `/startup-liste-verzeichnis-<city>` pages, which return 66–199 KB of text and are the origin of 620 startups (63 of them on 14 Sep). If a reachability probe of the homepage ever tells you this source is dead, it is wrong. Don't "fix" it.
-- **Run history is empty after an API restart.** The dashboard's run history is in-memory by design (bounded, `scout_controller._runs`). A restart clears it. The durable record is `logs/api.log`; nothing is actually lost.
+- **A run shows "failed — The worker restarted while this was running."** The worker was stopped mid-run (a deploy, a crash, a reboot). Its job was queued again and continues after the restart. Run history is in Postgres (`pipeline_runs`) since 9 Nov 2026, so it survives restarts of either service.
 - **"Started — waiting for the first counters…"** on the Ingestion page. Correct and expected: a run has begun but no worker has reported a number yet. It replaces what used to be a grid of nine confident zeros. If it *stays* that way for more than a couple of minutes, then check the log.
 - **Semantic search shows results before the AI analysis.** Intended as of 16 Sep. The matches take ~0.1s; the written report is a 14B call that queues behind any ingestion, so it arrives separately with its own spinner. Results appearing "without the analysis" is the feature, not a half-failure.
 
@@ -444,6 +466,7 @@ If the system is down and §4 didn't fix it:
 1. Capture the evidence before changing anything further:
    ```bash
    tail -200 logs/api.error.log > /tmp/api_err.txt
+   tail -200 logs/worker.error.log > /tmp/worker_err.txt
    docker ps -a > /tmp/docker.txt
    launchctl list | grep -E "vcscouting|gthub" > /tmp/launchd.txt
    ```
@@ -455,5 +478,6 @@ If the system is down and §4 didn't fix it:
 cp launchd/*.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.vcscouting.dockerstack.plist
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.vcscouting.api.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.vcscouting.worker.plist
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.gthub.pressmonitor.plist
 ```

@@ -11,6 +11,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# The GPU lock is shared with the live API and worker through Postgres
+# (processing/gpu_lock.py). In-process only here, so no test ever waits behind
+# a real sweep; tests/test_gpu_lock.py builds its own shared lock on its own key.
+os.environ["HUBDRIVE_GPU_LOCK"] = "local"
+
 import pytest
 
 PREFIX = "PYTEST"
@@ -20,8 +25,9 @@ def _purge():
     """Delete every PYTEST-namespaced startup + its dependent review/suppression
     /change-log rows + Qdrant points. Safe: only touches PYTEST-prefixed data."""
     from database.connection import SessionLocal
-    from database.models import (DecisionAudit, DuplicateReview, ExcludedEntity, FieldChange,
-                                 RejectedCandidate, Startup, SuppressedMatch)
+    from database.models import (DecisionAudit, DuplicateReview, ExcludedEntity, FieldChange, Job,
+                                 PipelineRun, RejectedCandidate, Startup, SuppressedMatch,
+                                 WorkerHeartbeat)
     from vector_db.qdrant_store import qdrant_store
 
     db = SessionLocal()
@@ -60,6 +66,13 @@ def _purge():
             synchronize_session=False)
         for sid in ids:
             db.query(Startup).filter(Startup.id == sid).delete(synchronize_session=False)
+        # The job queue's test rows (processing/jobs.TEST_TAG). The live worker
+        # never runs these, but they must not pile up in the real queue.
+        db.query(Job).filter(Job.requested_by.like(f"{PREFIX}%")).delete(synchronize_session=False)
+        db.query(PipelineRun).filter(PipelineRun.run_id.like(f"{PREFIX}%")).delete(
+            synchronize_session=False)
+        db.query(WorkerHeartbeat).filter(WorkerHeartbeat.worker_id.like(f"{PREFIX}%")).delete(
+            synchronize_session=False)
         db.commit()
         for sid in ids:
             try:

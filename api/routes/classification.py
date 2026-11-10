@@ -23,11 +23,10 @@ logger = logging.getLogger(__name__)
 @router.post("/reclassify")
 async def trigger_reclassify(limit: int = 20):
     """Queue a reclassification batch through the controller (GPU mutex)."""
-    import asyncio
-    from processing.scout_controller import scout_controller
+    from processing import jobs
 
-    asyncio.create_task(scout_controller.run_reclassify(limit=limit))
-    return {"status": "started", "message": "Reclassification batch queued via controller"}
+    job_id = jobs.enqueue("reclassify", {"limit": limit})
+    return {"status": "started", "job_id": job_id, "message": "Reclassification batch queued via controller"}
 
 
 @router.get("/status")

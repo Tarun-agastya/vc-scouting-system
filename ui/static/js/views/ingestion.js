@@ -35,7 +35,7 @@ const METRIC_LABELS = [
 
 const STATUS_DOT = { running: "dot--live", failed: "dot--error", skipped: "dot--error", cancelled: "dot--idle" };
 
-// Fixed cron schedule (api/main.py) — mirrored here for the "next run" countdown.
+// Fixed cron schedule (worker/schedule.py) — mirrored here for the "next run" countdown.
 // Server + browser are on the same office LAN, so local time is a safe match.
 const SCHEDULE = [
   { label: "Full sweep", days: [1, 4], hour: 5, minute: 0 },   // Mon(1) + Thu(4) 05:00
@@ -199,6 +199,23 @@ export default {
       /* ── Status region: live panel + schedule + history — rebuilt every tick ── */
       statusRegion.innerHTML = "";
 
+      // Runs happen in the worker process (worker/main.py). Without it a
+      // button press only queues work, so say so instead of looking idle.
+      const worker = status.worker;
+      if (worker && !worker.alive) {
+        const warn = document.createElement("div");
+        warn.className = "card";
+        warn.style.borderColor = "var(--danger)";
+        warn.innerHTML = `
+          <div class="row" style="gap:10px;font-size:13px">
+            <span class="chip chip--danger">Worker offline</span>
+            <span>Nothing is running right now. Runs you start are queued and begin when the worker is back${
+              worker.beat_at ? ` (last seen ${esc(fmt.dateTime(worker.beat_at))})` : ""}.</span>
+          </div>`;
+        statusRegion.appendChild(warn);
+      }
+      const waiting = (status.queued_jobs || []).filter((j) => j.status === "queued");
+
       const liveCard = document.createElement("div");
       liveCard.className = "card";
 
@@ -261,7 +278,8 @@ export default {
                 <div class="kpi__label">${label}</div>
                 <div class="kpi__value" style="font-size:20px">${fmt.num(m[k] ?? 0)}</div>
               </div>`).join("")}
-          </div>`}`;
+          </div>`}
+          ${waiting.length ? `<div class="dim" style="font-size:12px;margin-top:10px">Queued next: ${waiting.map((j) => esc(j.label)).join(", ")}</div>` : ""}`;
 
         // Fast local ticking clock (separate from the 2s data poll) so elapsed
         // time feels alive without hammering the backend.
@@ -302,7 +320,8 @@ export default {
               <span class="dim">${fmt.dateTime(lr.ended_at)}</span>
               ${lr.error && lr.status === "failed" ? `<span class="chip chip--danger" title="${esc(lr.error)}">error</span>` : ""}
             </div>`
-            : `<div class="empty" style="padding:16px">No runs yet — trigger one above</div>`}`;
+            : `<div class="empty" style="padding:16px">No runs yet — trigger one above</div>`}
+          ${waiting.length ? `<div class="dim" style="font-size:12px;margin-top:10px">Queued: ${waiting.map((j) => esc(j.label)).join(", ")}</div>` : ""}`;
       }
       statusRegion.appendChild(liveCard);
 

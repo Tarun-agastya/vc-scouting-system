@@ -1,9 +1,8 @@
 """
 Live source registry API — Phase S (dynamic sources).
 
-Lets non-technical staff (and, later, the OpenClaw agent under human
-confirmation) add or remove intelligence sources without touching a file
-or writing code. Every write goes through config/source_loader.py, which
+Lets non-technical staff add or remove intelligence sources without touching
+a file or writing code. Every write goes through config/source_loader.py, which
 validates the entry and appends it to config/sources.yaml using a
 comment-preserving round-trip — the next ingestion run picks it up with no
 restart needed.
@@ -15,9 +14,7 @@ a hand edit). Nothing in the live crawl path reads these yet — that's R-4 —
 so today they only power the dashboard's Shape/Recall columns and the manual
 Re-inspect / pin / batch-profile actions.
 """
-import asyncio
 import logging
-from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -212,26 +209,10 @@ async def unpin_site_profile(profile_id: str):
 # This doesn't touch the GPU mutex (R-2 is deterministic-only, no LLM), so it
 # doesn't need scout_controller's RunRecord machinery; the frontend polls
 # batch-status the same way it polls /ingestion/status for a real run.
-_batch_state = {
+_IDLE_BATCH = {
     "running": False, "total": 0, "done": 0, "failed": 0,
     "current_url": None, "started_at": None, "finished_at": None,
 }
-
-
-async def _run_profile_batch(urls: list) -> None:
-    import httpx
-    async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
-        for url in urls:
-            _batch_state["current_url"] = url
-            try:
-                await probe_and_store(url, client=client)
-            except Exception as exc:
-                _batch_state["failed"] += 1
-                logger.warning(f"[SiteProfile] batch probe failed for {url}: {exc}")
-            _batch_state["done"] += 1
-    _batch_state["running"] = False
-    _batch_state["current_url"] = None
-    _batch_state["finished_at"] = datetime.utcnow().isoformat()
 
 
 @router.post("/profiles/batch")
@@ -240,18 +221,35 @@ async def batch_profile_sources():
     "Profile all sources" — probes every registered web source once, fire-
     and-forget. The cheapest possible generalization check: 22 real sources
     classified at zero extraction cost, no LLM, no GPU mutex.
+
+    A job for the worker (worker/handlers.profile_sources) since the API/worker
+    split, so restarting the API no longer abandons it half-way.
     """
-    if _batch_state["running"]:
+    from processing import jobs
+
+    if jobs.unfinished("profile_sources"):
         raise HTTPException(status_code=409, detail="A profiling batch is already running")
     urls = [s.primary_url for s in get_web_sources()]
-    _batch_state.update(
-        running=True, total=len(urls), done=0, failed=0,
-        current_url=None, started_at=datetime.utcnow().isoformat(), finished_at=None,
-    )
-    asyncio.create_task(_run_profile_batch(urls))
-    return {"status": "started", "total": len(urls)}
+    job_id = jobs.enqueue("profile_sources", {"urls": urls})
+    return {"status": "started", "total": len(urls), "job_id": job_id}
 
 
 @router.get("/profiles/batch-status")
 async def batch_profile_status():
-    return dict(_batch_state)
+    from processing import jobs
+
+    job = jobs.latest("profile_sources")
+    if job is None:
+        return dict(_IDLE_BATCH)
+    if job["progress"]:
+        state = dict(job["progress"])
+        # A job that ended without writing its last progress (failed, stopped)
+        # must not read as running for ever.
+        if job["status"] not in jobs.UNFINISHED:
+            state["running"] = False
+            state["finished_at"] = state.get("finished_at") or job["finished_at"]
+        return state
+    # Queued, not started yet: show it as running so the page starts polling.
+    return dict(_IDLE_BATCH, running=job["status"] in jobs.UNFINISHED,
+                total=len(job["params"].get("urls") or []), started_at=job["created_at"],
+                finished_at=job["finished_at"])

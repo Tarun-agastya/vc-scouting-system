@@ -326,7 +326,7 @@ def test_a_bad_website_stops_the_batch_before_anything_is_saved(monkeypatch):
     saved = []
     monkeypatch.setattr(route, "_batch_names", lambda ids: {i: "X" for i in ids})
     monkeypatch.setattr(route, "save_website", lambda i, w: saved.append((i, w)))
-    monkeypatch.setattr(route, "_batch", {})
+    monkeypatch.setattr(route, "_batch_running", lambda: False)
     body = route.FromDatabase(startup_ids=["a", "b"], websites={"a": "good.example", "b": "not a site"})
     with pytest.raises(HTTPException) as e:
         asyncio.run(route.create_from_database(body))

@@ -1,0 +1,345 @@
+"""
+What the worker runs for each job kind (processing/jobs.KINDS).
+
+Every handler is `async def handler(params: dict, job: dict) -> dict | None`.
+The return value is stored as the job's result. A handler that raises marks the
+job failed; ScoutController runs never raise (their outcome is on the run
+record), so for those the job is "done" and the run says how it went.
+
+The nightly handlers were the _scheduled_* functions in api/main.py until the
+API/worker split (Phase 3, Nov 2026); their bodies and the reasoning in their
+docstrings moved here unchanged.
+"""
+import asyncio
+import logging
+from datetime import datetime
+
+logger = logging.getLogger(__name__)
+
+
+def _controller():
+    from processing.scout_controller import scout_controller
+    return scout_controller
+
+
+async def _in_thread(fn, *args):
+    return await asyncio.get_event_loop().run_in_executor(None, fn, *args)
+
+
+# ── Ingestion and verification (dashboard buttons) ──────────────────────────
+
+async def rss(p, job):
+    """RSS, then a local-only recheck of whatever it found (Phase AR-1)."""
+    await _controller().run_rss_then_recheck(max_entries=p.get("max_entries", 50))
+
+
+async def scrape(p, job):
+    """One web source; name-only stubs are web-verified right after (Phase X-4)."""
+    await _controller().run_web_source_then_verify(p["url"], p.get("source_type", "general"))
+
+
+async def scrape_accelerators(p, job):
+    await _controller().run_accelerators()
+
+
+async def scrape_universities(p, job):
+    await _controller().run_universities()
+
+
+async def newsletters(p, job):
+    await _controller().run_newsletters_then_recheck(
+        max_messages=p.get("max_messages", 50), days=p.get("days", 90))
+
+
+async def run_all(p, job):
+    """
+    The twice-weekly full sweep: RSS -> accelerators -> universities ->
+    newsletters, run sequentially through the controller (each source
+    acquires the GPU mutex in turn, so nothing overlaps).
+    """
+    await _controller().run_all()
+
+
+async def targeted(p, job):
+    await _controller().run_targeted(
+        kind=p.get("kind"), source_id=p.get("source_id"), url=p.get("url"),
+        source_type=p.get("source_type", "general"), run_id=p.get("run_id"))
+
+
+async def recheck(p, job):
+    await _controller().run_recheck(limit=p.get("limit", 20))
+
+
+async def web_verify(p, job):
+    await _controller().run_web_verify(limit=p.get("limit", 15))
+
+
+async def recheck_selected(p, job):
+    await _controller().run_recheck_selected(p["ids"])
+
+
+async def web_verify_selected(p, job):
+    await _controller().run_web_verify_selected(p["ids"])
+
+
+async def reclassify(p, job):
+    await _controller().run_reclassify(limit=p.get("limit", 20))
+
+
+# ── Other dashboard background work ──────────────────────────────────────────
+
+async def profile_sources(p, job):
+    """
+    "Profile all sources": probe every registered web source once. No LLM, no
+    GPU lock. Progress keeps the shape GET /sources/profiles/batch-status has
+    always returned, so the Sources page reads it unchanged.
+    """
+    import httpx
+    from processing import jobs
+    from processing.site_profile_store import probe_and_store
+
+    urls = p.get("urls") or []
+    state = {"running": True, "total": len(urls), "done": 0, "failed": 0, "current_url": None,
+             "started_at": datetime.utcnow().isoformat(), "finished_at": None}
+    jobs.set_progress(job["id"], state)
+    async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+        for url in urls:
+            state["current_url"] = url
+            jobs.set_progress(job["id"], state)
+            try:
+                await probe_and_store(url, client=client)
+            except Exception as exc:
+                state["failed"] += 1
+                logger.warning(f"[SiteProfile] batch probe failed for {url}: {exc}")
+            state["done"] += 1
+    state.update(running=False, current_url=None, finished_at=datetime.utcnow().isoformat())
+    jobs.set_progress(job["id"], state)
+    return {"done": state["done"], "failed": state["failed"]}
+
+
+async def onepager_batch(p, job):
+    """
+    One-pagers for up to five startups from the database, one at a time under
+    the GPU lock (api/routes/onepager.run_batch). Progress lives on the job, so
+    a worker restart resumes the batch where it stopped instead of losing it.
+    """
+    from api.routes.onepager import run_batch
+    from processing import jobs
+
+    batch = job.get("progress") or p["batch"]
+    await run_batch(batch, lambda b: jobs.set_progress(job["id"], b))
+    counts = {}
+    for item in batch["items"]:
+        counts[item["status"]] = counts.get(item["status"], 0) + 1
+    return counts
+
+
+async def ai_analysis(p, job):
+    """The AI analysis /scout/add-startup used to run as a FastAPI background
+    task — lost whenever the API restarted before it finished."""
+    from reasoning.analyzer import enrich_startup_in_db
+
+    async with _controller().gpu_mutex:
+        await _in_thread(enrich_startup_in_db, p["startup_id"])
+
+
+# ── Nightly (queued by worker/schedule.py) ───────────────────────────────────
+
+def _gmail_credentials_present() -> bool:
+    # Fixed 13 Aug 2026: this used to check for the OLD OAuth
+    # client-secret file (credentials/gmail_credentials.json), which
+    # config/__init__.py's own gmail_credentials_path docstring
+    # already documents as unused since the App Password migration
+    # (Phase PM, 12 Aug). It only "worked" by coincidence — that
+    # leftover file still happened to exist on disk. Deleting it as
+    # apparent cleanup (a reasonable thing to do given it's
+    # documented as unused) would have silently disabled the daily
+    # Gmail top-up forever, even with valid App Password credentials
+    # in .env. Now checks the credentials that actually gate
+    # ingestion/gmail_auth.py's IMAP/SMTP login.
+    from config import settings
+    return bool(settings.gmail_address and settings.gmail_app_password)
+
+
+async def gmail_topup(p, job):
+    """
+    Daily incremental Gmail check, independent of the twice-weekly full
+    sweep, so newsletters arriving between sweeps don't wait days to be
+    picked up. Cheap: only processes messages not already in the
+    incremental-fetch state file. Silently skips if the App Password
+    credentials are missing — not a blocker.
+    """
+    if not _gmail_credentials_present():
+        logger.debug("[Gmail] GMAIL_ADDRESS/GMAIL_APP_PASSWORD not configured — skipping scheduled top-up")
+        return {"skipped": "no Gmail credentials"}
+    await _controller().run_newsletters_then_recheck(max_messages=50)
+
+
+async def nightly_backup(p, job):
+    """
+    Nightly 00:30 (A0, autonomy plan): Postgres dump + Qdrant
+    snapshots into backups/nightly/, 14 days kept. Runs before the
+    01:00 resolver because auto-merge refuses to run without a fresh
+    complete backup — see processing/backup.py. Unconditional: a
+    backup is never the risky part.
+    """
+    from processing.backup import run_backup
+    from processing.review_actions import record_resolver_run
+    started = datetime.utcnow()
+    stats = await _in_thread(run_backup)
+
+    # Housekeeping that nothing else ever did. Merge snapshots hold a
+    # whole deleted row as JSON and the change log gets a row per
+    # field change; with unattended merging both grow every night for
+    # ever. 90 days is far beyond a realistic undo; the log is kept a
+    # year and bounded per record.
+    def _prune():
+        from database.connection import SessionLocal
+        from processing.change_log import prune as prune_changes
+        from processing.field_merge import prune_snapshots
+        db = SessionLocal()
+        try:
+            return {"snapshots_pruned": prune_snapshots(db, days=90),
+                    "changes_pruned": prune_changes(db, keep_per_record=100, older_than_days=365)}
+        finally:
+            db.close()
+    try:
+        stats.update(await _in_thread(_prune))
+    except Exception as exc:
+        logger.warning(f"[Backup] housekeeping failed: {exc}")
+    record_resolver_run("backup", stats, started)
+    logger.info(f"[Backup] nightly: {stats}")
+    return stats
+
+
+async def review_resolve(p, job):
+    """
+    Nightly (Phase 2, plans/REVIEW_INBOX_AUTONOMY_PLAN.md): the local
+    model judges pending field_update and possible_duplicate reviews
+    and closes the reversible direction only — a confident "the
+    stored value is right" or "these are different companies". It
+    never overwrites a field or merges a record, at any confidence.
+
+    Gated on settings.resolver_enabled (default OFF) — nothing runs
+    unattended here until scripts/resolve_reviews.py has been run by
+    hand and its output checked against real records. Runs BEFORE
+    the 02:00 explain job so that job only spends GPU time on
+    whatever the resolver left pending.
+    """
+    from config import settings
+    if not settings.resolver_enabled:
+        logger.debug("[Resolver] resolver_enabled is False — skipping scheduled run")
+        return {"skipped": "resolver_enabled is off"}
+    from processing.review_resolver import resolve_pending
+    from processing.review_actions import record_resolver_run
+    if settings.auto_merge_enabled:
+        # Merge the mechanical identical-name pairs FIRST so the model
+        # only spends GPU time on what a rule couldn't settle.
+        # Refuses (and records why) if there is no fresh backup.
+        from processing.auto_merge import auto_merge_pending
+        t0 = datetime.utcnow()
+        m = await _in_thread(lambda: auto_merge_pending(settings.auto_merge_nightly_limit, apply=True))
+        m.pop("_pairs", None)
+        record_resolver_run("auto_merge", m, t0)
+        logger.info(f"[AutoMerge] nightly: {m}")
+
+        # 7 Oct 2026: auto_merge_pending only sees pairs that already
+        # HAVE a pending review — and most duplicates never got one, so
+        # 173 identical-name groups (217 surplus records) piled up while
+        # it reported "eligible: 0". Sweep the whole database with the
+        # Deduplicate button's own rule: safe pairs merged (snapshot,
+        # undoable), the unclear ones queued as duplicate reviews.
+        from processing import dedup_run
+        t1 = datetime.utcnow()
+        sweep = await _in_thread(lambda: dedup_run.run(apply=True, include_review=True,
+                                                       limit=settings.dedup_sweep_nightly_limit))
+        sweep = {k: v for k, v in sweep.items()
+                 if k in ("merged", "failed", "remaining", "staged_reviews", "near_count",
+                          "merge_count", "blocked", "error", "busy")}
+        record_resolver_run("dedup_sweep", sweep, t1)
+        logger.info(f"[DedupSweep] nightly: {sweep}")
+    started = datetime.utcnow()
+    stats = await resolve_pending(limit=settings.resolver_nightly_limit, apply=True)
+    record_resolver_run("resolve", stats, started)
+    logger.info(f"[Resolver] nightly run: {stats}")
+    return stats
+
+
+async def review_research(p, job):
+    """
+    Nightly 01:30 (A3): the search-then-judge loop for the fields a
+    description can't settle (city/website/funding stage/...). Same
+    resolver_enabled gate and same reversible-only policy; hard-capped
+    by resolver_max_searches, the only cost control that exists for
+    Tavily. Also splits the lossless tags/founders union out of mixed
+    reviews so the queue only holds real questions.
+    """
+    from config import settings
+    if not settings.resolver_enabled:
+        return {"skipped": "resolver_enabled is off"}
+    from database.connection import SessionLocal
+    from processing.list_field_drain import drain_mixed_list_fields
+    from processing.review_actions import record_resolver_run
+    from processing.review_researcher import research_pending
+
+    def _drain():
+        db = SessionLocal()
+        try:
+            return drain_mixed_list_fields(db, apply=True)
+        finally:
+            db.close()
+    logger.info(f"[Resolver] list split: {await _in_thread(_drain)}")
+    started = datetime.utcnow()
+    stats = await research_pending(limit=settings.resolver_nightly_limit, apply=True)
+    record_resolver_run("research", stats, started)
+    logger.info(f"[Researcher] nightly run: {stats}")
+    return stats
+
+
+async def owner_digest(p, job):
+    """
+    Daily 07:00 (A5): what the nightly jobs did, and — through what is
+    missing — whether they ran at all. No-ops unless
+    settings.digest_recipients is set. See processing/digest.py.
+    """
+    from processing.digest import send_digest
+    result = await _in_thread(send_digest)
+    logger.info(f"[Digest] {result}")
+    return result
+
+
+async def llm_explain(p, job):
+    """
+    Nightly: the local 14B model writes a plain-language explanation for
+    each pending duplicate/field-update review (never a verdict). Runs
+    one at a time under the GPU mutex so it never fights ingestion.
+    Degrades cleanly if Ollama is down.
+    """
+    from processing.review_explainer import explain_pending_reviews
+    await explain_pending_reviews(limit=p.get("limit", 30))
+
+
+async def legitimacy_check(p, job):
+    """
+    Nightly (27 Oct 2026): settle the names the "is it a startup?"
+    check held — a second opinion, then a free web search, then the
+    owner's Review Inbox (processing/legitimacy.py). Nothing is held
+    unless legitimacy.mode is "enforce", so in report mode this finds
+    no work.
+    """
+    from processing.legitimacy import check_held
+    await check_held(limit=p.get("limit", 40))
+
+
+HANDLERS = {
+    "rss": rss, "scrape": scrape, "scrape_accelerators": scrape_accelerators,
+    "scrape_universities": scrape_universities, "newsletters": newsletters, "run_all": run_all,
+    "targeted": targeted, "recheck": recheck, "web_verify": web_verify,
+    "recheck_selected": recheck_selected, "web_verify_selected": web_verify_selected,
+    "reclassify": reclassify, "profile_sources": profile_sources,
+    "onepager_batch": onepager_batch, "ai_analysis": ai_analysis,
+    "gmail_topup": gmail_topup, "nightly_backup": nightly_backup,
+    "review_resolve": review_resolve, "review_research": review_research,
+    "owner_digest": owner_digest, "llm_explain": llm_explain,
+    "legitimacy_check": legitimacy_check,
+}

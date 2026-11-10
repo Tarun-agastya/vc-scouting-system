@@ -54,11 +54,10 @@ def _classify_source(raw) -> str:
 @router.post("/recheck")
 async def trigger_recheck(limit: int = 20):
     """Queue a verification recheck batch through the controller (GPU mutex)."""
-    import asyncio
-    from processing.scout_controller import scout_controller
+    from processing import jobs
 
-    asyncio.create_task(scout_controller.run_recheck(limit=limit))
-    return {"status": "started", "message": "Verification recheck queued via controller"}
+    job_id = jobs.enqueue("recheck", {"limit": limit})
+    return {"status": "started", "job_id": job_id, "message": "Verification recheck queued via controller"}
 
 
 @router.post("/web-verify")
@@ -68,11 +67,10 @@ async def trigger_web_verify(limit: int = 15):
     (GPU mutex). Manual-trigger only — no nightly scheduler job (owner
     decision, 23 Jul: WebSearch cost/quota profile at scale is unknown).
     """
-    import asyncio
-    from processing.scout_controller import scout_controller
+    from processing import jobs
 
-    asyncio.create_task(scout_controller.run_web_verify(limit=limit))
-    return {"status": "started", "message": "Web verification batch queued via controller"}
+    job_id = jobs.enqueue("web_verify", {"limit": limit})
+    return {"status": "started", "job_id": job_id, "message": "Web verification batch queued via controller"}
 
 
 @router.post("/recheck-selected")
@@ -85,14 +83,13 @@ async def trigger_recheck_selected(request: SelectedIdsRequest):
     (current_run.kind == "recheck_selected") once it starts, same as the
     live-progress panel already does for every other run kind.
     """
-    import asyncio
-    from processing.scout_controller import scout_controller
+    from processing import jobs
 
     if not request.ids:
         raise HTTPException(status_code=422, detail="ids must not be empty")
 
-    asyncio.create_task(scout_controller.run_recheck_selected(request.ids))
-    return {"status": "started", "message": "Selected-startup recheck queued via controller"}
+    job_id = jobs.enqueue("recheck_selected", {"ids": list(request.ids)})
+    return {"status": "started", "job_id": job_id, "message": "Selected-startup recheck queued via controller"}
 
 
 @router.post("/web-verify-selected")
@@ -105,14 +102,13 @@ async def trigger_web_verify_selected(request: SelectedIdsRequest):
     Review Inbox, even though the response here doesn't carry it directly —
     same fire-and-forget contract as every other trigger endpoint.
     """
-    import asyncio
-    from processing.scout_controller import scout_controller
+    from processing import jobs
 
     if not request.ids:
         raise HTTPException(status_code=422, detail="ids must not be empty")
 
-    asyncio.create_task(scout_controller.run_web_verify_selected(request.ids))
-    return {"status": "started", "message": "Selected-startup web-verify queued via controller"}
+    job_id = jobs.enqueue("web_verify_selected", {"ids": list(request.ids)})
+    return {"status": "started", "job_id": job_id, "message": "Selected-startup web-verify queued via controller"}
 
 
 @router.get("/status")

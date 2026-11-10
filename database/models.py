@@ -721,3 +721,77 @@ class ExcludedEntity(Base):
     name = Column(String(500))                       # as it was written, for display
     reason = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class Job(Base):
+    """
+    One piece of background work, handed from the API to the worker process
+    (Phase 3 of the HubDrive rollout, Nov 2026).
+
+    Before this, a dashboard button started work with asyncio.create_task
+    inside the API process, and the nightly jobs ran in a scheduler inside the
+    same process. Restarting the API (every deploy) therefore killed whatever
+    sweep was running, and the work could never move to a second API copy.
+    Now the API only writes a row here; worker/main.py claims it, runs it, and
+    writes the outcome back. Restarting the API loses nothing, and a job that
+    was still queued when the worker restarted is simply picked up again.
+
+    kind: a key of processing/jobs.KINDS. params: that kind's arguments.
+    status: queued | running | done | failed | cancelled.
+    attempts: a job the worker was running when it died is queued again once;
+    the second time it is marked failed, so a job that kills the worker can't
+    loop. progress: what a running job wants a dashboard poll to see (the
+    one-pager batch writes its per-startup states here).
+    """
+    __tablename__ = "jobs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    kind = Column(String(40), index=True, nullable=False)
+    params = Column(JSON, default=dict)
+    status = Column(String(12), index=True, default="queued")
+    requested_by = Column(String(40), default="dashboard")   # dashboard | scheduler | api | <test tag>
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    attempts = Column(Integer, default=0)
+    cancel_requested = Column(Boolean, default=False)
+    progress = Column(JSON, nullable=True)
+    result = Column(JSON, nullable=True)
+    error = Column(Text, nullable=True)
+
+
+class PipelineRun(Base):
+    """
+    A ScoutController run record (processing/scout_controller.RunRecord),
+    written by the worker so the API — a different process — can show it.
+
+    The controller used to keep these only in memory, which was fine while the
+    dashboard was served by the same process that ran the work. payload is
+    exactly RunRecord.to_dict(), so GET /ingestion/status returns the shape the
+    dashboard has always read; the other columns exist only to query by.
+    Rows older than the last few hundred are pruned (processing/run_status.py).
+    """
+    __tablename__ = "pipeline_runs"
+
+    run_id = Column(String(36), primary_key=True)
+    job_id = Column(UUID(as_uuid=True), nullable=True, index=True)
+    kind = Column(String(40))
+    status = Column(String(12), index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+    payload = Column(JSON, default=dict)
+
+
+class WorkerHeartbeat(Base):
+    """
+    The worker's sign of life, updated every few seconds. The API reads it to
+    say plainly when nothing is processing the queue — otherwise a dead worker
+    looks exactly like a quiet night.
+    """
+    __tablename__ = "worker_heartbeat"
+
+    worker_id = Column(String(40), primary_key=True)
+    pid = Column(Integer)
+    started_at = Column(DateTime)
+    beat_at = Column(DateTime, index=True)
+    running_jobs = Column(Integer, default=0)
