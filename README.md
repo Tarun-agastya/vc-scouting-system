@@ -1,6 +1,6 @@
 # VC Scouting Intelligence System
 
-An automated, AI-powered platform for discovering, analyzing, and matching early-stage startups with venture capital investors. The system ingests data from multiple sources (RSS feeds, accelerator websites, university spin-off pages, newsletters), enriches it with local LLM reasoning, stores structured data in PostgreSQL and semantic vectors in Qdrant, and exposes everything through a REST API, a Discord bot, and an OpenClaw AI agent.
+An automated, AI-powered platform for discovering, analyzing, and matching early-stage startups with venture capital investors. The system ingests data from multiple sources (RSS feeds, accelerator websites, university spin-off pages, newsletters), enriches it with local LLM reasoning, stores structured data in PostgreSQL and semantic vectors in Qdrant, and exposes everything through a REST API and a Discord bot.
 test‚
 ---
 
@@ -11,7 +11,7 @@ Venture capital deal flow is noisy and manual. Analysts spend hours reading news
 1. **Discover** startups automatically from curated sources
 2. **Analyze** them with an LLM (sector, stage, traction, red flags)
 3. **Match** them against an investor thesis using semantic similarity + rule-based scoring
-4. **Surface** results through Discord slash commands or an AI chat agent
+4. **Surface** results through Discord slash commands
 
 The end result is a continuously updated, searchable intelligence layer that lets a VC analyst focus on decisions rather than data collection.
 
@@ -47,10 +47,9 @@ The end result is a continuously updated, searchable intelligence layer that let
 │   /scout  ·  /matchmaking  ·  /ingestion  ·  /health           │
 └──────────┬──────────────────────────────────────────────────────┘
            │
-    ┌──────┴───────┐
-    ▼              ▼
-Discord Bot     OpenClaw Agent
-(slash cmds)    (AI chat interface)
+           ▼
+      Discord Bot
+      (slash cmds)
 ```
 
 ---
@@ -102,7 +101,6 @@ AI-generated rationale (Qwen3) is produced only for the top 5 matches to avoid u
 |------|---------|-----|
 | **discord.py** | 2.3.2 | Slash commands give analysts a zero-friction interface — no web UI to build or maintain |
 | **httpx** | latest | Async HTTP client used by Discord bot to call the FastAPI backend |
-| **OpenClaw / ElizaOS** | latest | AI agent framework; SCOUT persona wraps the 6 API tools for natural language querying |
 
 ### Infrastructure
 | Tool | Why |
@@ -150,10 +148,6 @@ Scouting System/
 │
 ├── discord_bot/
 │   └── bot.py                  # 6 slash commands (/scout /match /sector /add /ingest /status)
-│
-├── openclaw/
-│   ├── character.json          # SCOUT persona definition
-│   └── tools_config.json       # 6 tool definitions pointing to localhost:8000
 │
 ├── scripts/
 │   ├── setup_db.py             # One-time: create PostgreSQL tables + Qdrant collections
@@ -259,9 +253,6 @@ Qdrant is purpose-built for ANN search with hardware-accelerated SIMD operations
 
 **Why Discord instead of a web UI?**
 VC analysts already live in Discord. A slash command has zero onboarding friction — no new tool to learn, no separate login.
-
-**Why OpenClaw/ElizaOS as the chat agent?**
-OpenClaw provides a thin, configurable AI agent layer with tool-calling built in. The SCOUT persona is deliberately minimal (`maxInputTokens: 2500`) to avoid starvation of the main FastAPI event loop — all heavy reasoning stays in the Python process.
 
 **Why APScheduler instead of a cron job?**
 APScheduler runs inside the same Python process as FastAPI, requires no OS-level cron configuration, and integrates with the `asyncio` event loop natively. The RSS ingestion job is wrapped in `run_in_executor` so it never blocks the event loop.
