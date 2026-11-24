@@ -112,3 +112,14 @@ def test_semantic_search_defaults_to_synthesizing(make, monkeypatch):
     if res["total_found"]:
         assert calls, "default path must call the synthesizer"
         assert res["ai_analysis"] == "REPORT"
+
+
+def test_a_startups_own_website_is_not_listed_as_a_source_site():
+    """"Add startup" stores the company's homepage as source_url; the Browse
+    dropdown listed anymize.ai, noreja.com … as sources (24 Nov 2026)."""
+    from api.routes.scout import _domain_label
+    assert _domain_label("manual", "https://anymize.ai", "https://anymize.ai") == "manual"
+    assert _domain_label("manual", "https://www.noreja.com/", "noreja.com") == "manual"
+    assert _domain_label("web", "https://www.zollhof.de/startups", "https://anymize.ai") == "zollhof.de"
+    assert _domain_label("web", "https://zollhof.de/x", None) == "zollhof.de"
+    assert _domain_label("newsletter", "gmail://abc", None) == "newsletter"

@@ -621,18 +621,30 @@ def bulk_delete_startups(body: BulkDelete, db: Session = Depends(get_db)):
             "blocked": body.block}
 
 
-def _domain_label(source: Optional[str], source_url: Optional[str]) -> str:
+def _host(url: Optional[str]) -> str:
+    host = urlparse(url if url and "://" in url else f"https://{url or ''}").netloc.lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def _domain_label(source: Optional[str], source_url: Optional[str], website: Optional[str] = None) -> str:
     """
     Human-readable "which website" label for one startup: the registrable
     domain of source_url (e.g. "munich-startup.de") when there is a URL to
     parse, else the coarse source bucket (e.g. "newsletter", "manual") as a
     fallback for sources that were never a specific web page.
+
+    A source_url on the startup's OWN website is not a source site: "Add
+    startup" stores the company's homepage there, and until 24 Nov 2026 the
+    dropdown listed anymize.ai, noreja.com, voliro.com … as sources with one
+    record each. Those fall back to the bucket ("manual") like any other
+    hand-added record.
     """
     if source_url and not source_url.startswith("gmail://"):
-        host = urlparse(source_url).netloc
-        if host:
-            return host[4:] if host.startswith("www.") else host
-        return source_url
+        host = _host(source_url)
+        if not host:
+            return source_url
+        if not (website and host == _host(website)):
+            return host
     return source or "unknown"
 
 
@@ -648,8 +660,8 @@ def list_source_sites(db: Session = Depends(get_db)):
     """
     from collections import Counter
 
-    rows = db.query(Startup.source, Startup.source_url).all()
-    counts = Counter(_domain_label(source, source_url) for source, source_url in rows)
+    rows = db.query(Startup.source, Startup.source_url, Startup.website).all()
+    counts = Counter(_domain_label(source, source_url, website) for source, source_url, website in rows)
 
     return {
         "sites": [
