@@ -38,7 +38,12 @@ colleagues in, and nothing else:
 
 ## Switching it on (owner, once IT's values are in)
 
-1. Install the two programs: `brew install caddy oauth2-proxy`.
+`./preflight.sh` lists what is ready and what is still missing; it changes
+nothing. Done on 24 Nov 2026: steps 1 and 2 (programs installed, local files
+created with a fresh cookie secret), and a full rehearsal on this Mac with a
+test certificate and a stand-in for Microsoft — every check below passed.
+
+1. Install the two programs: `brew install caddy oauth2_proxy`.
 2. Fill in the local copies, which git ignores because they hold secrets:
    ```
    cp door.env.example door.local.env
