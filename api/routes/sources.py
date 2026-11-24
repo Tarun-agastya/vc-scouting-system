@@ -16,7 +16,8 @@ Re-inspect / pin / batch-profile actions.
 """
 import logging
 from typing import List, Optional
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
+from api.identity import require_owner
 from pydantic import BaseModel
 
 from config.source_loader import (
@@ -105,7 +106,7 @@ def add_web_source_route(request: WebSourceRequest):
     return {"status": "ok", "source": entry.model_dump(mode="json")}
 
 
-@router.delete("/rss")
+@router.delete("/rss", dependencies=[Depends(require_owner)])
 def delete_rss_feed_route(url: str):
     """Remove an RSS feed from config/sources.yaml by its URL (27 Oct 2026 —
     feeds could be added from the dashboard but never removed)."""
@@ -116,7 +117,7 @@ def delete_rss_feed_route(url: str):
     return {"status": "ok", "deleted": url}
 
 
-@router.delete("/web/{source_id}")
+@router.delete("/web/{source_id}", dependencies=[Depends(require_owner)])
 def delete_web_source_route(source_id: str):
     """Remove a web source from config/sources.yaml by its source_id."""
     removed = delete_source(source_id)

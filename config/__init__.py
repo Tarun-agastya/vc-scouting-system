@@ -161,9 +161,20 @@ class Settings(BaseSettings):
     search_usage_path: str = "logs/search_usage.json"
 
     # API
-    api_host: str = "0.0.0.0"
+    api_host: str = "127.0.0.1"   # launchd/com.vcscouting.api.plist sets the real one; this Mac only
     api_port: int = 8000
     log_level: str = "INFO"
+
+    # Team access (hosting groundwork, 24 Nov 2026 — deploy/door/README.md).
+    # HubDrive itself only ever answers this Mac (127.0.0.1). Colleagues
+    # reach it through "the door": a proxy on the Mac that does HTTPS and
+    # Microsoft sign-in, then passes the request on with two headers — the
+    # marker below, and the signed-in person's email. A request without the
+    # marker can only have come from this Mac, and is the owner.
+    door_hostnames: str = ""        # comma-separated names colleagues type, e.g. "hubdrive.example.de"
+    door_marker_header: str = "X-HubDrive-Door"
+    door_user_header: str = "X-Auth-Request-Email"
+    owner_emails: str = ""          # signed-in people who may delete, comma-separated
 
     # Worker Queue
     max_qwen_workers: int = 1    # Raise via env MAX_QWEN_WORKERS; keep at 1 on Mac Mini

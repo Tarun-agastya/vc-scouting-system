@@ -320,8 +320,8 @@ export default {
           <button class="btn btn--sm" id="sel-recheck" title="Re-run the deterministic + AI verification pass on exactly these startups, even if already verified">🔁 Recheck selected</button>
           <button class="btn btn--sm" id="sel-web-verify" title="Search the live web to verify/correct these startups — results stage in the Review Inbox, tagged to this batch">🌐 Web-verify selected</button>
           <span style="width:1px;height:20px;background:var(--border)"></span>
-          <button class="btn btn--sm" id="sel-delete" title="Permanently delete the selected startups (a copy of each is kept in backups/deletions)">🗑 Delete selected</button>
-          <button class="btn btn--sm" id="sel-delete-block" title="Delete them AND never add them again — for entries that are not startups (incubators, associations, large companies…)">🚫 Not startups — delete &amp; block</button>
+          <button data-owner-only class="btn btn--sm" id="sel-delete" title="Permanently delete the selected startups (a copy of each is kept in backups/deletions)">🗑 Delete selected</button>
+          <button data-owner-only class="btn btn--sm" id="sel-delete-block" title="Delete them AND never add them again — for entries that are not startups (incubators, associations, large companies…)">🚫 Not startups — delete &amp; block</button>
           <span style="width:1px;height:20px;background:var(--border)"></span>
           <button class="btn btn--sm" id="sel-export" title="Download just the selected rows as CSV">⬇ Export selected</button>
           <span class="grow"></span>
@@ -1218,7 +1218,7 @@ export default {
               </div>
               <div class="row" style="justify-content:space-between">
                 <button type="submit" class="btn btn--primary">💾 Save changes</button>
-                <button type="button" class="btn btn--danger" id="delete-btn">🗑 Delete startup</button>
+                <button data-owner-only type="button" class="btn btn--danger" id="delete-btn">🗑 Delete startup</button>
               </div>
             </form>
           </div>

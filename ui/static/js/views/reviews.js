@@ -725,7 +725,7 @@ export default {
           <strong style="font-size:13px">${n} selected</strong>
           <button class="btn btn--primary btn--sm" id="bulk-approve-btn" title="Pairs and duplicate groups: merge. Field changes: apply each field's majority value.">✅ Approve / merge</button>
           <button class="btn btn--sm" id="bulk-reject-btn" title="Duplicates: keep them as separate companies. Field changes: discard them.">✋ Reject / keep separate</button>
-          <button class="btn btn--danger btn--sm" id="bulk-delete-btn" title="Duplicates: delete the copies, keep the original. Field changes: delete the startup.">🗑 Delete selected</button>
+          <button data-owner-only class="btn btn--danger btn--sm" id="bulk-delete-btn" title="Duplicates: delete the copies, keep the original. Field changes: delete the startup.">🗑 Delete selected</button>
           <span class="grow"></span>
           <button class="btn btn--ghost btn--sm" id="bulk-clear-btn">Clear selection (Esc)</button>
         </div>`;
@@ -890,7 +890,7 @@ export default {
                 nMerge && `merge ${nMerge}`, nSep && `keep ${nSep} separate`, nDel && `delete ${nDel}`,
               ].filter(Boolean).join(", ") || "nothing to do"}</button>
               <button class="btn btn--sm" id="dg-all-separate">Keep all separate</button>
-              <button class="btn btn--danger btn--sm" id="dg-all-delete">Delete all copies</button>
+              <button data-owner-only class="btn btn--danger btn--sm" id="dg-all-delete">Delete all copies</button>
               <span class="dim" style="font-size:11px">Merges can be undone under Recent merges</span>
             </div>
           </div>`;
@@ -1093,7 +1093,7 @@ export default {
             ${rows.map((r) => `<div class="row" style="gap:10px;font-size:13px">
               <strong>${esc(r.name)}</strong>
               <span class="dim">${esc(r.domain || "no website")} · ${fmt.dateTime(r.created_at)}</span>
-              <button class="btn btn--ghost btn--sm" style="margin-left:auto" data-allow="${esc(r.id)}" data-allow-name="${esc(r.name)}">Allow again</button>
+              <button data-owner-only class="btn btn--ghost btn--sm" style="margin-left:auto" data-allow="${esc(r.id)}" data-allow-name="${esc(r.name)}">Allow again</button>
             </div>`).join("")}
           </div>
         </details>`;
@@ -1203,7 +1203,7 @@ export default {
             <input class="input" id="rej-q" placeholder="Filter…" style="max-width:200px" value="${esc(rejected.q)}">
             <label class="row" style="gap:6px;font-size:12px"><input type="checkbox" class="select-all"> Select all ${ids.length}</label>
             <button class="btn btn--sm" id="rej-restore" ${n ? "" : "disabled"}>↩️ Restore ${n || ""}</button>
-            <button class="btn btn--ghost btn--sm" id="rej-delete" ${n ? "" : "disabled"}>Forget ${n || ""}</button>
+            <button data-owner-only class="btn btn--ghost btn--sm" id="rej-delete" ${n ? "" : "disabled"}>Forget ${n || ""}</button>
           </div>
           <div class="stack" style="gap:2px;max-height:50vh;overflow-y:auto">
             ${rejected.items.map((r) => `
@@ -1381,7 +1381,7 @@ export default {
           <div>
             <div class="row" style="margin-bottom:6px">
               <div class="dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">Existing record</div>
-              ${isPending ? `<button class="btn btn--ghost btn--sm" style="margin-left:auto;font-size:11px" id="delete-master-btn" title="Neither merge nor keep — permanently remove this record">🗑 Delete</button>` : ""}
+              ${isPending ? `<button data-owner-only class="btn btn--ghost btn--sm" style="margin-left:auto;font-size:11px" id="delete-master-btn" title="Neither merge nor keep — permanently remove this record">🗑 Delete</button>` : ""}
             </div>
             <div class="stack" style="gap:4px;font-size:13px">
               ${PROFILE_FIELDS.map((f) => `<div><span class="dim">${f}:</span> ${esc(m[f], "—")}</div>`).join("")}
@@ -1390,7 +1390,7 @@ export default {
           <div>
             <div class="row" style="margin-bottom:6px">
               <div class="dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">Incoming record</div>
-              ${isPending ? `<button class="btn btn--ghost btn--sm" style="margin-left:auto;font-size:11px" id="delete-incoming-btn" title="Neither merge nor keep — permanently remove this record">🗑 Delete</button>` : ""}
+              ${isPending ? `<button data-owner-only class="btn btn--ghost btn--sm" style="margin-left:auto;font-size:11px" id="delete-incoming-btn" title="Neither merge nor keep — permanently remove this record">🗑 Delete</button>` : ""}
             </div>
             <div class="stack" style="gap:4px;font-size:13px">
               ${PROFILE_FIELDS.map((f) => `<div><span class="dim">${f}:</span> ${esc(inc[f], "—")}</div>`).join("")}

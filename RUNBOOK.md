@@ -451,7 +451,14 @@ Also required for unattended survival (macOS settings, not code):
 
 ## 10. Dashboard
 
-`http://<mac-ip>:8000/dashboard` — currently `http://172.16.14.226:8000/dashboard` (verify with `ipconfig getifaddr en0`; the IP can change after a reboot). Office LAN only.
+`http://127.0.0.1:8000/dashboard` — on this Mac only, since 9 Nov 2026. HubDrive no longer answers the office network directly.
+
+**Colleagues** reach it through the door: HTTPS with Microsoft sign-in, set up in [deploy/door/README.md](deploy/door/README.md). It is not switched on until IT has given the name, the certificate and the app registration.
+- **Who is signed in:** `/whoami`.
+- **Deleting is the owner's:** a colleague gets "Only the HubDrive owner can delete".
+- **Who changed what:** every change is in the `audit_events` table (who, when, which path), kept two years.
+
+**Logs never keep search words.** `processing/log_privacy.py` turns query values into `…`. A log over 50 MB is gzipped into `logs/archive/` by the nightly backup job, which keeps the last 6.
 
 Five pages: **Overview** (KPIs, charts) · **Browse & Search** (keyword + semantic, edit, delete, CSV export) · **Review Inbox** (§5) · **Ingestion** (trigger any job, live counters) · **Sources** (add/remove without editing YAML). Plus a **Regional** register page for the local SME/membership dataset.
 

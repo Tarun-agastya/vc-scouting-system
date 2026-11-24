@@ -197,16 +197,30 @@ async def nightly_backup(p, job):
         from database.connection import SessionLocal
         from processing.change_log import prune as prune_changes
         from processing.field_merge import prune_snapshots
+        from datetime import timedelta
+        from database.models import AuditEvent
         db = SessionLocal()
         try:
-            return {"snapshots_pruned": prune_snapshots(db, days=90),
-                    "changes_pruned": prune_changes(db, keep_per_record=100, older_than_days=365)}
+            out = {"snapshots_pruned": prune_snapshots(db, days=90),
+                   "changes_pruned": prune_changes(db, keep_per_record=100, older_than_days=365)}
+            # Who-did-what records (api/main.py) are kept two years.
+            out["audit_pruned"] = db.query(AuditEvent).filter(
+                AuditEvent.at < datetime.utcnow() - timedelta(days=730)).delete(synchronize_session=False)
+            db.commit()
+            return out
         finally:
             db.close()
     try:
         stats.update(await _in_thread(_prune))
     except Exception as exc:
         logger.warning(f"[Backup] housekeeping failed: {exc}")
+    # The log files grew without limit (api.error.log reached 228 MB by
+    # 24 Nov 2026): past 50 MB one is gzipped into logs/archive/ and emptied.
+    try:
+        from processing.log_privacy import rotate
+        stats["logs_rotated"] = await _in_thread(rotate)
+    except Exception as exc:
+        logger.warning(f"[Backup] log rotation failed: {exc}")
     record_resolver_run("backup", stats, started)
     logger.info(f"[Backup] nightly: {stats}")
     return stats

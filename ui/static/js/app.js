@@ -65,6 +65,15 @@ document.getElementById("refresh-btn").addEventListener("click", () => {
 
 startRouter();
 
+/* ── Who is signed in ─────────────────────────────────────────────────────
+   Through the door (deploy/door/) a colleague sees their email and no
+   delete buttons ([data-owner-only]); the API refuses those for them anyway
+   (api/identity.py). At the Mac itself nothing changes. */
+api.whoami().then((me) => {
+  document.body.dataset.role = me.role;
+  if (me.via === "door") document.getElementById("topbar-user").textContent = me.name;
+}).catch(() => {});
+
 /* ── Shell-wide status: health, pending-review badge, ingestion dot ──────
    One poll drives the whole chrome, so every page shows a live pending count
    and whether a run is in flight — without each view re-polling. */

@@ -1,0 +1,104 @@
+# HubDrive's door — how colleagues reach it
+
+HubDrive runs on one Mac mini and only ever answers that Mac
+(`127.0.0.1:8000`). The door is two small programs on the same Mac that let
+colleagues in, and nothing else:
+
+```
+ colleague's browser (office network or VPN)
+        │  https://<hubdrive name>
+        ▼
+ Caddy  :443  ── the only thing on this Mac that answers the network
+        │  "who is this?"
+        ├──────────▶ oauth2-proxy 127.0.0.1:4180 ──▶ Microsoft sign-in (Entra ID)
+        │  signed in: passes on their email + the door's marker
+        ▼
+ HubDrive 127.0.0.1:8000 · Postgres · Qdrant · local AI   (this Mac only)
+```
+
+- **Not open to the internet.** IT's firewall lets only the office network and
+  VPN users reach the Mac, on port 443.
+- **Only invited colleagues.** IT's app registration admits the group
+  "HubDrive users" and nobody else.
+- **Data stays on the Mac.** Colleagues see pages in their browser; the
+  database, the AI and the files never leave it.
+- **Who did what.** HubDrive records every change with the signed-in email
+  (`audit_events` table). Colleagues can't delete; the owner can
+  (`api/identity.py`).
+
+## What IT provides
+
+| What | Used in |
+|---|---|
+| The Mac on the office network (or a VPN-only segment), fixed address | — |
+| A name, e.g. `hubdrive.<company domain>` | `door.local.env`, `oauth2-proxy.local.cfg`, HubDrive `.env` |
+| Firewall: office network + VPN → Mac, TCP 443 only | — |
+| An HTTPS certificate + key for that name that company browsers trust | `door.local.env` |
+| Entra ID app registration: tenant ID, client ID, client secret. Redirect URI `https://<name>/oauth2/callback`. "Assignment required" on, group "HubDrive users" assigned. The `email` optional claim in the ID token. | `oauth2-proxy.local.cfg`, `door.local.env` |
+
+## Switching it on (owner, once IT's values are in)
+
+1. Install the two programs: `brew install caddy oauth2-proxy`.
+2. Fill in the local copies, which git ignores because they hold secrets:
+   ```
+   cp door.env.example door.local.env
+   cp oauth2-proxy.cfg.example oauth2-proxy.local.cfg
+   ```
+3. Tell HubDrive the name and who may delete. Add these to the repo's `.env`:
+   ```
+   DOOR_HOSTNAMES=hubdrive.<company domain>
+   OWNER_EMAILS=<your company email>
+   ```
+   Then restart it: `launchctl kickstart -k gui/$(id -u)/com.vcscouting.api`.
+4. Check the Caddy config: `set -a; source door.local.env; caddy validate --config Caddyfile`.
+5. Start the door:
+   ```
+   cp com.vcscouting.door.plist com.vcscouting.door-auth.plist ~/Library/LaunchAgents/
+   launchctl load ~/Library/LaunchAgents/com.vcscouting.door-auth.plist
+   launchctl load ~/Library/LaunchAgents/com.vcscouting.door.plist
+   ```
+   macOS will ask whether `caddy` may accept incoming connections: allow it.
+
+## Checks before the first colleague
+
+From **another computer** on the office network or VPN:
+
+- **Sign-in and identity.** `https://<name>/whoami` asks you to sign in with
+  Microsoft, then shows your email with `"via": "door"`. A colleague's shows
+  `"role": "member"`.
+- **Forged headers are thrown away.**
+  `curl -sk https://<name>/whoami -H "X-HubDrive-Door: 1" -H "X-Auth-Request-Email: boss@x.de"`
+  must send you to the sign-in, not answer as boss@x.de.
+- **HubDrive itself is not reachable.** `curl -m 5 http://<mac address>:8000/health`
+  must fail. So must ports 5432 (Postgres), 6333 (Qdrant) and 11434 (AI).
+- **A colleague can't delete.** Signed in as a colleague, the 🗑 buttons are
+  gone; HubDrive refuses a delete with "Only the HubDrive owner can delete."
+
+On the Mac itself nothing changes: `http://127.0.0.1:8000/dashboard/` is
+the owner, as before.
+
+## Switching it off
+
+```
+launchctl unload ~/Library/LaunchAgents/com.vcscouting.door.plist
+launchctl unload ~/Library/LaunchAgents/com.vcscouting.door-auth.plist
+```
+
+Colleagues are out at once; HubDrive keeps running for the owner.
+
+## Safety built into HubDrive, not the door
+
+These hold even if the door is set up wrong (`api/identity.py`,
+`tests/test_team_access.py`):
+
+- **Refused without the door's marker.** A request under the colleagues' name
+  that lacks the marker is refused, so a broken door never makes everyone the
+  owner.
+- **Refused without a sign-in.** A request with the marker but no email is
+  refused.
+- **No other host names.** HubDrive answers only `127.0.0.1`, `localhost`
+  and `DOOR_HOSTNAMES`.
+- **No changes from other websites.** A change sent from another website open
+  in the same browser is refused.
+- **No search words in the logs.** HubDrive's logs, and the door's, never keep
+  what someone searched for (`processing/log_privacy.py`).

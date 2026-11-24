@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- HubDrive's door: Microsoft sign-in on 127.0.0.1:4180. Not installed until IT has given
+         the name, certificate and app registration (deploy/door/README.md). -->
+    <key>Label</key>
+    <string>com.vcscouting.door-auth</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/gthubaiuser/vc-scouting-system/vc-scouting-system/deploy/door/run.sh</string>
+        <string>auth</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>StandardOutPath</key>
+    <string>/Users/gthubaiuser/vc-scouting-system/vc-scouting-system/logs/com.vcscouting.door-auth.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/gthubaiuser/vc-scouting-system/vc-scouting-system/logs/com.vcscouting.door-auth.error.log</string>
+</dict>
+</plist>

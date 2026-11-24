@@ -497,7 +497,7 @@ export default {
                   <td class="dim">${fmt.dateTime(new Date(d.updated_at * 1000).toISOString())}</td>
                   <td class="col-actions" style="white-space:nowrap">
                     <button class="btn btn--ghost btn--sm" data-act="preview" data-slug="${esc(d.slug)}">Preview</button>
-                    <button class="btn btn--ghost btn--sm" data-act="delete" data-slug="${esc(d.slug)}" data-name="${esc(d.name)}"
+                    <button data-owner-only class="btn btn--ghost btn--sm" data-act="delete" data-slug="${esc(d.slug)}" data-name="${esc(d.name)}"
                             title="Delete this one-pager and free its disk space">🗑</button>
                     ${d.versions[FINAL]
                       ? `<button class="btn btn--ghost btn--sm" data-act="pptx" data-slug="${esc(d.slug)}" data-lang="${FINAL}"
@@ -523,7 +523,7 @@ export default {
       const bulk = listCard.querySelector("#op-bulk");
       const n = state.ticked.size;
       bulk.innerHTML = n ? `<strong style="font-size:12px">${n} selected</strong>
-        <button class="btn btn--sm" id="op-delete-sel" title="Delete the selected one-pagers and free their disk space">🗑 Delete selected</button>
+        <button data-owner-only class="btn btn--sm" id="op-delete-sel" title="Delete the selected one-pagers and free their disk space">🗑 Delete selected</button>
         <button class="btn btn--ghost btn--sm" id="op-clear-sel">Clear (Esc)</button>` : "";
       bulk.querySelector("#op-delete-sel")?.addEventListener("click", deleteSelectedOnePagers);
       bulk.querySelector("#op-clear-sel")?.addEventListener("click", () => { state.ticked.clear(); renderList(); });
@@ -569,7 +569,7 @@ export default {
             <span class="row" style="gap:4px">${toggle}</span>
             <span class="grow"></span>
             ${translateBtn}
-            <button class="btn btn--ghost btn--sm" id="op-delete" title="Delete this one-pager and free its disk space">🗑 Delete</button>
+            <button data-owner-only class="btn btn--ghost btn--sm" id="op-delete" title="Delete this one-pager and free its disk space">🗑 Delete</button>
             ${has(cur) ? `
               <a class="btn btn--ghost btn--sm" href="${api.onePagerPreviewUrl(slug, cur)}" target="_blank" rel="noopener">Open in new tab</a>
               <button class="btn btn--ghost btn--sm" data-act="pptx" data-slug="${esc(slug)}" data-lang="${cur}">Download PowerPoint (${LANG_SHORT[cur]})</button>` : ""}

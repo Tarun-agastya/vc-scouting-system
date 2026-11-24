@@ -313,7 +313,7 @@ export default {
           </select>
           <span style="width:1px;height:20px;background:var(--border)"></span>
           <button class="btn btn--sm" id="rcb-export">⬇ Auswahl exportieren</button>
-          <button class="btn btn--danger btn--sm" id="rcb-delete">🗑 Auswahl löschen</button>
+          <button data-owner-only class="btn btn--danger btn--sm" id="rcb-delete">🗑 Auswahl löschen</button>
           <span class="grow"></span>
           <button class="btn btn--ghost btn--sm" id="rcb-clear">Auswahl aufheben (Esc)</button>
         </div>`;

@@ -367,6 +367,9 @@ def search(query: str, max_results: int = 5, timeout: float = 15.0,
 
     `providers` limits the chain — FREE_PROVIDERS for work that must never
     spend paid credits (the "is it a startup?" check, processing/legitimacy.py).
+
+    The log lines below never name the query — it can be a partner's or a
+    person's name (processing/log_privacy.py, 24 Nov 2026).
     """
     for name, fn in _PROVIDERS:
         if providers is not None and name not in providers:
@@ -374,11 +377,11 @@ def search(query: str, max_results: int = 5, timeout: float = 15.0,
         try:
             results = fn(query, max_results, timeout)
             if not results and name in _FALL_THROUGH_WHEN_EMPTY:
-                logger.info(f"[WebSearch] {name} found nothing for {query!r}; trying the next provider")
+                logger.info(f"[WebSearch] {name} found nothing; trying the next provider")
                 continue
             return results
         except Exception as exc:
-            logger.warning(f"[WebSearch] {name} unavailable for {query!r}: {exc}")
+            logger.warning(f"[WebSearch] {name} unavailable: {exc}")
 
-    logger.warning(f"[WebSearch] All providers failed for {query!r}")
+    logger.warning("[WebSearch] All providers failed")
     return []

@@ -795,3 +795,27 @@ class WorkerHeartbeat(Base):
     started_at = Column(DateTime)
     beat_at = Column(DateTime, index=True)
     running_jobs = Column(Integer, default=0)
+
+
+class AuditEvent(Base):
+    """
+    Who changed something, and when — one row per write request to the API
+    (POST/PUT/PATCH/DELETE), written by the middleware in api/main.py.
+
+    Added 24 Nov 2026 before colleagues were given access: until then every
+    change was the owner's, and nothing recorded a name. user_name is the
+    signed-in email when the request came through the door (deploy/door/),
+    "owner" when it came from this Mac. path is the URL path only — never
+    the query string or the body, which can hold search words or a partner's
+    text. Rows older than two years are pruned by the nightly housekeeping.
+    """
+    __tablename__ = "audit_events"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    at = Column(DateTime, default=datetime.utcnow, index=True)
+    user_name = Column(String(254), index=True)
+    role = Column(String(12))
+    via = Column(String(8))           # "mac" | "door"
+    method = Column(String(8))
+    path = Column(String(500))
+    status = Column(Integer)

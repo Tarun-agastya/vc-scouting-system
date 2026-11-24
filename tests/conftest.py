@@ -79,6 +79,16 @@ def _purge():
                 qdrant_store.delete_startup(str(sid))
             except Exception:
                 pass
+        # Who-did-what rows from tests/test_team_access.py's pytest-* users.
+        # Its own statement: the table appears only once the API has started
+        # after 24 Nov 2026, and a missing table must not fail every test.
+        try:
+            from database.models import AuditEvent
+            db.query(AuditEvent).filter(AuditEvent.user_name.like("pytest%")).delete(
+                synchronize_session=False)
+            db.commit()
+        except Exception:
+            db.rollback()
     finally:
         db.close()
 

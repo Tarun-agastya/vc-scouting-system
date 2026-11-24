@@ -25,7 +25,8 @@ Nothing in the master DB changes except through an explicit approve here.
 import logging
 from datetime import datetime
 from typing import Any, List, Optional
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Depends, Request
+from api.identity import require_owner
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -545,7 +546,7 @@ class InboxBulk(BaseModel):
 
 @router.post("/entries/bulk")
 @_not_a_judgement
-async def bulk_inbox_entries(body: InboxBulk, db: Session = Depends(get_db)):
+async def bulk_inbox_entries(body: InboxBulk, db: Session = Depends(get_db), http: Request = None):
     """
     The Review Inbox's bulk toolbar, for every kind of row it shows:
 
@@ -563,6 +564,8 @@ async def bulk_inbox_entries(body: InboxBulk, db: Session = Depends(get_db)):
 
     if body.action not in ("approve", "reject", "delete"):
         raise HTTPException(status_code=422, detail="action must be approve, reject or delete")
+    if body.action == "delete" and http is not None:   # None: called in-process, not over HTTP
+        require_owner(http)
     if not body.entries:
         raise HTTPException(status_code=422, detail="nothing selected")
 
@@ -1445,7 +1448,7 @@ async def bulk_resolve_grouped(request: GroupedBulkResolveRequest, db: Session =
     }
 
 
-@router.post("/grouped/{master_id}/delete")
+@router.post("/grouped/{master_id}/delete", dependencies=[Depends(require_owner)])
 def delete_grouped_startup(master_id: str, block: bool = Query(True), db: Session = Depends(get_db)):
     """
     Delete the startup a grouped Review Inbox entry is about — "this is not a
@@ -1461,7 +1464,7 @@ def delete_grouped_startup(master_id: str, block: bool = Query(True), db: Sessio
     return {"status": "deleted", **done}
 
 
-@router.post("/{review_id}/delete")
+@router.post("/{review_id}/delete", dependencies=[Depends(require_owner)])
 def delete_review_data(
     review_id: str,
     target: str = Query(..., description='"incoming" | "master" | "both"'),
@@ -1670,13 +1673,15 @@ class RejectedBulkRequest(BaseModel):
 
 
 @router.post("/rejected-candidates/bulk")
-def rejected_candidates_bulk(request: RejectedBulkRequest, db: Session = Depends(get_db)):
+def rejected_candidates_bulk(request: RejectedBulkRequest, db: Session = Depends(get_db), http: Request = None):
     """Restore (store as a startup) or delete (forget) rejected names."""
     from database.models import RejectedCandidate
     from processing import legitimacy
 
     if request.action not in ("restore", "delete"):
         raise HTTPException(status_code=422, detail="action must be restore or delete")
+    if request.action == "delete" and http is not None:   # None: called in-process, not over HTTP
+        require_owner(http)
     done, failed = [], []
     for cid in request.ids:
         try:

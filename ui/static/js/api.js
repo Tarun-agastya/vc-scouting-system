@@ -85,6 +85,7 @@ async function postForm(path, form) {
 
 export const api = {
   health: () => get("/health"),
+  whoami: () => get("/whoami"),
 
   // ── Startups ──────────────────────────────────────────────────────────
   listStartups: (filters) => get("/scout/list", filters),

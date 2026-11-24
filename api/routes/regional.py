@@ -31,6 +31,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from api.identity import require_owner
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import func, or_
@@ -404,7 +405,7 @@ def bulk_edit_regional(body: RegionalBulkEdit, db: Session = Depends(get_db)):
     return {"updated": len(rows), "missing": len(set(body.ids)) - len(rows), "applied": sorted(changes)}
 
 
-@router.post("/bulk-delete")
+@router.post("/bulk-delete", dependencies=[Depends(require_owner)])
 def bulk_delete_regional(body: RegionalBulkDelete, db: Session = Depends(get_db)):
     """Remove ticked companies. Each row is appended to
     backups/deletions/regional_<date>.jsonl first, so a mistake can be undone

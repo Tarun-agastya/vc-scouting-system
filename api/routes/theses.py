@@ -1,6 +1,7 @@
 import logging
 from typing import List, Optional
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
+from api.identity import require_owner
 from pydantic import BaseModel
 
 from config.thesis_loader import get_theses, get_taxonomy, add_thesis, delete_thesis
@@ -60,7 +61,7 @@ def add_thesis_route(request: ThesisRequest):
     return {"status": "ok", "thesis": thesis}
 
 
-@router.delete("/{thesis_id}")
+@router.delete("/{thesis_id}", dependencies=[Depends(require_owner)])
 def delete_thesis_route(thesis_id: str):
     """Remove an ad-hoc theme. Stakeholder theses are protected — 400 if attempted."""
     try:

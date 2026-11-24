@@ -1,0 +1,32 @@
+# Microsoft sign-in for HubDrive's door. Copy to oauth2-proxy.local.cfg
+# (gitignored) and fill the four values IT gives you, marked FROM IT.
+# The two secrets are NOT in this file: they come from door.local.env.
+
+provider = "oidc"
+oidc_issuer_url = "https://login.microsoftonline.com/FROM_IT_TENANT_ID/v2.0"
+client_id = "FROM_IT_CLIENT_ID"
+redirect_url = "https://FROM_IT_HOSTNAME/oauth2/callback"
+
+# Only company accounts. IT sets "Assignment required" on the app and
+# assigns the group "HubDrive users", so nobody outside it can sign in.
+email_domains = ["FROM_IT_EMAIL_DOMAIN"]
+scope = "openid email profile"
+oidc_email_claim = "email"
+
+# Answers only Caddy on this Mac; Caddy asks it "who is this?" per request.
+http_address = "127.0.0.1:4180"
+reverse_proxy = true
+set_xauthrequest = true
+upstreams = ["static://202"]
+skip_provider_button = true
+
+# Its request log would carry page addresses with their search words
+# (processing/log_privacy.py); sign-ins and failures are still logged.
+request_logging = false
+
+# A sign-in lasts a working day.
+cookie_name = "_hubdrive"
+cookie_secure = true
+cookie_samesite = "lax"
+cookie_expire = "12h"
+cookie_refresh = "1h"

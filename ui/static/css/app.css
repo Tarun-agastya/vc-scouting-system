@@ -93,6 +93,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .topbar__title { font-size: 15px; font-weight: 650; letter-spacing: -0.01em;
                  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar__right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.topbar__user { font-size: 12px; }
+/* Deleting is the owner's (api/identity.py); colleagues don't see the buttons. */
+body[data-role="member"] [data-owner-only] { display: none !important; }
 
 .content { padding: 22px; max-width: 1500px; width: 100%; min-width: 0; }
 

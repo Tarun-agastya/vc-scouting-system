@@ -1,18 +1,25 @@
 import os
+import asyncio
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from api.routes import scout, matchmaking, ingestion, sources, reviews, verification, classification, theses, regional, onepager, dedup, usage
+from api import identity
 from database.connection import init_db
+from processing import log_privacy
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
 )
 logger = logging.getLogger(__name__)
+# No search words in the log files (processing/log_privacy.py). uvicorn has
+# set up its own handlers by the time this module is imported.
+log_privacy.install()
 
 
 @asynccontextmanager
@@ -53,13 +60,57 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Only HubDrive's own pages may read its answers. Until 24 Nov 2026 this was
+# allow_origins=["*"] with credentials: any website open in a browser on the
+# Mac could read every startup and review. The dashboard is same-origin and
+# never needed CORS at all; the list is HubDrive's own addresses and the
+# door's (api/identity.py).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=identity.allowed_origins(),
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def _record_change(user, method, path, status):
+    from database.connection import SessionLocal
+    from database.models import AuditEvent
+    db = SessionLocal()
+    try:
+        db.add(AuditEvent(user_name=user.name, role=user.role, via=user.via,
+                          method=method, path=path[:500], status=status))
+        db.commit()
+    except Exception as exc:
+        logger.warning(f"[Audit] could not record {method} {path}: {exc}")
+    finally:
+        db.close()
+
+
+@app.middleware("http")
+async def who_and_what(request: Request, call_next):
+    """Who is asking (api/identity.py), no changes from other websites, and a
+    record of every change with the person's name (AuditEvent)."""
+    user = identity.resolve(request)
+    if user is None:
+        return JSONResponse({"detail": "Sign in to HubDrive first"}, status_code=401)
+    if request.method not in _SAFE_METHODS and not identity.origin_ok(request):
+        return JSONResponse({"detail": "Changes can only be made from HubDrive's own pages"},
+                            status_code=403)
+    request.state.user = user
+    response = await call_next(request)
+    if request.method not in _SAFE_METHODS:
+        await asyncio.to_thread(_record_change, user, request.method, request.url.path,
+                                response.status_code)
+    return response
+
+
+# Outermost: a request for any other host name is refused before anything
+# else runs (DNS rebinding — api/identity.allowed_hosts).
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=identity.allowed_hosts())
 
 app.include_router(scout.router,       prefix="/scout",       tags=["Scouting"])
 app.include_router(matchmaking.router, prefix="/matchmaking", tags=["Matchmaking"])
@@ -81,6 +132,13 @@ app.include_router(regional.router,    prefix="/regional",     tags=["Regional"]
 app.include_router(onepager.router,    prefix="/onepager",     tags=["One-Pager"])
 app.include_router(dedup.router,       prefix="/dedup",        tags=["Deduplication"])
 app.include_router(usage.router,       prefix="/usage",        tags=["Usage"])
+
+
+@app.get("/whoami", tags=["System"])
+def whoami(request: Request):
+    """The signed-in person and what they may do — for the dashboard's header."""
+    user = identity.current_user(request)
+    return {"name": user.name, "role": user.role, "via": user.via, "can_delete": user.role == "owner"}
 
 
 @app.get("/health", tags=["System"])

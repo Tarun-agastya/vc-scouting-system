@@ -37,7 +37,8 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 import yaml
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, Depends
+from api.identity import require_owner
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
@@ -784,7 +785,7 @@ def one_pager_disk(slug: str):
             "has_deck": bool(f["decks"]), "has_images": f["assets"] is not None}
 
 
-@router.delete("/{slug}")
+@router.delete("/{slug}", dependencies=[Depends(require_owner)])
 def delete_one_pager(slug: str):
     """
     Permanently delete a one-pager: both language files, the images extracted

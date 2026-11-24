@@ -33,6 +33,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger("worker")
 
+from processing import log_privacy  # noqa: E402 — after logging is set up
+log_privacy.install()
+
 POLL_S = 1.0           # how often the queue is checked
 BEAT_S = 5.0           # heartbeat; the API calls the worker dead after 30 s of silence
 FLUSH_S = 2.0          # live run counters written for the dashboard

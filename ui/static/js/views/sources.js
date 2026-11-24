@@ -133,7 +133,7 @@ export default {
       const bulkBar = (kind, n, extra = "") => n ? `
         <div class="row wrap" style="gap:10px;align-items:center;padding:8px 10px;margin-bottom:8px;background:var(--surface-2);border-radius:var(--radius-sm)">
           <strong style="font-size:12.5px">${n} selected</strong>${extra}
-          <button class="btn btn--danger btn--sm" data-bulk-del="${kind}">🗑 Delete selected</button>
+          <button data-owner-only class="btn btn--danger btn--sm" data-bulk-del="${kind}">🗑 Delete selected</button>
           <span class="grow"></span>
           <button class="btn btn--ghost btn--sm" data-bulk-clear="${kind}">Clear (Esc)</button>
         </div>` : "";
@@ -164,7 +164,7 @@ export default {
                       <td><span class="chip ${t.kind === "stakeholder" ? "chip--brand" : ""}">${esc(t.kind)}</span></td>
                       <td class="dim truncate" style="max-width:420px" title="${esc(t.summary)}">${esc(t.summary)}</td>
                       <td class="col-actions"><div class="row nowrap" style="gap:6px;justify-content:flex-end">
-                        ${t.kind === "adhoc" ? `<button class="btn btn--sm btn--danger" data-del-theme="${esc(t.id)}">Delete</button>` : `<span class="dim" style="font-size:12px">protected</span>`}
+                        ${t.kind === "adhoc" ? `<button data-owner-only class="btn btn--sm btn--danger" data-del-theme="${esc(t.id)}">Delete</button>` : `<span class="dim" style="font-size:12px">protected</span>`}
                       </div></td>
                     </tr>`).join("")}
                 </tbody>
@@ -205,7 +205,7 @@ export default {
                       <td class="col-actions"><div class="row nowrap" style="gap:6px;justify-content:flex-end">
                         <button class="btn btn--sm" data-reinspect="${esc(s.source_id)}" title="Force a fresh probe now, bypassing the cache">🔍</button>
                         <button class="btn btn--sm" data-run="${esc(s.source_id)}">▶ Run now</button>
-                        <button class="btn btn--sm btn--danger" data-del="${esc(s.source_id)}">Delete</button>
+                        <button data-owner-only class="btn btn--sm btn--danger" data-del="${esc(s.source_id)}">Delete</button>
                       </div></td>
                     </tr>`;
                   }).join("")}
@@ -233,7 +233,7 @@ export default {
                       <td class="dim truncate" style="max-width:280px">${esc(f.url)}</td>
                       <td class="dim">${esc(f.region)}</td>
                       <td class="dim">${esc(f.type)}</td>
-                      <td class="col-actions"><div class="row nowrap" style="justify-content:flex-end"><button class="btn btn--sm btn--danger" data-del-rss="${esc(f.url)}">Delete</button></div></td>
+                      <td class="col-actions"><div class="row nowrap" style="justify-content:flex-end"><button data-owner-only class="btn btn--sm btn--danger" data-del-rss="${esc(f.url)}">Delete</button></div></td>
                     </tr>`).join("")}
                 </tbody>
               </table>

@@ -83,3 +83,7 @@ templates/one_pager/.websearch/
 
 # Uploaded pitch decks kept for one-pager regeneration — confidential, never commit
 templates/one_pager/data/decks/
+
+# HubDrive's door: the filled-in copies hold the sign-in secrets (deploy/door/README.md)
+deploy/door/*.local.*
+logs/archive/
