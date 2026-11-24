@@ -236,11 +236,46 @@ def _search(monkeypatch, official=None):
 
 
 def test_a_clear_second_opinion_accepts_without_searching(make, db, enforce, monkeypatch):
+    from database.models import DuplicateReview
     from processing.legitimacy import check_one
     _judge(monkeypatch)
     calls = _search(monkeypatch)
-    rid, rv = _held(make, db, "Legit Night Accept")
+    rid, _ = make("Legit Night Accept", country="Germany", _entity=ent("organisation"),
+                  _source_excerpt="PYTEST Legit Night Accept baut eine App")
+    rv = db.query(DuplicateReview).filter(DuplicateReview.master_id == rid).one()
     assert check_one(db, rv) == "accepted" and rv.status == "approved" and not calls
+
+
+def test_a_person_is_not_accepted_on_the_second_opinion_alone(make, db, enforce, monkeypatch):
+    """Paul Ripke, 19 Nov 2026: the extractor said "a person", the second
+    opinion said "a startup", and that was enough. Now it needs its own
+    website, or the owner decides."""
+    from processing.legitimacy import check_one
+    _judge(monkeypatch)
+    calls = _search(monkeypatch)
+    rid, rv = _held(make, db, "Legit Night Person")
+    assert check_one(db, rv) == "asks_owner" and rv.status == "pending" and calls
+    _search(monkeypatch, official="https://morgenrotlabs.de")
+    rid2, rv2 = _held(make, db, "Morgenrot Labs")
+    assert check_one(db, rv2) == "accepted"
+
+
+def test_a_bare_topic_tag_is_kept_out_but_a_described_company_is_not():
+    tag = {"name": "Venture Capital", "_entity": ent(), "_link_is_topic_page": True}
+    assert _v(tag)["verdict"] == "reject"
+    assert _v({**tag, "name": "Thomas Müller", "_entity": ent("person")})["verdict"] == "reject"
+    described = {**tag, "name": "Cylib", "one_liner": "Recycelt Lithium-Ionen-Batterien."}
+    assert _v(described)["verdict"] == "accept", "real companies arrive by tag links too — with a description"
+    assert _v({"name": "Dortmund", "_entity": ent()})["verdict"] == "accept", "no tag link: no new doubt"
+
+
+def test_storage_judges_a_name_that_only_resembles_a_stored_one(make, db, enforce):
+    """Until 24 Nov 2026 only a name matching nothing was judged; a tag that
+    looked like a stored company (possible_duplicate) went in unjudged."""
+    make("Legit Tag Capital Partners", country="Germany", description="A fund.")
+    rid, status = make("Legit Tag Capital", country="Germany", _entity=ent(),
+                       website="https://www.deutsche-startups.de/tag/legit-tag-capital/")
+    assert (rid, status) == (None, "rejected")
 
 
 def test_a_clear_non_startup_is_moved_out(make, db, enforce, monkeypatch):

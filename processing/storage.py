@@ -38,6 +38,7 @@ decide. The "low" confidence tier and every `anomaly` outcome are NOT
 exempted and still always go to a human.
 """
 import logging
+import re
 import os
 from datetime import datetime
 from typing import Optional
@@ -149,7 +150,8 @@ def upsert_startup(
     finally:
         _db.close()
 
-    website = clean_company_website(startup.get("website") or "", name)
+    raw_website = startup.get("website") or ""
+    website = clean_company_website(raw_website, name)
     # Everything below — matcher, field diff, insert — must see the CLEANED
     # website. On 26 Oct the cdtm.de crawl gave "Forto" the website
     # cdtm.de/startups/forto: the matcher took cdtm.de as Forto's domain, so
@@ -158,6 +160,11 @@ def upsert_startup(
     # and Razor Group. A matched sighting would also have filled the listing
     # URL into the empty website field via the field diff.
     startup = {**startup, "website": website}
+    if raw_website and not website and _TOPIC_PAGE.search(raw_website):
+        # The extractor's only link for this name was the news site's own
+        # topic-tag page (deutsche-startups.de/tag/venture-capital/): a tag,
+        # which may or may not be a company (processing/legitimacy.py).
+        startup["_link_is_topic_page"] = True
     domain = extract_domain(website)
     # A fingerprint is only reliable identity with a real domain. No-website
     # records store NULL (repeated NULLs are allowed under UNIQUE) and rely on
@@ -197,7 +204,11 @@ def upsert_startup(
         # the earlier judgement (or a person) already let in. In report mode
         # the verdict is only recorded (raw_data["_legitimacy"]) for measuring.
         held = None
-        if report.outcome == "no_match":
+        # Every outcome that inserts a NEW row is judged. Until 24 Nov 2026 only
+        # no_match was: a tag like "Venture Capital" that merely resembled a
+        # stored "BayTech Venture Capital" (possible_duplicate) was inserted
+        # unjudged — Thomas Müller, Wenvest Capital and StartupTicker went in so.
+        if report.outcome in ("no_match", "possible_duplicate", "anomaly"):
             from processing import legitimacy
             verdict = legitimacy.judge_new(startup)
             if verdict is not None:
@@ -390,6 +401,11 @@ def _registered_source_domains() -> set:
                 "tech.eu", "sifted.eu", "gruenderszene.de", "startupsucht.com"}
     _SOURCE_DOMAIN_CACHE = domains
     return domains
+
+
+# A news or community site's page that lists articles under a keyword.
+_TOPIC_PAGE = re.compile(r"/(?:tag|tags|thema|themen|topic|topics|category|categories|kategorie|"
+                         r"schlagwort|schlagworte|stichwort|author|autor)/", re.I)
 
 
 def clean_company_website(website: str, name: str = "") -> str:

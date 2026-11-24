@@ -45,7 +45,7 @@ MODEL_REASONS = {"model_says_" + t for t in NON_STARTUP_TYPES} | {"model_says_es
 # about a startup?", so it waves these through ("Robotik-Startup", "Peter Götz
 # und Daniel Ziegler" — measured 27 Oct); it may not clear them on its own.
 PERSON_SHAPES = {"person_title", "is_own_founder", "two_people"}
-SHAPE_REASONS = PERSON_SHAPES | {"starts_with_article", "ends_in_description_not_name"}
+SHAPE_REASONS = PERSON_SHAPES | {"starts_with_article", "ends_in_description_not_name", "bare_topic_tag"}
 PERSON_REASONS = {"model_says_person", "name_not_stated", "person_title", "is_own_founder", "two_people"}
 EXCERPT_CUT = 1990          # qwen_client stores text[:2000] as the excerpt
 _LEGAL = re.compile(r"\s+(gmbh|ag|se|ug|kg|kgaa|inc|ltd|llc|plc|sa|sas|bv|ab|oy)\.?$", re.I)
@@ -152,6 +152,20 @@ def assess(record: dict, excerpt: Optional[str] = None, cfg: Optional[dict] = No
             strong = kind == "description_not_name"
             add("ends_in_" + kind, -3 if strong else -1, f"ends in '{last_two if last_two in vocab else last}'")
             break
+
+    # ── Nothing said about it ────────────────────────────────────────────
+    # A company in a story comes with something it does. A topic tag on a
+    # news site whose text says nothing about the name is a keyword — a city
+    # ("Dortmund"), a sector ("HealthTech"), a person ("Thomas Müller"), a
+    # column ("Startup der Woche"): 24 Nov 2026, all from
+    # deutsche-startups.de/tag/… links. Real companies arrive the same way
+    # (cylib, Tekkr, Omnilex), but always with a description from the text.
+    said = any((record.get(k) or "").strip() for k in ("one_liner", "short_description", "description"))
+    # No description alone is NOT a signal: logo grids and founder-named
+    # leads have none either, and it would tip a lone model doubt into a
+    # rejection (measured on tests/test_legitimacy.py, 24 Nov 2026).
+    if record.get("_link_is_topic_page") and not said:
+        add("bare_topic_tag", -4, "only linked as a topic tag on a news site, and nothing is said about it")
 
     # ── Too old to be a startup ──────────────────────────────────────────
     year = record.get("founded_year")
@@ -396,8 +410,15 @@ def check_one(db, review) -> str:
         db.commit()
 
     spot = bool(ev.get("spot_check"))
-    shaped = {r["signal"] for r in (ev.get("legitimacy") or {}).get("reasons") or []} & SHAPE_REASONS
-    if (not shaped and sure and judge.get("is_startup") and etype == "startup" and not better) or \
+    signals = {r["signal"] for r in (ev.get("legitimacy") or {}).get("reasons") or []}
+    shaped = signals & SHAPE_REASONS
+    # The extractor said "a person" and the second opinion says "a startup":
+    # one model against another is not proof — Paul Ripke, a photographer,
+    # was accepted that way (19 Nov 2026). It needs its own website (below)
+    # or the owner.
+    person_doubt = "model_says_person" in signals
+    if (not shaped and not person_doubt and sure and judge.get("is_startup") and etype == "startup"
+            and not better) or \
             (spot and not (sure and not judge.get("is_startup"))):
         close("approved", "accepted by the second opinion" if not spot else "spot check passed")
         return "accepted"
