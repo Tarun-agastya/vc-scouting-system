@@ -31,7 +31,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from api.identity import require_owner
+from api.identity import require_reason
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import func, or_
@@ -405,11 +405,13 @@ def bulk_edit_regional(body: RegionalBulkEdit, db: Session = Depends(get_db)):
     return {"updated": len(rows), "missing": len(set(body.ids)) - len(rows), "applied": sorted(changes)}
 
 
-@router.post("/bulk-delete", dependencies=[Depends(require_owner)])
+@router.post("/bulk-delete", dependencies=[Depends(require_reason)])
 def bulk_delete_regional(body: RegionalBulkDelete, db: Session = Depends(get_db)):
-    """Remove ticked companies. Each row is appended to
-    backups/deletions/regional_<date>.jsonl first, so a mistake can be undone
-    by hand. A later discovery run may find a deleted company again."""
+    """Remove ticked companies — into the trash for 30 days (processing/
+    trash.py), restorable; each row is also appended to
+    backups/deletions/regional_<date>.jsonl. A later discovery run may find a
+    deleted company again."""
+    from processing import trash
     import json
     from pathlib import Path
 
@@ -424,7 +426,8 @@ def bulk_delete_regional(body: RegionalBulkDelete, db: Session = Depends(get_db)
                                 "company": {col.name: getattr(c, col.name) for col in c.__table__.columns}},
                                default=str, ensure_ascii=False) + "\n")
     for c in rows:
+        trash.put(db, "regional_company", c.id, c.name, trash.row_data(c))
         db.delete(c)
     db.commit()
-    logger.info(f"[Regional] bulk delete of {len(rows)}")
+    logger.info(f"[Regional] bulk delete of {len(rows)} (to the trash)")
     return {"deleted": len(rows), "missing": len(set(body.ids)) - len(rows)}

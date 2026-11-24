@@ -2,7 +2,7 @@ import logging
 from typing import Optional, List
 from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, HTTPException
-from api.identity import require_owner
+from api.identity import require_reason
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, HttpUrl
 from database.connection import get_db
@@ -534,7 +534,7 @@ def list_excluded(db: Session = Depends(get_db)):
                           "created_at": r.created_at.isoformat() if r.created_at else None} for r in rows]}
 
 
-@router.delete("/excluded/{entity_id}", dependencies=[Depends(require_owner)])
+@router.delete("/excluded/{entity_id}", dependencies=[Depends(require_reason)])
 def allow_again(entity_id: str, db: Session = Depends(get_db)):
     """Take an entry off the block list: it may be ingested again from the next crawl."""
     from database.models import ExcludedEntity
@@ -547,7 +547,7 @@ def allow_again(entity_id: str, db: Session = Depends(get_db)):
     return {"status": "allowed", "name": name}
 
 
-@router.delete("/startup/{startup_id}", dependencies=[Depends(require_owner)])
+@router.delete("/startup/{startup_id}", dependencies=[Depends(require_reason)])
 def delete_startup(startup_id: str, confirm: bool = False, block: bool = False,
                          db: Session = Depends(get_db)):
     """
@@ -585,7 +585,7 @@ class BulkDelete(BaseModel):
 MAX_BULK_DELETE = 500
 
 
-@router.post("/startups/bulk-delete", dependencies=[Depends(require_owner)])
+@router.post("/startups/bulk-delete", dependencies=[Depends(require_reason)])
 def bulk_delete_startups(body: BulkDelete, db: Session = Depends(get_db)):
     """
     Delete the startups a person ticked in Browse — the same removal as the

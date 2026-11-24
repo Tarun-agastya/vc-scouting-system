@@ -18,14 +18,19 @@ function qs(params = {}) {
   return s ? `?${s}` : "";
 }
 
-async function request(method, path, { body, timeout = 30000 } = {}) {
+async function request(method, path, { body, timeout = 30000, reason } = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeout);
+  const headers = {};
+  if (body) headers["Content-Type"] = "application/json";
+  // Every delete carries the reason the person gave (router.askReason); the
+  // API refuses a delete without one. URL-encoded: a header can't carry umlauts.
+  if (reason) headers["X-Delete-Reason"] = encodeURIComponent(reason);
   try {
     const res = await fetch(`${BASE}${path}`, {
       method,
       signal: ctrl.signal,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
+      headers,
       body: body ? JSON.stringify(body) : undefined,
     });
     if (!res.ok) {
@@ -50,7 +55,7 @@ async function request(method, path, { body, timeout = 30000 } = {}) {
 const get = (p, params) => request("GET", p + qs(params));
 const post = (p, body, opts = {}) => request("POST", p, { body, ...opts });
 const patch = (p, body) => request("PATCH", p, { body });
-const del = (p, params) => request("DELETE", p + qs(params));
+const del = (p, params, reason) => request("DELETE", p + qs(params), { reason });
 
 /* multipart/form-data POST for the one-pager uploads — bypasses the JSON
    request() helper. Drafting runs locally and can take minutes while an
@@ -86,6 +91,15 @@ async function postForm(path, form) {
 export const api = {
   health: () => get("/health"),
   whoami: () => get("/whoami"),
+  // Trash and Activity (24 Nov 2026)
+  listTrash: (status = "trashed") => get("/trash", { status }),
+  restoreTrash: (id) => post(`/trash/${id}/restore`),
+  purgeTrash: (id) => del(`/trash/${id}`),
+  emptyTrash: () => post("/trash/empty"),
+  activity: (params) => get("/activity", params),
+  activityUnseen: () => get("/activity/unseen"),
+  activitySeen: () => post("/activity/seen"),
+  activityRequests: (params) => get("/activity/requests", params),
 
   // ── Startups ──────────────────────────────────────────────────────────
   listStartups: (filters) => get("/scout/list", filters),
@@ -101,13 +115,13 @@ export const api = {
   /** Paid web-search credits left (Tavily, Exa, Serper) — cached 60 s server-side. */
   searchCredits: (refresh = false) => get("/usage/credits", refresh ? { refresh: true } : {}),
   suggestStartups: (q, limit = 6) => get("/scout/suggest", { q, limit }),
-  bulkDeleteStartups: (ids, block = false) => post("/scout/startups/bulk-delete", { ids, block }, { timeout: 120000 }),
-  deleteStartup: (id, block = false) => del(`/scout/startup/${id}`, { confirm: "true", block: block ? "true" : "false" }),
+  bulkDeleteStartups: (ids, block = false, reason) => post("/scout/startups/bulk-delete", { ids, block }, { timeout: 120000, reason }),
+  deleteStartup: (id, block = false, reason) => del(`/scout/startup/${id}`, { confirm: "true", block: block ? "true" : "false" }, reason),
   /** Review Inbox: delete the startup a grouped entry is about (and block it by default). */
-  deleteGroupedStartup: (masterId, block = true) =>
-    post(`/reviews/grouped/${encodeURIComponent(masterId)}/delete?block=${block}`),
+  deleteGroupedStartup: (masterId, block = true, reason) =>
+    post(`/reviews/grouped/${encodeURIComponent(masterId)}/delete?block=${block}`, null, { reason }),
   listExcluded: () => get("/scout/excluded"),
-  allowExcluded: (id) => del(`/scout/excluded/${encodeURIComponent(id)}`),
+  allowExcluded: (id, reason) => del(`/scout/excluded/${encodeURIComponent(id)}`, undefined, reason),
   /* Phase 2: what CHANGED about a record, as opposed to source_history's
      record of where it was seen. */
   startupHistory: (id, limit = 60) => get(`/scout/startup/${id}/history`, { limit }),
@@ -171,7 +185,7 @@ export const api = {
   rejectReview: (id) => post(`/reviews/${id}/reject`),
   renameAndKeep: (id, name) => post(`/reviews/${id}/rename`, { name }),
   listRejectedCandidates: (filters) => get("/reviews/rejected-candidates", filters),
-  rejectedCandidatesBulk: (action, ids) => post("/reviews/rejected-candidates/bulk", { action, ids }, { timeout: 180000 }),
+  rejectedCandidatesBulk: (action, ids, reason) => post("/reviews/rejected-candidates/bulk", { action, ids }, { timeout: 180000, reason }),
   /** Reverses an approved possible_duplicate/anomaly merge — reinserts the deleted row, leaves the master untouched. */
   undoMerge: (id) => post(`/reviews/${id}/undo-merge`),
 
@@ -189,13 +203,13 @@ export const api = {
   listDuplicateGroups: (filters) => get("/reviews/duplicate-groups", filters),
   duplicateGroupPreview: (groupId) => get(`/reviews/duplicate-groups/${groupId}/preview`),
   /** picks {field: [recordId…]}, separate [recordId…], delete [recordId…] */
-  mergeDuplicateGroup: (groupId, body) =>
-    post(`/reviews/duplicate-groups/${groupId}/merge`, body, { timeout: 120000 }),
+  mergeDuplicateGroup: (groupId, body, reason) =>
+    post(`/reviews/duplicate-groups/${groupId}/merge`, body, { timeout: 120000, reason }),
   /** The inbox bulk toolbar: action approve|reject|delete on rows of any kind. */
-  bulkInboxEntries: (action, entries) =>
-    post("/reviews/entries/bulk", { action, entries }, { timeout: 300000 }),
+  bulkInboxEntries: (action, entries, reason) =>
+    post("/reviews/entries/bulk", { action, entries }, { timeout: 300000, reason }),
   /** target: "incoming" | "master" | "both" — neither merge nor keep, just remove the data */
-  deleteReview: (id, target, block = false) => post(`/reviews/${id}/delete?target=${target}&block=${block}`),
+  deleteReview: (id, target, block = false, reason) => post(`/reviews/${id}/delete?target=${target}&block=${block}`, null, { reason }),
   /** Exact SQL-aggregated risk-level breakdown (Phase Z-4) — never disagrees
    *  with the Pending KPI tile the way a capped client-side sample could. */
   reviewCounts: (status = "pending") => get("/reviews/counts", { status }),
@@ -236,7 +250,7 @@ export const api = {
   regionalExportUrl: (filters) => `/regional/export.csv${qs(filters)}`,
   regionalExportSelectedUrl: (ids) => `/regional/export.csv?ids=${ids.map(encodeURIComponent).join(",")}`,
   regionalBulkEdit: (ids, changes) => post("/regional/bulk-edit", { ids, changes }),
-  regionalBulkDelete: (ids) => post("/regional/bulk-delete", { ids }),
+  regionalBulkDelete: (ids, reason) => post("/regional/bulk-delete", { ids }, { reason }),
 
   // ── One-pager generator ───────────────────────────────────────────────
   /** Drafts on disk, one entry per startup with its "de" and "en" versions. */
@@ -259,7 +273,7 @@ export const api = {
    * so this gets the same generous ceiling as the other LLM-bound calls.
    */
   onePagerDisk: (slug) => get(`/onepager/${encodeURIComponent(slug)}/disk`),
-  deleteOnePager: (slug) => del(`/onepager/${encodeURIComponent(slug)}`),
+  deleteOnePager: (slug, reason) => del(`/onepager/${encodeURIComponent(slug)}`, undefined, reason),
   /** F6: settle a fact ({field, value}) or confirm the facts ({confirm: true}), no redraft. */
   editOnePagerFacts: (slug, body) => post(`/onepager/${encodeURIComponent(slug)}/facts`, body),
   /** One-pagers from the HubDrive database: a background batch, one startup at a time. */
@@ -309,8 +323,8 @@ export const api = {
   listSources: () => get("/sources"),
   addWebSource: (src) => post("/sources/web", src),
   addRssFeed: (feed) => post("/sources/rss", feed),
-  deleteWebSource: (id) => del(`/sources/web/${id}`),
-  deleteRssFeed: (url) => del(`/sources/rss?url=${encodeURIComponent(url)}`),
+  deleteWebSource: (id, reason) => del(`/sources/web/${id}`, undefined, reason),
+  deleteRssFeed: (url, reason) => del(`/sources/rss?url=${encodeURIComponent(url)}`, undefined, reason),
 
   // ── Site profiles (Phase R-2 — adaptive pipeline) ───────────────────────
   /** What the structural inspector has learned about each source's page shape. */
@@ -360,7 +374,7 @@ export const api = {
   listTheses: () => get("/theses"),
   thesesTaxonomy: () => get("/theses/taxonomy"),
   addThesis: (thesis) => post("/theses", thesis),
-  deleteThesis: (id) => del(`/theses/${id}`),
+  deleteThesis: (id, reason) => del(`/theses/${id}`, undefined, reason),
 };
 
 /* ── Formatting helpers (shared by all views) ─────────────────────────── */

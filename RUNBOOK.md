@@ -455,8 +455,8 @@ Also required for unattended survival (macOS settings, not code):
 
 **Colleagues** reach it through the door: HTTPS with Microsoft sign-in, set up in [deploy/door/README.md](deploy/door/README.md). It is not switched on until IT has given the name, the certificate and the app registration.
 - **Who is signed in:** `/whoami`.
-- **Deleting is the owner's:** a colleague gets "Only the HubDrive owner can delete".
-- **Who changed what:** every change is in the `audit_events` table (who, when, which path), kept two years.
+- **Deleting:** anyone, with a reason — it goes to the **Trash** page for 30 days (restorable by anyone; the nightly job empties older items). Only the owner can remove something for good (`processing/trash.py`).
+- **Who changed what:** the **Activity** page — every edit with old and new value and the person, every delete with its reason. What others did since you last looked is flagged; the sidebar badge counts it. Every request is also in the `audit_events` table (who, when, which path), kept two years.
 
 **Logs never keep search words.** `processing/log_privacy.py` turns query values into `…`. A log over 50 MB is gzipped into `logs/archive/` by the nightly backup job, which keeps the last 6.
 

@@ -23,8 +23,9 @@ colleagues in, and nothing else:
 - **Data stays on the Mac.** Colleagues see pages in their browser; the
   database, the AI and the files never leave it.
 - **Who did what.** HubDrive records every change with the signed-in email
-  (`audit_events` table). Colleagues can't delete; the owner can
-  (`api/identity.py`).
+  (Activity page). Anyone may delete, with a reason; it goes to the Trash for
+  30 days and anyone can restore it. Only the owner removes things for good
+  (`api/identity.py`, `processing/trash.py`).
 
 ## What IT provides
 
@@ -76,8 +77,9 @@ From **another computer** on the office network or VPN:
   must send you to the sign-in, not answer as boss@x.de.
 - **HubDrive itself is not reachable.** `curl -m 5 http://<mac address>:8000/health`
   must fail. So must ports 5432 (Postgres), 6333 (Qdrant) and 11434 (AI).
-- **A colleague can't delete.** Signed in as a colleague, the 🗑 buttons are
-  gone; HubDrive refuses a delete with "Only the HubDrive owner can delete."
+- **Deletes need a reason and land in the Trash.** As a colleague, delete a
+  test record: it asks why, then shows under Trash with your email; "Delete
+  forever" and "Empty Trash" are not offered, and the API refuses them.
 
 On the Mac itself nothing changes: `http://127.0.0.1:8000/dashboard/` is
 the owner, as before.

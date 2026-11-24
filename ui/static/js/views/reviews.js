@@ -17,7 +17,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { api, fmt, esc } from "../api.js";
-import { toast, confirmAction, poll, getRecentBatches, changed, forget } from "../router.js";
+import { toast, confirmAction, askReason, poll, getRecentBatches, changed, forget } from "../router.js";
 import { wireSelection, clearOnEscape, nameList } from "../selection.js";
 
 const RISK = {
@@ -725,7 +725,7 @@ export default {
           <strong style="font-size:13px">${n} selected</strong>
           <button class="btn btn--primary btn--sm" id="bulk-approve-btn" title="Pairs and duplicate groups: merge. Field changes: apply each field's majority value.">✅ Approve / merge</button>
           <button class="btn btn--sm" id="bulk-reject-btn" title="Duplicates: keep them as separate companies. Field changes: discard them.">✋ Reject / keep separate</button>
-          <button data-owner-only class="btn btn--danger btn--sm" id="bulk-delete-btn" title="Duplicates: delete the copies, keep the original. Field changes: delete the startup.">🗑 Delete selected</button>
+          <button class="btn btn--danger btn--sm" id="bulk-delete-btn" title="Duplicates: delete the copies, keep the original. Field changes: delete the startup.">🗑 Delete selected</button>
           <span class="grow"></span>
           <button class="btn btn--ghost btn--sm" id="bulk-clear-btn">Clear selection (Esc)</button>
         </div>`;
@@ -760,9 +760,12 @@ export default {
       const lines = Object.entries(byKind).map(([k, names]) =>
         `• ${names.length} ${kindName[k]}${names.length === 1 ? "" : "s"} (${nameList(names, 4)}): ${BULK_EFFECT[action][k]}`);
       const verb = { approve: "Approve", reject: "Reject", delete: "Delete" }[action];
-      const undo = action === "delete" ? "\n\nDeleted records are kept in backups/deletions." :
-                   action === "approve" ? "\n\nEvery merge can be undone under Recent merges." : "";
-      if (!confirmAction(`${verb} ${entries.length} selected?\n\n${lines.join("\n")}${undo}`)) return;
+      const undo = action === "approve" ? "\n\nEvery merge can be undone under Recent merges." : "";
+      let reason = null;
+      if (action === "delete") {
+        reason = await askReason(`${verb} ${entries.length} selected?\n\n${lines.join("\n")}`);
+        if (!reason) return;
+      } else if (!confirmAction(`${verb} ${entries.length} selected?\n\n${lines.join("\n")}${undo}`)) return;
 
       state.busy = true;
       try {
@@ -771,7 +774,7 @@ export default {
           id: e.kind === "dupgroup" ? e.group_id : e.kind === "group" ? e.master_id : e.id,
           review_ids: e.review_ids || [],
         }));
-        const res = await api.bulkInboxEntries(action, payload);
+        const res = await api.bulkInboxEntries(action, payload, reason);
         const failN = (res.failed || []).length;
         const skips = (res.skipped || []).map((x) => x.why).filter(Boolean);
         toast(`${verb}: ${res.done} done${failN ? ` · ${failN} failed` : ""}${skips.length ? ` · ${skips.join("; ")}` : ""}`,
@@ -890,7 +893,7 @@ export default {
                 nMerge && `merge ${nMerge}`, nSep && `keep ${nSep} separate`, nDel && `delete ${nDel}`,
               ].filter(Boolean).join(", ") || "nothing to do"}</button>
               <button class="btn btn--sm" id="dg-all-separate">Keep all separate</button>
-              <button data-owner-only class="btn btn--danger btn--sm" id="dg-all-delete">Delete all copies</button>
+              <button class="btn btn--danger btn--sm" id="dg-all-delete">Delete all copies</button>
               <span class="dim" style="font-size:11px">Merges can be undone under Recent merges</span>
             </div>
           </div>`;
@@ -917,24 +920,31 @@ export default {
           recs.forEach((r) => { if (!r.keeper) mode[r.id] = "separate"; });
           save(true);
         });
-        detailEl.querySelector("#dg-all-delete").addEventListener("click", () => {
-          if (!confirmAction(`Delete the ${recs.length - 1} cop${recs.length === 2 ? "y" : "ies"} of ${keeper.name} and keep only the original?\n\nThe deleted records are kept in backups/deletions.`)) return;
+        detailEl.querySelector("#dg-all-delete").addEventListener("click", async () => {
+          const reason = await askReason(`Delete the ${recs.length - 1} cop${recs.length === 2 ? "y" : "ies"} of ${keeper.name} and keep only the original?`,
+            { suggestions: ["Duplicate", "Wrong or outdated data"] });
+          if (!reason) return;
           recs.forEach((r) => { if (!r.keeper) mode[r.id] = "delete"; });
-          save(true);
+          save(reason);
         });
       }
 
-      async function save(confirmed = false) {
+      async function save(givenReason = null) {
         const ofMode = (m) => recs.filter((r) => mode[r.id] === m).map((r) => r.id);
         const del = ofMode("delete");
-        if (!confirmed && del.length && !confirmAction(`Delete ${del.length} cop${del.length === 1 ? "y" : "ies"}? The deleted records are kept in backups/deletions.`)) return;
+        let reason = typeof givenReason === "string" ? givenReason : null;
+        if (del.length && !reason) {
+          reason = await askReason(`Delete ${del.length} cop${del.length === 1 ? "y" : "ies"}?`,
+            { suggestions: ["Duplicate", "Wrong or outdated data"] });
+          if (!reason) return;
+        }
         const btn = detailEl.querySelector("#dg-go");
         if (btn) { btn.disabled = true; btn.textContent = "Saving…"; }
         try {
           const res = await api.mergeDuplicateGroup(entry.group_id, {
             picks: Object.fromEntries(Object.entries(picks).map(([f, set]) => [f, [...set]])),
             separate: ofMode("separate"), delete: del,
-          });
+          }, reason);
           toast([res.merged && `Merged ${res.merged} into ${keeper.name}`,
                  res.separate && `${res.separate} kept separate`,
                  res.deleted && `${res.deleted} deleted`].filter(Boolean).join(" · ") || "Nothing changed");
@@ -1055,14 +1065,16 @@ export default {
        2026 — deleted and re-inserted again and again). */
     async function notAStartup(entry) {
       if (state.busy) return;
-      if (!confirmAction(
+      const reason = await askReason(
         `Delete "${entry.master_name}" and never add it again?\n\n` +
-        `It is removed from the database together with its ${entry.review_count} pending change${entry.review_count === 1 ? "" : "s"}, ` +
+        `It is removed together with its ${entry.review_count} pending change${entry.review_count === 1 ? "" : "s"}, ` +
         `and its name and website are put on a block list so the crawler skips it from now on. ` +
-        `(A copy of the record is kept in backups/deletions. You can allow it again from "Blocked" in this page.)`)) return;
+        `Restoring it from the Trash lifts the block.`,
+        { suggestions: ["Not a startup", "An investor or fund", "An event or programme", "A person, not a company", "A city or a topic"] });
+      if (!reason) return;
       state.busy = true;
       try {
-        await api.deleteGroupedStartup(entry.master_id, true);
+        await api.deleteGroupedStartup(entry.master_id, true, reason);
         toast(`"${entry.master_name}" deleted and blocked`);
         state.selectedId = null;
         await loadCounts();
@@ -1093,13 +1105,16 @@ export default {
             ${rows.map((r) => `<div class="row" style="gap:10px;font-size:13px">
               <strong>${esc(r.name)}</strong>
               <span class="dim">${esc(r.domain || "no website")} · ${fmt.dateTime(r.created_at)}</span>
-              <button data-owner-only class="btn btn--ghost btn--sm" style="margin-left:auto" data-allow="${esc(r.id)}" data-allow-name="${esc(r.name)}">Allow again</button>
+              <button class="btn btn--ghost btn--sm" style="margin-left:auto" data-allow="${esc(r.id)}" data-allow-name="${esc(r.name)}">Allow again</button>
             </div>`).join("")}
           </div>
         </details>`;
       box.querySelectorAll("[data-allow]").forEach((b) => b.addEventListener("click", async () => {
+        const reason = await askReason(`Allow "${b.dataset.allowName}" again? It comes off the block list and can be added by the next crawl.`,
+          { title: "Allow again — why?", action: "Allow again", suggestions: ["It is a startup after all", "Blocked by mistake"] });
+        if (!reason) return;
         try {
-          await api.allowExcluded(b.dataset.allow);
+          await api.allowExcluded(b.dataset.allow, reason);
           toast(`"${b.dataset.allowName}" can be ingested again`);
           loadBlocked();
         } catch (err) { toast(err.message, "error"); }
@@ -1203,7 +1218,7 @@ export default {
             <input class="input" id="rej-q" placeholder="Filter…" style="max-width:200px" value="${esc(rejected.q)}">
             <label class="row" style="gap:6px;font-size:12px"><input type="checkbox" class="select-all"> Select all ${ids.length}</label>
             <button class="btn btn--sm" id="rej-restore" ${n ? "" : "disabled"}>↩️ Restore ${n || ""}</button>
-            <button data-owner-only class="btn btn--ghost btn--sm" id="rej-delete" ${n ? "" : "disabled"}>Forget ${n || ""}</button>
+            <button class="btn btn--ghost btn--sm" id="rej-delete" ${n ? "" : "disabled"}>Forget ${n || ""}</button>
           </div>
           <div class="stack" style="gap:2px;max-height:50vh;overflow-y:auto">
             ${rejected.items.map((r) => `
@@ -1224,9 +1239,9 @@ export default {
         </details>`;
       wireSelection(box, { ids, selected: rejected.selected, onChange: renderRejected });
       box.querySelector("#rej-q").addEventListener("input", debounce((e) => { rejected.q = e.target.value; loadRejected(); }, 300));
-      const run = async (action, list) => {
+      const run = async (action, list, reason) => {
         try {
-          const res = await api.rejectedCandidatesBulk(action, list);
+          const res = await api.rejectedCandidatesBulk(action, list, reason);
           list.forEach((i) => rejected.selected.delete(i));
           const ok = (res.done || []).length, bad = (res.failed || []).length;
           toast(`${action === "restore" ? "Restored" : "Forgotten"}: ${ok}${bad ? ` · ${bad} failed (${esc(res.failed[0].error)})` : ""}`, bad ? "error" : undefined);
@@ -1236,10 +1251,10 @@ export default {
       };
       box.querySelectorAll("[data-restore]").forEach((b) => b.addEventListener("click", () => run("restore", [b.dataset.restore])));
       box.querySelector("#rej-restore").addEventListener("click", () => run("restore", [...rejected.selected]));
-      box.querySelector("#rej-delete").addEventListener("click", () => {
-        if (confirmAction(`Forget ${rejected.selected.size} name(s)? They disappear from this list; a later sighting is judged again.`)) {
-          run("delete", [...rejected.selected]);
-        }
+      box.querySelector("#rej-delete").addEventListener("click", async () => {
+        const reason = await askReason(`Forget ${rejected.selected.size} name(s)? They disappear from this list; a later sighting is judged again.`,
+          { title: "Forget — why?", action: "Forget", suggestions: ["Checked, not startups", "Clearing the list"] });
+        if (reason) run("delete", [...rejected.selected], reason);
       });
     }
 
@@ -1381,7 +1396,7 @@ export default {
           <div>
             <div class="row" style="margin-bottom:6px">
               <div class="dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">Existing record</div>
-              ${isPending ? `<button data-owner-only class="btn btn--ghost btn--sm" style="margin-left:auto;font-size:11px" id="delete-master-btn" title="Neither merge nor keep — permanently remove this record">🗑 Delete</button>` : ""}
+              ${isPending ? `<button class="btn btn--ghost btn--sm" style="margin-left:auto;font-size:11px" id="delete-master-btn" title="Neither merge nor keep — permanently remove this record">🗑 Delete</button>` : ""}
             </div>
             <div class="stack" style="gap:4px;font-size:13px">
               ${PROFILE_FIELDS.map((f) => `<div><span class="dim">${f}:</span> ${esc(m[f], "—")}</div>`).join("")}
@@ -1390,7 +1405,7 @@ export default {
           <div>
             <div class="row" style="margin-bottom:6px">
               <div class="dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">Incoming record</div>
-              ${isPending ? `<button data-owner-only class="btn btn--ghost btn--sm" style="margin-left:auto;font-size:11px" id="delete-incoming-btn" title="Neither merge nor keep — permanently remove this record">🗑 Delete</button>` : ""}
+              ${isPending ? `<button class="btn btn--ghost btn--sm" style="margin-left:auto;font-size:11px" id="delete-incoming-btn" title="Neither merge nor keep — permanently remove this record">🗑 Delete</button>` : ""}
             </div>
             <div class="stack" style="gap:4px;font-size:13px">
               ${PROFILE_FIELDS.map((f) => `<div><span class="dim">${f}:</span> ${esc(inc[f], "—")}</div>`).join("")}
@@ -1523,12 +1538,13 @@ export default {
     }
 
     async function act(kind, reviewId, target, recordName) {
-      let block = false;
+      let block = false, reason = null;
       const id = reviewId || state.selectedId;
       if (state.busy || !id) return;
       if (kind === "delete") {
         const label = recordName ? `"${recordName}"` : "this record";
-        if (!confirmAction(`Permanently delete ${label}? This removes it from the database entirely — not a merge, not a reject. A copy is kept in backups/deletions.`)) return;
+        reason = await askReason(`Delete ${label}? This removes it from the database — not a merge, not a reject.`);
+        if (!reason) return;
         // Deleting alone lets the next crawl bring it straight back.
         block = confirmAction(`Is ${label} NOT a startup (an incubator, a large company, an association…)?\n\nOK = never add it again.\nCancel = just delete it this once.`);
       }
@@ -1541,7 +1557,7 @@ export default {
         if (kind === "approve") await api.approveReview(id);
         else if (kind === "reject") await api.rejectReview(id);
         else if (kind === "undo-merge") await api.undoMerge(id);
-        else await api.deleteReview(id, target, block);
+        else await api.deleteReview(id, target, block, reason);
         if (kind === "delete") loadBlocked();
         if (kind === "reject") loadRejected();   // a "Not a startup" lands in Kept out
         toast(

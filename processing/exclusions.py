@@ -8,9 +8,10 @@ and inserts it again. A deletion that should stick therefore also writes an
 ExcludedEntity (normalised name + the company's own domain), which
 upsert_startup checks before storing anything.
 
-Every deletion first appends the full record — all columns, plus the reviews
-that named it — to backups/deletions/manual_<date>.jsonl, so a mistaken delete
-can be restored by hand.
+A deleted record goes to the trash for 30 days (processing/trash.py, 24 Nov
+2026): restorable from the dashboard. Every deletion also still appends the
+full record — all columns, plus the reviews that named it — to
+backups/deletions/manual_<date>.jsonl.
 """
 from __future__ import annotations
 
@@ -47,12 +48,17 @@ def is_excluded(db, name: str, website: Optional[str] = None):
     return None
 
 
-def remove_startup(db, startup_id, *, block: bool, reason: str = "", keep_review_id=None) -> Optional[dict]:
+def remove_startup(db, startup_id, *, block: bool, reason: str = "", keep_review_id=None,
+                   to_trash: bool = True) -> Optional[dict]:
     """
-    Permanently remove one startup (row, its Qdrant point, the reviews and
-    suppressions that name it). With block=True, also exclude its name and
-    domain from future ingestion. Returns {"id", "name", "blocked"} or None if
-    it was already gone. Commits.
+    Remove one startup (row, its Qdrant point, the reviews and suppressions
+    that name it). With block=True, also exclude its name and domain from
+    future ingestion. Returns {"id", "name", "blocked", "trash_id"} or None
+    if it was already gone. Commits.
+
+    It goes to the trash (processing/trash.py) for 30 days, with who deleted
+    it and why — restorable, block included. to_trash=False only for "Kept
+    out" (processing/legitimacy.move_out), which has its own Restore.
     """
     from database.models import DuplicateReview, ExcludedEntity, Startup, SuppressedMatch
     from processing.auto_merge import real_domain
@@ -80,17 +86,27 @@ def remove_startup(db, startup_id, *, block: bool, reason: str = "", keep_review
     db.query(SuppressedMatch).filter(
         (SuppressedMatch.master_id == startup_id) | (SuppressedMatch.other_id == startup_id)
     ).delete(synchronize_session=False)
-    db.delete(row)
-
+    blocked_ids = []
     if block:
         n = normalize_company_name(name or "")
         if n and not db.query(ExcludedEntity).filter(ExcludedEntity.normalized_name == n).first():
-            db.add(ExcludedEntity(normalized_name=n, domain=real_domain(website), name=name,
-                                  reason=reason or "Not a startup (deleted from the dashboard)"))
+            ex = ExcludedEntity(normalized_name=n, domain=real_domain(website), name=name,
+                                reason=reason or "Not a startup (deleted from the dashboard)")
+            db.add(ex)
+            db.flush()
+            blocked_ids.append(str(ex.id))
+    trash_id = None
+    if to_trash:
+        from processing import actor, trash
+        item = trash.put(db, "startup", startup_id, name, trash.row_data(row),
+                         extra={"blocked_ids": blocked_ids}, reason=actor.reason() or reason)
+        db.flush()
+        trash_id = str(item.id)
+    db.delete(row)
     db.commit()
     try:
         qdrant_store.delete_startup(str(startup_id))
     except Exception as exc:
         logger.warning(f"[Exclusions] Qdrant delete failed for {startup_id}: {exc}")
     logger.info(f"[Exclusions] deleted '{name}' ({startup_id}); blocked={block}")
-    return {"id": str(startup_id), "name": name, "blocked": block}
+    return {"id": str(startup_id), "name": name, "blocked": block, "trash_id": trash_id}

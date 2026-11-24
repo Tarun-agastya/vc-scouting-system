@@ -4,7 +4,7 @@ open HubDrive through the door (deploy/door/).
 
   - no search words in the logs (processing/log_privacy.py)
   - who is asking: the owner at the Mac, or a signed-in colleague (api/identity.py)
-  - deleting is the owner's — every delete route, checked by scanning the app
+  - deleting: anyone, to the trash, with a reason — every delete route, checked by scanning the app
   - no changes from other websites, no other host names
   - every change recorded with a name (AuditEvent)
 """
@@ -109,6 +109,16 @@ def test_require_owner_refuses_members():
     assert identity.require_owner(_request()).name == "owner"
 
 
+def test_require_reason():
+    with pytest.raises(HTTPException) as e:
+        identity.require_reason(_request(_door()))
+    assert e.value.status_code == 422
+    with pytest.raises(HTTPException):
+        identity.require_reason(_request({"X-Delete-Reason": "x"}))
+    assert identity.require_reason(_request({"X-Delete-Reason": "Doppelter%20Eintrag%20%E2%80%93%20M%C3%BCller"})) \
+        == "Doppelter Eintrag – Müller"
+
+
 def test_origin_check():
     ok = identity.origin_ok
     assert ok(_request())                                                    # a script: no Origin
@@ -118,41 +128,50 @@ def test_origin_check():
     assert not ok(_request({"Origin": "null", "Host": "127.0.0.1:8000"}))
 
 
-# ── Deleting is the owner's ──────────────────────────────────────────────────
+# ── Deleting: anyone, into the trash, with a reason (24 Nov 2026) ────────────
 
-def test_every_delete_route_requires_the_owner():
-    """A new delete endpoint without dependencies=[Depends(require_owner)]
-    fails here. Endpoints that delete only for one `action` value check
-    inside the handler; they are listed with the test that proves it."""
+def test_every_delete_route_requires_a_reason():
+    """A new delete endpoint without dependencies=[Depends(require_reason)]
+    fails here; removing things for good (the trash's own deletes) is the
+    owner's. Endpoints that delete only for one `action` value, or only when
+    a body lists copies to delete, check inside; they are listed with the
+    test that proves it."""
     from fastapi.routing import APIRoute
     from api.main import app
 
-    checked_inside = {"/reviews/entries/bulk", "/reviews/rejected-candidates/bulk"}
+    checked_inside = {"/reviews/entries/bulk", "/reviews/rejected-candidates/bulk",
+                      "/reviews/duplicate-groups/{group_id}/merge"}
+    owner_only = {"/trash/{trash_id}", "/trash/empty"}
     missing = []
     for route in app.routes:
         if not isinstance(route, APIRoute):
             continue
+        deps = {d.call for d in route.dependant.dependencies}
+        if route.path in owner_only:
+            if identity.require_owner not in deps:
+                missing.append(f"{route.path} must be owner-only")
+            continue
         deletes = "DELETE" in route.methods or "delete" in route.path.lower()
-        if deletes and route.path not in checked_inside:
-            if not any(d.call is identity.require_owner for d in route.dependant.dependencies):
-                missing.append(f"{sorted(route.methods)} {route.path}")
-    assert not missing, f"delete routes anyone could call: {missing}"
-    assert len([r for r in app.routes if isinstance(r, APIRoute)
-                and any(d.call is identity.require_owner for d in r.dependant.dependencies)]) >= 10
+        if deletes and route.path not in checked_inside and identity.require_reason not in deps:
+            missing.append(f"{sorted(route.methods)} {route.path}")
+    assert not missing, f"delete routes without a reason or the owner check: {missing}"
 
 
-def test_bulk_actions_refuse_delete_for_members(db):
+def test_bulk_actions_need_a_reason_to_delete(db):
     import asyncio
     from api.routes import reviews
 
     with pytest.raises(HTTPException) as e:
         reviews.rejected_candidates_bulk(reviews.RejectedBulkRequest(ids=[], action="delete"),
                                          db=db, http=_request(_door()))
-    assert e.value.status_code == 403
+    assert e.value.status_code == 422
     with pytest.raises(HTTPException) as e:
         asyncio.run(reviews.bulk_inbox_entries(reviews.InboxBulk(entries=[], action="delete"),
                                                db=db, http=_request(_door())))
-    assert e.value.status_code == 403
+    assert e.value.status_code == 422
+    out = reviews.rejected_candidates_bulk(reviews.RejectedBulkRequest(ids=[], action="delete"), db=db,
+                                           http=_request(_door(**{"X-Delete-Reason": "not%20a%20startup"})))
+    assert out is not None
 
 
 # ── Through the real app ─────────────────────────────────────────────────────
@@ -181,10 +200,10 @@ def test_other_hosts_and_other_websites_are_refused(client):
     assert r.status_code == 403
 
 
-def test_a_members_delete_is_refused_and_recorded(client, db):
+def test_a_delete_without_a_reason_is_refused_and_recorded(client, db):
     from database.models import AuditEvent
     r = client.delete("/theses/pytest-theme", headers=_door())
-    assert r.status_code == 403 and "owner" in r.json()["detail"]
+    assert r.status_code == 422 and "reason" in r.json()["detail"]
     row = (db.query(AuditEvent).filter(AuditEvent.user_name == MEMBER)
            .order_by(AuditEvent.at.desc()).first())
-    assert row and (row.method, row.path, row.status, row.via) == ("DELETE", "/theses/pytest-theme", 403, "door")
+    assert row and (row.method, row.path, row.status, row.via) == ("DELETE", "/theses/pytest-theme", 422, "door")

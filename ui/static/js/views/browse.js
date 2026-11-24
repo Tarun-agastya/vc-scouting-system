@@ -7,7 +7,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { api, fmt, esc } from "../api.js";
-import { toast, confirmAction, navigate, recordBatch } from "../router.js";
+import { toast, confirmAction, askReason, navigate, recordBatch } from "../router.js";
 import { wireSelection, clearOnEscape } from "../selection.js";
 
 /* The column catalogue (Phase 1, 23 Sep 2026).
@@ -219,6 +219,7 @@ async function loadHistory(cell, id) {
         <div class="row" style="gap:6px;align-items:baseline">
           <strong style="font-size:11.5px">${esc(h.field.replace(/_/g, " "))}</strong>
           <span class="dim" style="font-size:11px">${esc(CHANGE_SOURCE_LABEL[h.source] || h.source)}</span>
+          <span style="font-size:11px">· ${esc(h.changed_by || "HubDrive (automatic)")}</span>
           <span class="grow"></span>
           <span class="dim" style="font-size:11px">${fmt.dateTime(h.changed_at)}</span>
         </div>
@@ -372,8 +373,8 @@ export default {
           <button class="btn btn--sm" id="sel-recheck" title="Re-run the deterministic + AI verification pass on exactly these startups, even if already verified">🔁 Recheck selected</button>
           <button class="btn btn--sm" id="sel-web-verify" title="Search the live web to verify/correct these startups — results stage in the Review Inbox, tagged to this batch">🌐 Web-verify selected</button>
           <span style="width:1px;height:20px;background:var(--border)"></span>
-          <button data-owner-only class="btn btn--sm" id="sel-delete" title="Permanently delete the selected startups (a copy of each is kept in backups/deletions)">🗑 Delete selected</button>
-          <button data-owner-only class="btn btn--sm" id="sel-delete-block" title="Delete them AND never add them again — for entries that are not startups (incubators, associations, large companies…)">🚫 Not startups — delete &amp; block</button>
+          <button class="btn btn--sm" id="sel-delete" title="Delete the selected startups — they go to the Trash for 30 days, restorable">🗑 Delete selected</button>
+          <button class="btn btn--sm" id="sel-delete-block" title="Delete them AND never add them again — for entries that are not startups (incubators, associations, large companies…)">🚫 Not startups — delete &amp; block</button>
           <span style="width:1px;height:20px;background:var(--border)"></span>
           <button class="btn btn--sm" id="sel-export" title="Download just the selected rows as CSV">⬇ Export selected</button>
           <span class="grow"></span>
@@ -400,11 +401,13 @@ export default {
         const ids = [...state.selectedIds];
         const names = ids.slice(0, 6).map((id) => state.lastRows.find((r) => r.id === id)?.name).filter(Boolean);
         const list = names.length ? `\n\n${names.join(", ")}${ids.length > names.length ? ` … and ${ids.length - names.length} more` : ""}` : "";
-        if (!confirmAction(block
-          ? `Delete ${ids.length} startup${ids.length === 1 ? "" : "s"} AND never add ${ids.length === 1 ? "it" : "them"} again?${list}\n\nUse this for entries that are not startups. A copy of each record is kept in backups/deletions.`
-          : `Permanently delete ${ids.length} startup${ids.length === 1 ? "" : "s"}?${list}\n\nA copy of each record is kept in backups/deletions. They can come back if a source lists them again.`)) return;
+        const reason = await askReason(block
+          ? `Delete ${ids.length} startup${ids.length === 1 ? "" : "s"} AND never add ${ids.length === 1 ? "it" : "them"} again?${list}\n\nUse this for entries that are not startups. Restoring from the Trash lifts the block too.`
+          : `Delete ${ids.length} startup${ids.length === 1 ? "" : "s"}?${list}\n\nThey can come back if a source lists them again.`,
+          block ? { suggestions: ["Not a startup", "An investor or fund", "An event or programme", "A person, not a company", "A city or a topic"] } : undefined);
+        if (!reason) return;
         try {
-          const res = await api.bulkDeleteStartups(ids, block);
+          const res = await api.bulkDeleteStartups(ids, block, reason);
           const n = res.deleted.length;
           toast(`Deleted ${n} startup${n === 1 ? "" : "s"}${block ? " — blocked from being added again" : ""}` +
                 `${res.failed.length ? `; ${res.failed.length} failed` : ""}`, res.failed.length ? "error" : undefined);
@@ -1241,7 +1244,7 @@ export default {
               </div>
               <div class="row" style="justify-content:space-between">
                 <button type="submit" class="btn btn--primary">💾 Save changes</button>
-                <button data-owner-only type="button" class="btn btn--danger" id="delete-btn">🗑 Delete startup</button>
+                <button type="button" class="btn btn--danger" id="delete-btn">🗑 Delete startup</button>
               </div>
             </form>
           </div>
@@ -1268,11 +1271,12 @@ export default {
       });
 
       cell.querySelector("#delete-btn").addEventListener("click", async () => {
-        if (!confirmAction(`Permanently delete "${s.name}"? A copy of the record is kept in backups/deletions.`)) return;
+        const reason = await askReason(`Delete "${s.name}"?`);
+        if (!reason) return;
         // Deleting alone lets the next crawl bring it straight back (DZ.S, 14 Oct 2026).
         const block = confirmAction(`Is "${s.name}" NOT a startup (an incubator, a large company, an association…)?\n\nOK = never add it again.\nCancel = just delete it this once.`);
         try {
-          await api.deleteStartup(id, block);
+          await api.deleteStartup(id, block, reason);
           toast(block ? `Deleted "${s.name}" — it won't be added again` : `Deleted "${s.name}"`);
           state.expandedId = null;
           load();

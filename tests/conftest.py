@@ -89,6 +89,16 @@ def _purge():
             db.commit()
         except Exception:
             db.rollback()
+        # Trash entries and Activity "seen" marks from tests/test_trash.py.
+        try:
+            from database.models import ActivitySeen, TrashItem
+            db.query(TrashItem).filter(TrashItem.name.like(f"{PREFIX}%") | TrashItem.name.like("pytest%")).delete(
+                synchronize_session=False)
+            db.query(ActivitySeen).filter(ActivitySeen.user_name.like("pytest%")).delete(
+                synchronize_session=False)
+            db.commit()
+        except Exception:
+            db.rollback()
     finally:
         db.close()
 

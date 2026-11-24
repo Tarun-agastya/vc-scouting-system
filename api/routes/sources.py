@@ -17,7 +17,7 @@ Re-inspect / pin / batch-profile actions.
 import logging
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Depends
-from api.identity import require_owner
+from api.identity import require_reason
 from pydantic import BaseModel
 
 from config.source_loader import (
@@ -106,23 +106,42 @@ def add_web_source_route(request: WebSourceRequest):
     return {"status": "ok", "source": entry.model_dump(mode="json")}
 
 
-@router.delete("/rss", dependencies=[Depends(require_owner)])
+@router.delete("/rss", dependencies=[Depends(require_reason)])
 def delete_rss_feed_route(url: str):
     """Remove an RSS feed from config/sources.yaml by its URL (27 Oct 2026 —
     feeds could be added from the dashboard but never removed)."""
-    from config.source_loader import delete_rss_feed
+    from config.source_loader import delete_rss_feed, _read_document
 
+    entry = next((e for e in (_read_document().get("rss_feeds") or []) if e.get("url") == url), None)
     if not delete_rss_feed(url):
         raise HTTPException(status_code=404, detail="No RSS feed with that URL")
+    _to_trash("rss_feed", url, (entry or {}).get("name") or url, entry or {"url": url})
     return {"status": "ok", "deleted": url}
 
 
-@router.delete("/web/{source_id}", dependencies=[Depends(require_owner)])
+def _to_trash(kind: str, item_id: str, name: str, entry: dict) -> None:
+    """A removed config entry goes to the trash, so it can be put back."""
+    from database.connection import SessionLocal
+    from processing import trash
+
+    db = SessionLocal()
+    try:
+        trash.put(db, kind, item_id, name, entry)
+        db.commit()
+    finally:
+        db.close()
+
+
+@router.delete("/web/{source_id}", dependencies=[Depends(require_reason)])
 def delete_web_source_route(source_id: str):
-    """Remove a web source from config/sources.yaml by its source_id."""
+    """Remove a web source from config/sources.yaml by its source_id — to the trash."""
+    from config.source_loader import _read_document
+
+    entry = next((e for e in (_read_document().get("web_sources") or []) if e.get("source_id") == source_id), None)
     removed = delete_source(source_id)
     if not removed:
         raise HTTPException(status_code=404, detail=f"source_id '{source_id}' not found")
+    _to_trash("web_source", source_id, (entry or {}).get("source_name") or source_id, entry or {})
     return {"status": "ok", "deleted": source_id}
 
 

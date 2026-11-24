@@ -15,6 +15,8 @@ import sources from "./views/sources.js";
 import regional from "./views/regional.js";
 import onepager from "./views/onepager.js";
 import guide from "./views/guide.js";
+import activity from "./views/activity.js";
+import trash from "./views/trash.js";
 
 /* ── Theme (persisted; falls back to the OS preference) ─────────────────── */
 const THEME_KEY = "scout.theme";
@@ -56,6 +58,8 @@ register("sources", sources);
 register("regional", regional);
 register("onepager", onepager);
 register("guide", guide);
+register("activity", activity);
+register("trash", trash);
 
 /* ── Command palette + manual refresh ─────────────────────────────────────
    Refresh re-navigates to the current hash; router.navigate() force-resolves
@@ -83,6 +87,8 @@ const healthDot = document.getElementById("health-dot");
 const healthText = document.getElementById("health-text");
 const reviewBadge = document.getElementById("nav-review-count");
 const ingestDot = document.getElementById("nav-ingest-dot");
+const activityBadge = document.getElementById("nav-activity-count");
+const trashBadge = document.getElementById("nav-trash-count");
 
 poll(async () => {
   // All three in PARALLEL, not one-after-another. These are independent reads;
@@ -90,7 +96,7 @@ poll(async () => {
   // round trips every 5 seconds on every page. A backend that's down fails all
   // three effectively instantly (connection refused), so nothing is gained by
   // gating the other two behind health.
-  const [health, counts, ingest] = await Promise.allSettled([
+  const [health, counts, ingest, activity] = await Promise.allSettled([
     api.health(),
     // reviewCounts, NOT listReviews({limit:200}). Measured 16 Aug: the old
     // call pulled up to 200 FULL review objects — 84.7 KB, ~440 bytes/row —
@@ -101,6 +107,9 @@ poll(async () => {
     // 200-row serialisations saved.
     api.reviewCounts("pending"),
     api.ingestionStatus(),
+    // What other people changed or deleted since you last opened Activity,
+    // and how much is in the Trash (two COUNTs).
+    api.activityUnseen(),
   ]);
 
   if (health.status === "fulfilled") {
@@ -120,6 +129,14 @@ poll(async () => {
     const n = counts.value.total ?? 0;
     reviewBadge.textContent = n;
     reviewBadge.classList.toggle("hidden", n === 0);
+  }
+
+  if (activity.status === "fulfilled") {
+    const { new: fresh = 0, trash = 0 } = activity.value;
+    activityBadge.textContent = fresh;
+    activityBadge.classList.toggle("hidden", fresh === 0);
+    trashBadge.textContent = trash;
+    trashBadge.classList.toggle("hidden", trash === 0);
   }
 
   if (ingest.status === "fulfilled") {

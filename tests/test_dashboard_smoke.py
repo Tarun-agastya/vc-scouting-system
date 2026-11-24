@@ -24,7 +24,7 @@ import urllib.request
 import pytest
 
 BASE = "http://localhost:8000"
-VIEWS = ["browse", "reviews", "overview", "ingestion", "sources", "regional", "guide"]
+VIEWS = ["browse", "reviews", "overview", "ingestion", "sources", "regional", "guide", "activity", "trash"]
 
 
 def _api_up() -> bool:

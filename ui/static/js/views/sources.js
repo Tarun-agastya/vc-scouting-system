@@ -7,11 +7,12 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { api, fmt, esc } from "../api.js";
-import { toast, confirmAction, poll } from "../router.js";
+import { toast, confirmAction, askReason, poll } from "../router.js";
 import { wireSelection, clearOnEscape, downloadCsv, nameList } from "../selection.js";
 
 const SOURCE_TYPES = ["university_hub", "incubator", "accelerator", "startup_network", "intelligence_platform"];
 const PRIORITIES = ["HIGH", "MEDIUM", "LOW"];
+const SOURCE_REASONS = ["Site is dead or broken", "Brings mostly junk", "Duplicate", "No longer relevant"];
 
 function slugify(name) {
   return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
@@ -133,7 +134,7 @@ export default {
       const bulkBar = (kind, n, extra = "") => n ? `
         <div class="row wrap" style="gap:10px;align-items:center;padding:8px 10px;margin-bottom:8px;background:var(--surface-2);border-radius:var(--radius-sm)">
           <strong style="font-size:12.5px">${n} selected</strong>${extra}
-          <button data-owner-only class="btn btn--danger btn--sm" data-bulk-del="${kind}">🗑 Delete selected</button>
+          <button class="btn btn--danger btn--sm" data-bulk-del="${kind}">🗑 Delete selected</button>
           <span class="grow"></span>
           <button class="btn btn--ghost btn--sm" data-bulk-clear="${kind}">Clear (Esc)</button>
         </div>` : "";
@@ -164,7 +165,7 @@ export default {
                       <td><span class="chip ${t.kind === "stakeholder" ? "chip--brand" : ""}">${esc(t.kind)}</span></td>
                       <td class="dim truncate" style="max-width:420px" title="${esc(t.summary)}">${esc(t.summary)}</td>
                       <td class="col-actions"><div class="row nowrap" style="gap:6px;justify-content:flex-end">
-                        ${t.kind === "adhoc" ? `<button data-owner-only class="btn btn--sm btn--danger" data-del-theme="${esc(t.id)}">Delete</button>` : `<span class="dim" style="font-size:12px">protected</span>`}
+                        ${t.kind === "adhoc" ? `<button class="btn btn--sm btn--danger" data-del-theme="${esc(t.id)}">Delete</button>` : `<span class="dim" style="font-size:12px">protected</span>`}
                       </div></td>
                     </tr>`).join("")}
                 </tbody>
@@ -205,7 +206,7 @@ export default {
                       <td class="col-actions"><div class="row nowrap" style="gap:6px;justify-content:flex-end">
                         <button class="btn btn--sm" data-reinspect="${esc(s.source_id)}" title="Force a fresh probe now, bypassing the cache">🔍</button>
                         <button class="btn btn--sm" data-run="${esc(s.source_id)}">▶ Run now</button>
-                        <button data-owner-only class="btn btn--sm btn--danger" data-del="${esc(s.source_id)}">Delete</button>
+                        <button class="btn btn--sm btn--danger" data-del="${esc(s.source_id)}">Delete</button>
                       </div></td>
                     </tr>`;
                   }).join("")}
@@ -233,7 +234,7 @@ export default {
                       <td class="dim truncate" style="max-width:280px">${esc(f.url)}</td>
                       <td class="dim">${esc(f.region)}</td>
                       <td class="dim">${esc(f.type)}</td>
-                      <td class="col-actions"><div class="row nowrap" style="justify-content:flex-end"><button data-owner-only class="btn btn--sm btn--danger" data-del-rss="${esc(f.url)}">Delete</button></div></td>
+                      <td class="col-actions"><div class="row nowrap" style="justify-content:flex-end"><button class="btn btn--sm btn--danger" data-del-rss="${esc(f.url)}">Delete</button></div></td>
                     </tr>`).join("")}
                 </tbody>
               </table>
@@ -394,9 +395,11 @@ export default {
 
       el.querySelectorAll("[data-del-theme]").forEach((btn) => btn.addEventListener("click", async () => {
         const name = btn.closest("tr").querySelector("strong")?.textContent || btn.dataset.delTheme;
-        if (!confirmAction(`Remove theme "${name}"? It will stop appearing in Browse's "Relevant to" filter.`)) return;
+        const reason = await askReason(`Remove theme "${name}"? It will stop appearing in Browse's "Relevant to" filter.`,
+          { suggestions: ["No longer needed", "Duplicate", "Replaced by another theme"] });
+        if (!reason) return;
         try {
-          await api.deleteThesis(btn.dataset.delTheme);
+          await api.deleteThesis(btn.dataset.delTheme, reason);
           toast(`Removed "${name}"`);
           load();
         } catch (err) { toast(`Couldn't remove theme: ${err.message}`, "error"); }
@@ -428,12 +431,14 @@ export default {
       el.querySelectorAll("[data-bulk-del]").forEach((btn) => btn.addEventListener("click", async () => {
         const kind = btn.dataset.bulkDel;
         const ids = [...picked[kind]];
-        if (!confirmAction(`Delete ${ids.length} ${noun[kind]}${ids.length === 1 ? "" : "s"}?\n\n${nameList(ids.map(label[kind]))}`)) return;
+        const reason = await askReason(`Delete ${ids.length} ${noun[kind]}${ids.length === 1 ? "" : "s"}?\n\n${nameList(ids.map(label[kind]))}`,
+          { suggestions: SOURCE_REASONS });
+        if (!reason) return;
         btn.disabled = true;
         let ok = 0;
         const failed = [];
         for (const id of ids) {
-          try { await remover[kind](id); ok += 1; picked[kind].delete(id); }
+          try { await remover[kind](id, reason); ok += 1; picked[kind].delete(id); }
           catch (err) { failed.push(`${label[kind](id)}: ${err.message}`); }
         }
         toast(`Deleted ${ok} ${noun[kind]}${ok === 1 ? "" : "s"}${failed.length ? ` · ${failed.length} failed` : ""}`,
@@ -460,9 +465,10 @@ export default {
       });
       el.querySelectorAll("[data-del-rss]").forEach((btn) => btn.addEventListener("click", async () => {
         const name = label.rss(btn.dataset.delRss);
-        if (!confirmAction(`Remove the RSS feed "${name}"?`)) return;
+        const reason = await askReason(`Remove the RSS feed "${name}"?`, { suggestions: SOURCE_REASONS });
+        if (!reason) return;
         try {
-          await api.deleteRssFeed(btn.dataset.delRss);
+          await api.deleteRssFeed(btn.dataset.delRss, reason);
           toast(`Removed "${name}"`);
           load();
         } catch (err) { toast(`Couldn't remove feed: ${err.message}`, "error"); }
@@ -485,9 +491,10 @@ export default {
       el.querySelectorAll("[data-del]").forEach((btn) => btn.addEventListener("click", async () => {
         const row = btn.closest("tr");
         const name = row.querySelector("strong")?.textContent || btn.dataset.del;
-        if (!confirmAction(`Remove "${name}" from the source registry?`)) return;
+        const reason = await askReason(`Remove "${name}" from the source registry?`, { suggestions: SOURCE_REASONS });
+        if (!reason) return;
         try {
-          await api.deleteWebSource(btn.dataset.del);
+          await api.deleteWebSource(btn.dataset.del, reason);
           toast(`Removed "${name}"`);
           load();
         } catch (err) { toast(`Couldn't remove source: ${err.message}`, "error"); }

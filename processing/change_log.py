@@ -25,6 +25,9 @@ it with the `changes_from` context manager:
     with changes_from("merge", detail=str(review_id)):
         ...
 
+The PERSON is separate from the source: changed_by is whoever is signed in
+for the request (processing/actor.py), empty for HubDrive's own work.
+
 Unattributed writes are recorded as "system" rather than dropped — an
 unexplained change is still worth knowing about, and an unlabelled row is a
 prompt to attribute that caller next time.
@@ -94,7 +97,9 @@ def install(session_factory) -> None:
     def _capture(session, flush_context, instances):
         from database.models import FieldChange, Startup
 
+        from processing import actor
         source, detail = _ctx.get()
+        changed_by = actor.who()        # None: HubDrive's own change
         rows = []
         for obj in session.dirty:
             if not isinstance(obj, Startup) or not session.is_modified(obj):
@@ -113,7 +118,7 @@ def install(session_factory) -> None:
                 rows.append(FieldChange(
                     startup_id=obj.id, field=field,
                     old_value=_render(old), new_value=_render(new),
-                    source=source, detail=detail,
+                    source=source, detail=detail, changed_by=changed_by,
                 ))
         if rows:
             session.add_all(rows)
@@ -144,6 +149,7 @@ def history_for(db, startup_id, limit: int = 60, field: str = None) -> list:
         "new": r.new_value or None,
         "source": r.source,
         "detail": r.detail,
+        "changed_by": r.changed_by,
         "changed_at": r.changed_at.isoformat() if r.changed_at else None,
     } for r in rows]
 

@@ -7,10 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
-from api.routes import scout, matchmaking, ingestion, sources, reviews, verification, classification, theses, regional, onepager, dedup, usage
+from api.routes import scout, matchmaking, ingestion, sources, reviews, verification, classification, theses, regional, onepager, dedup, usage, trash, activity
 from api import identity
 from database.connection import init_db
-from processing import log_privacy
+from processing import actor, log_privacy
 
 logging.basicConfig(
     level=logging.INFO,
@@ -101,6 +101,9 @@ async def who_and_what(request: Request, call_next):
         return JSONResponse({"detail": "Changes can only be made from HubDrive's own pages"},
                             status_code=403)
     request.state.user = user
+    # Who and why for everything this request changes (the change log, the
+    # trash): copied into the endpoint's context, thread pool included.
+    actor.set_actor(user.name, identity.delete_reason(request))
     response = await call_next(request)
     if request.method not in _SAFE_METHODS:
         await asyncio.to_thread(_record_change, user, request.method, request.url.path,
@@ -132,12 +135,16 @@ app.include_router(regional.router,    prefix="/regional",     tags=["Regional"]
 app.include_router(onepager.router,    prefix="/onepager",     tags=["One-Pager"])
 app.include_router(dedup.router,       prefix="/dedup",        tags=["Deduplication"])
 app.include_router(usage.router,       prefix="/usage",        tags=["Usage"])
+# Who changed what, and the trash every delete goes to (24 Nov 2026).
+app.include_router(trash.router,       prefix="/trash",        tags=["Trash"])
+app.include_router(activity.router,    prefix="/activity",     tags=["Activity"])
 
 
 @app.get("/whoami", tags=["System"])
 def whoami(request: Request):
     """The signed-in person and what they may do — for the dashboard's header."""
     user = identity.current_user(request)
+    # can_delete: remove from the trash for good (everyone may delete INTO it).
     return {"name": user.name, "role": user.role, "via": user.via, "can_delete": user.role == "owner"}
 
 

@@ -421,3 +421,24 @@ mark { background: rgba(211, 232, 91, 0.45); color: inherit; border-radius: 2px;
   border: 1px solid var(--border-2); background: var(--surface-2); color: var(--ink);
 }
 @media (max-width: 900px) { .guide__dl { grid-template-columns: 1fr; gap: 2px; } .guide__dl dd { margin-bottom: 8px; } }
+
+/* ── Reason dialog (router.askReason), Trash, Activity — 24 Nov 2026 ─────── */
+.reason-dialog {
+  width: min(520px, calc(100vw - 32px)); border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink); padding: 18px; box-shadow: var(--shadow);
+}
+.reason-dialog::backdrop { background: rgb(0 0 0 / .45); }
+.reason-dialog__msg { white-space: pre-line; font-size: 13px; line-height: 1.55; color: var(--ink-2); max-height: 40vh; overflow: auto; }
+.reason-dialog .chip { cursor: pointer; font: inherit; font-size: 12px; }
+.reason-dialog .chip:hover, .reason-dialog .chip:focus-visible { border-color: var(--brand-lime); }
+.nav__badge--quiet { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--border); }
+.trash-table__sub { font-size: 12px; margin-top: 3px; max-width: 60ch; }
+.trash-table__reason { max-width: 32ch; }
+.activity__flag { border-left: 3px solid var(--warning); }
+.activity__row { display: grid; grid-template-columns: 52px 1fr; gap: 10px; padding: 8px 6px; border-top: 1px solid var(--border); }
+.activity__row:first-of-type { border-top: 0; }
+.activity__row.is-new { background: color-mix(in srgb, var(--warning) 8%, transparent); border-radius: var(--radius-sm); }
+.activity__time { font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.activity__who { font-weight: 650; font-size: 13px; }
+.activity__what { font-size: 12.5px; margin-top: 3px; line-height: 1.5; overflow-wrap: anywhere; }
+.reason-dialog button[type="submit"]:not(:disabled) { background: var(--danger); border-color: var(--danger); color: #fff; opacity: 1; }

@@ -13,8 +13,9 @@ browser sent — the door marker, and the signed-in person's email.
                          settings.owner_emails, else "member"
   marker, no email     → the door let something through unsigned: refused
 
-Members can read and work with everything; deleting is the owner's
-(require_owner). There are no other roles yet. This module only decides
+Members can read and work with everything, delete included — a delete
+goes to the trash and needs a reason (require_reason); only the owner can
+remove things from the trash for good (require_owner). This module only decides
 who; api/main.py's middleware records what they did (AuditEvent).
 """
 from dataclasses import dataclass
@@ -64,13 +65,38 @@ def current_user(request: Request) -> User:
 
 
 def require_owner(request: Request) -> User:
-    """Route dependency for anything that deletes. Use it on every such route —
-    tests/test_team_access.py fails for a delete route without it."""
+    """Route dependency for what only the owner may do: removing things from
+    the trash for good."""
     user = current_user(request)
     if user.role != "owner":
         raise HTTPException(status_code=403,
-                            detail="Only the HubDrive owner can delete. Ask them to remove it.")
+                            detail="Only the HubDrive owner can remove things for good.")
     return user
+
+
+REASON_HEADER = "X-Delete-Reason"
+MIN_REASON = 3
+
+
+def delete_reason(request: Request) -> Optional[str]:
+    """The reason the dashboard sends with a delete (URL-encoded, so umlauts
+    survive an HTTP header)."""
+    from urllib.parse import unquote
+
+    raw = request.headers.get(REASON_HEADER)
+    return " ".join(unquote(raw).split())[:2000] if raw else None
+
+
+def require_reason(request: Request) -> str:
+    """Route dependency for every delete (24 Nov 2026, owner): anyone may
+    delete — it goes to the trash — but must say why. The reason and the
+    person go into the trash entry (processing/actor.py carries them).
+    tests/test_trash.py fails for a delete route without it."""
+    reason = delete_reason(request) or ""
+    if len(reason) < MIN_REASON:
+        raise HTTPException(status_code=422,
+                            detail="Say why you're deleting this — a short reason is required.")
+    return reason
 
 
 def allowed_hosts() -> list:

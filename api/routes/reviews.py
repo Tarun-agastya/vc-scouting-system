@@ -26,7 +26,7 @@ import logging
 from datetime import datetime
 from typing import Any, List, Optional
 from fastapi import APIRouter, HTTPException, Query, Depends, Request
-from api.identity import require_owner
+from api.identity import require_reason
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -517,9 +517,14 @@ class DuplicateGroupMerge(BaseModel):
 
 
 @router.post("/duplicate-groups/{group_id}/merge")
-def merge_duplicate_group(group_id: str, body: DuplicateGroupMerge, db: Session = Depends(get_db)):
-    """Merge every copy into the oldest record in one step; each merge is undoable."""
+def merge_duplicate_group(group_id: str, body: DuplicateGroupMerge, db: Session = Depends(get_db),
+                          http: Request = None):
+    """Merge every copy into the oldest record in one step; each merge is undoable.
+    Copies listed under `delete` go to the trash — that needs a reason."""
     from processing.duplicate_groups import merge_group
+
+    if body.delete and http is not None:   # None: called in-process, not over HTTP
+        require_reason(http)
 
     try:
         res = merge_group(db, group_id, picks=body.picks, separate=body.separate, delete=body.delete)
@@ -565,7 +570,7 @@ async def bulk_inbox_entries(body: InboxBulk, db: Session = Depends(get_db), htt
     if body.action not in ("approve", "reject", "delete"):
         raise HTTPException(status_code=422, detail="action must be approve, reject or delete")
     if body.action == "delete" and http is not None:   # None: called in-process, not over HTTP
-        require_owner(http)
+        require_reason(http)
     if not body.entries:
         raise HTTPException(status_code=422, detail="nothing selected")
 
@@ -1448,7 +1453,7 @@ async def bulk_resolve_grouped(request: GroupedBulkResolveRequest, db: Session =
     }
 
 
-@router.post("/grouped/{master_id}/delete", dependencies=[Depends(require_owner)])
+@router.post("/grouped/{master_id}/delete", dependencies=[Depends(require_reason)])
 def delete_grouped_startup(master_id: str, block: bool = Query(True), db: Session = Depends(get_db)):
     """
     Delete the startup a grouped Review Inbox entry is about — "this is not a
@@ -1464,7 +1469,7 @@ def delete_grouped_startup(master_id: str, block: bool = Query(True), db: Sessio
     return {"status": "deleted", **done}
 
 
-@router.post("/{review_id}/delete", dependencies=[Depends(require_owner)])
+@router.post("/{review_id}/delete", dependencies=[Depends(require_reason)])
 def delete_review_data(
     review_id: str,
     target: str = Query(..., description='"incoming" | "master" | "both"'),
@@ -1681,7 +1686,7 @@ def rejected_candidates_bulk(request: RejectedBulkRequest, db: Session = Depends
     if request.action not in ("restore", "delete"):
         raise HTTPException(status_code=422, detail="action must be restore or delete")
     if request.action == "delete" and http is not None:   # None: called in-process, not over HTTP
-        require_owner(http)
+        require_reason(http)
     done, failed = [], []
     for cid in request.ids:
         try:

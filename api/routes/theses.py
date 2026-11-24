@@ -1,7 +1,7 @@
 import logging
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Depends
-from api.identity import require_owner
+from api.identity import require_reason
 from pydantic import BaseModel
 
 from config.thesis_loader import get_theses, get_taxonomy, add_thesis, delete_thesis
@@ -61,13 +61,24 @@ def add_thesis_route(request: ThesisRequest):
     return {"status": "ok", "thesis": thesis}
 
 
-@router.delete("/{thesis_id}", dependencies=[Depends(require_owner)])
+@router.delete("/{thesis_id}", dependencies=[Depends(require_reason)])
 def delete_thesis_route(thesis_id: str):
-    """Remove an ad-hoc theme. Stakeholder theses are protected — 400 if attempted."""
+    """Remove an ad-hoc theme — to the trash. Stakeholder theses are protected — 400 if attempted."""
+    from config.thesis_loader import get_thesis
+    from database.connection import SessionLocal
+    from processing import trash
+
+    entry = get_thesis(thesis_id)
     try:
         removed = delete_thesis(thesis_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     if not removed:
         raise HTTPException(status_code=404, detail=f"thesis id '{thesis_id}' not found")
+    db = SessionLocal()
+    try:
+        trash.put(db, "theme", thesis_id, (entry or {}).get("name") or thesis_id, entry or {"id": thesis_id})
+        db.commit()
+    finally:
+        db.close()
     return {"status": "ok", "deleted": thesis_id}

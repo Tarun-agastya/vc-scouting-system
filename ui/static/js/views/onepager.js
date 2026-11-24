@@ -14,7 +14,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { api, fmt, esc } from "../api.js";
-import { toast, confirmAction, poll } from "../router.js";
+import { toast, confirmAction, askReason, poll } from "../router.js";
 import { wireSelection, clearOnEscape } from "../selection.js";
 
 const LANGS = ["de", "en"];
@@ -497,7 +497,7 @@ export default {
                   <td class="dim">${fmt.dateTime(new Date(d.updated_at * 1000).toISOString())}</td>
                   <td class="col-actions" style="white-space:nowrap">
                     <button class="btn btn--ghost btn--sm" data-act="preview" data-slug="${esc(d.slug)}">Preview</button>
-                    <button data-owner-only class="btn btn--ghost btn--sm" data-act="delete" data-slug="${esc(d.slug)}" data-name="${esc(d.name)}"
+                    <button class="btn btn--ghost btn--sm" data-act="delete" data-slug="${esc(d.slug)}" data-name="${esc(d.name)}"
                             title="Delete this one-pager and free its disk space">🗑</button>
                     ${d.versions[FINAL]
                       ? `<button class="btn btn--ghost btn--sm" data-act="pptx" data-slug="${esc(d.slug)}" data-lang="${FINAL}"
@@ -523,7 +523,7 @@ export default {
       const bulk = listCard.querySelector("#op-bulk");
       const n = state.ticked.size;
       bulk.innerHTML = n ? `<strong style="font-size:12px">${n} selected</strong>
-        <button data-owner-only class="btn btn--sm" id="op-delete-sel" title="Delete the selected one-pagers and free their disk space">🗑 Delete selected</button>
+        <button class="btn btn--sm" id="op-delete-sel" title="Delete the selected one-pagers and free their disk space">🗑 Delete selected</button>
         <button class="btn btn--ghost btn--sm" id="op-clear-sel">Clear (Esc)</button>` : "";
       bulk.querySelector("#op-delete-sel")?.addEventListener("click", deleteSelectedOnePagers);
       bulk.querySelector("#op-clear-sel")?.addEventListener("click", () => { state.ticked.clear(); renderList(); });
@@ -569,7 +569,7 @@ export default {
             <span class="row" style="gap:4px">${toggle}</span>
             <span class="grow"></span>
             ${translateBtn}
-            <button data-owner-only class="btn btn--ghost btn--sm" id="op-delete" title="Delete this one-pager and free its disk space">🗑 Delete</button>
+            <button class="btn btn--ghost btn--sm" id="op-delete" title="Delete this one-pager and free its disk space">🗑 Delete</button>
             ${has(cur) ? `
               <a class="btn btn--ghost btn--sm" href="${api.onePagerPreviewUrl(slug, cur)}" target="_blank" rel="noopener">Open in new tab</a>
               <button class="btn btn--ghost btn--sm" data-act="pptx" data-slug="${esc(slug)}" data-lang="${cur}">Download PowerPoint (${LANG_SHORT[cur]})</button>` : ""}
@@ -800,22 +800,25 @@ export default {
 
     /* Several at once: the same delete as the single button, one after the
        other, then ONE refresh. A failure on one doesn't stop the rest. */
+    const ONEPAGER_REASONS = ["Not needed any more", "Duplicate", "Will be made again", "Wrong startup"];
+
     async function deleteSelectedOnePagers() {
       const picked = state.drafts.filter((d) => state.ticked.has(d.slug));
       if (!picked.length) return;
       const names = picked.slice(0, 8).map((d) => d.name).join(", ") + (picked.length > 8 ? ` … and ${picked.length - 8} more` : "");
-      if (!confirmAction(`Delete ${picked.length} one-pager${picked.length === 1 ? "" : "s"}?\n\n${names}\n\n` +
-          `Removes both language versions, the extracted images and any saved deck of each. ` +
-          `This cannot be undone — but each can be created again from its source.`)) return;
-      let freed = 0, ok = 0;
+      const reason = await askReason(`Delete ${picked.length} one-pager${picked.length === 1 ? "" : "s"}?\n\n${names}\n\n` +
+          `Both language versions, the extracted images and any saved deck of each go to the Trash.`,
+          { suggestions: ONEPAGER_REASONS });
+      if (!reason) return;
+      let ok = 0;
       const failed = [];
       for (const d of picked) {
-        try { freed += (await api.deleteOnePager(d.slug)).freed_bytes || 0; ok++; state.ticked.delete(d.slug); }
+        try { await api.deleteOnePager(d.slug, reason); ok++; state.ticked.delete(d.slug); }
         catch (err) { failed.push(`${d.name}: ${err.message}`); }
       }
       const gone = picked.filter((d) => !state.ticked.has(d.slug)).map((d) => d.slug);
       if (gone.includes(state.selected)) { state.selected = null; previewEl.innerHTML = ""; }
-      toast(`Deleted ${ok} one-pager${ok === 1 ? "" : "s"} — freed ${megabytes(freed)}${failed.length ? `; ${failed.length} failed: ${failed[0]}` : ""}`,
+      toast(`Moved ${ok} one-pager${ok === 1 ? "" : "s"} to the Trash${failed.length ? `; ${failed.length} failed: ${failed[0]}` : ""}`,
             failed.length ? "error" : undefined);
       await loadList();
     }
@@ -826,10 +829,12 @@ export default {
       const what = disk
         ? `Frees ${megabytes(disk.bytes)}: both language versions${disk.has_images ? ", the extracted images" : ""}${disk.has_deck ? " and the saved copy of the pitch deck" : ""}.`
         : "Removes both language versions, the extracted images and the saved deck.";
-      if (!confirmAction(`Delete the one-pager for "${name}"?\n\n${what}\nThis cannot be undone — but it can be created again from its source.`)) return;
+      const reason = await askReason(`Delete the one-pager for "${name}"?\n\n${what} It goes to the Trash; the space is freed when the Trash is emptied.`,
+        { suggestions: ONEPAGER_REASONS });
+      if (!reason) return;
       try {
-        const res = await api.deleteOnePager(slug);
-        toast(`Deleted "${name}" — freed ${megabytes(res.freed_bytes)}`);
+        await api.deleteOnePager(slug, reason);
+        toast(`"${name}" moved to the Trash`);
         if (state.selected === slug) { state.selected = null; previewEl.innerHTML = ""; }
         await loadList();
       } catch (err) { toast(err.message, "error"); }

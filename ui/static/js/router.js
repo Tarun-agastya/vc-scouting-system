@@ -107,6 +107,55 @@ export function confirmAction(message) {
   return window.confirm(message);
 }
 
+/* ── Delete: ask why (24 Nov 2026) ────────────────────────────────────────
+   Every delete needs a reason (the API refuses one without it) and goes to
+   the Trash for 30 days. This dialog is the confirmation AND the reason:
+   resolves to the reason typed or picked, or null when cancelled. */
+const REASONS = ["Not a startup", "Duplicate", "Wrong or outdated data", "Not in DACH / out of scope",
+                 "No longer relevant"];
+
+export function askReason(message, { title = "Delete — why?", action = "Move to Trash", suggestions = REASONS } = {}) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement("dialog");
+    dlg.className = "reason-dialog";
+    dlg.innerHTML = `
+      <form method="dialog" class="stack" style="gap:12px">
+        <div class="card__title" style="font-size:15px"></div>
+        <div class="reason-dialog__msg"></div>
+        <div class="row wrap reason-dialog__chips" style="gap:6px"></div>
+        <label class="stack" style="gap:4px">
+          <span class="dim" style="font-size:12px">Reason (required) — saved with your name in the Trash and Activity</span>
+          <input class="input" name="reason" maxlength="300" autocomplete="off" required minlength="3">
+        </label>
+        <div class="dim" style="font-size:12px">It stays in the Trash for 30 days; anyone can restore it from there.</div>
+        <div class="row" style="justify-content:flex-end;gap:8px">
+          <button type="button" class="btn btn--ghost btn--sm" value="cancel">Cancel</button>
+          <button type="submit" class="btn btn--danger btn--sm" value="ok" disabled></button>
+        </div>
+      </form>`;
+    dlg.querySelector(".card__title").textContent = title;
+    dlg.querySelector(".reason-dialog__msg").textContent = message;
+    const input = dlg.querySelector("input");
+    const go = dlg.querySelector('button[type="submit"]');
+    go.textContent = action;
+    const sync = () => { go.disabled = input.value.trim().length < 3; };
+    for (const text of suggestions) {
+      const chip = document.createElement("button");
+      chip.type = "button"; chip.className = "chip"; chip.textContent = text;
+      chip.addEventListener("click", () => { input.value = text; sync(); input.focus(); });
+      dlg.querySelector(".reason-dialog__chips").appendChild(chip);
+    }
+    input.addEventListener("input", sync);
+    let result = null;
+    dlg.querySelector('button[value="cancel"]').addEventListener("click", () => dlg.close());
+    dlg.querySelector("form").addEventListener("submit", () => { result = input.value.trim(); });
+    dlg.addEventListener("close", () => { dlg.remove(); resolve(result && result.length >= 3 ? result : null); });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    input.focus();
+  });
+}
+
 /* ── Poller: interval that pauses when the tab is hidden ──────────────────
    `ms` may be a number OR a function returning one, re-read after every tick.
    That lets a view poll fast only while it has a reason to — the Ingestion

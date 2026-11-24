@@ -2,7 +2,7 @@
    SCOUT — User guide
    The colleague guide (Desktop/HubDrive_Hosting/HubDrive_Colleague_Guide.pdf,
    24 Nov 2026) as a page of its own, so nobody needs the PDF. Static text;
-   the only live parts are who is signed in and whether they may delete,
+   the only live part is who is signed in,
    from /whoami. Keep the two in step when either changes.
    ══════════════════════════════════════════════════════════════════════════ */
 
@@ -16,6 +16,8 @@ const PAGES = [
   ["#/regional", "Regionale Unternehmen", "Established companies around Memmingen, for membership outreach. Separate from the startups."],
   ["#/ingestion", "Ingestion", "What HubDrive is collecting right now, and when it runs next. The full sweep runs Monday and Thursday at 05:00."],
   ["#/sources", "Sources", "The websites and newsletters HubDrive reads."],
+  ["#/activity", "Activity", "Who changed or deleted what, with old and new values and the reason. What others did since you last looked is marked New."],
+  ["#/trash", "Trash", "Everything deleted, for 30 days. Anyone can restore; only the owner can remove something for good."],
 ];
 
 const STARTUP_STEPS = [
@@ -70,7 +72,7 @@ export default {
             <div class="card__title">Good to know</div>
             <ul class="guide__list">
               <li><b>Results are leads, not facts.</b> Check the source before you send anything to a partner.</li>
-              <li><b>Deleting is the owner's job.</b> If something is wrong or not a startup, tell the owner.</li>
+              <li><b>Deleting needs a reason.</b> It goes to the Trash for 30 days, and anyone can restore it from there.</li>
               <li><b>Every change is saved with your name,</b> so others can see who changed what.</li>
               <li><b>Search words are never stored</b> in log files.</li>
             </ul>
@@ -103,7 +105,7 @@ export default {
       if (!box) return;
       box.innerHTML = me.via === "door"
         ? `<span class="chip">Signed in as ${esc(me.name)}</span>
-           <span class="chip">${me.can_delete ? "You can delete" : "Deleting: ask the owner"}</span>`
+           <span class="chip">${me.can_delete ? "Owner" : "Colleague"}</span>`
         : `<span class="chip">On the HubDrive Mac — you are the owner</span>`;
     }).catch(() => {});
   },

@@ -333,6 +333,9 @@ class FieldChange(Base):
     source = Column(String(40), index=True)
     detail = Column(Text, nullable=True)        # source url, review id, run id
 
+    # The person who made it (their sign-in email, "owner" at the Mac); empty
+    # for HubDrive's own changes (processing/actor.py, 24 Nov 2026).
+    changed_by = Column(String(254), nullable=True, index=True)
     changed_at = Column(DateTime, default=datetime.utcnow, index=True)
 
 
@@ -819,3 +822,47 @@ class AuditEvent(Base):
     method = Column(String(8))
     path = Column(String(500))
     status = Column(Integer)
+
+
+class TrashItem(Base):
+    """
+    Everything deleted in HubDrive, for 30 days (24 Nov 2026, owner).
+
+    Deleting used to be permanent (with a JSON copy in backups/deletions/
+    that only a developer could restore). Now a delete — by anyone signed in —
+    moves the thing here with who deleted it and the reason they had to give;
+    anyone can restore it, only the owner can remove it for good, and the
+    nightly job empties items older than 30 days (processing/trash.py).
+
+    kind: startup | regional_company | one_pager | web_source | rss_feed | theme.
+    data: the deleted row or config entry, as JSON, enough to put it back;
+    cleared when the item is purged (the row stays as the record of who
+    deleted what). extra: what else the delete did, so a restore can undo it
+    (a block-list entry; where a one-pager's files were moved).
+    """
+    __tablename__ = "trash_items"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    kind = Column(String(30), index=True)
+    item_id = Column(String(255), index=True)
+    name = Column(String(500))
+    data = Column(JSON, nullable=True)
+    extra = Column(JSON, nullable=True)
+    status = Column(String(12), default="trashed", index=True)   # trashed | restored | purged
+    deleted_by = Column(String(254))
+    reason = Column(Text)
+    deleted_at = Column(DateTime, default=datetime.utcnow, index=True)
+    expires_at = Column(DateTime, index=True)
+    restored_by = Column(String(254), nullable=True)
+    restored_at = Column(DateTime, nullable=True)
+    purged_by = Column(String(254), nullable=True)
+    purged_at = Column(DateTime, nullable=True)
+
+
+class ActivitySeen(Base):
+    """When each person last opened the Activity page — what its "new" flag
+    and the sidebar badge count from (api/routes/activity.py)."""
+    __tablename__ = "activity_seen"
+
+    user_name = Column(String(254), primary_key=True)
+    seen_at = Column(DateTime, default=datetime.utcnow)

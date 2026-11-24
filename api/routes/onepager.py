@@ -38,7 +38,7 @@ from typing import Dict, List, Optional
 
 import yaml
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, Depends
-from api.identity import require_owner
+from api.identity import require_reason
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
@@ -785,25 +785,42 @@ def one_pager_disk(slug: str):
             "has_deck": bool(f["decks"]), "has_images": f["assets"] is not None}
 
 
-@router.delete("/{slug}", dependencies=[Depends(require_owner)])
+@router.delete("/{slug}", dependencies=[Depends(require_reason)])
 def delete_one_pager(slug: str):
     """
-    Permanently delete a one-pager: both language files, the images extracted
-    from its deck or website, and the kept copy of the deck — to free the space.
-    The source (a database record, a website, a deck you still have) is not
-    touched, so it can simply be created again. Never deletes outside data/.
+    Delete a one-pager: both language files, the images extracted from its
+    deck or website, and the kept copy of the deck. They move to the trash
+    (backups/trash/one_pager/<id>/) for 30 days, restorable; the disk space
+    is freed when the trash is emptied. The source (a database record, a
+    website, a deck you still have) is not touched. Never touches anything
+    outside data/.
     """
+    from database.connection import SessionLocal
+    from processing import trash
+
     _safe_yaml(slug, _FINAL_LANG)                    # 404 if there is no such one-pager
     f = _slug_files(slug)
     freed = _size(f["yaml"] + f["decks"], f["assets"])
-    for p in f["yaml"] + f["decks"]:
-        p.unlink(missing_ok=True)
+    files = [p for p in f["yaml"] + f["decks"] if p.is_file()]
     if f["assets"] is not None:
         root = (_DATA_DIR / "assets").resolve()
         if root in f["assets"].resolve().parents:    # belt and braces: stay inside data/assets/
-            shutil.rmtree(f["assets"], ignore_errors=True)
-    logger.info(f"[OnePager] deleted '{slug}' ({freed} bytes freed)")
-    return {"status": "deleted", "slug": slug, "freed_bytes": freed}
+            files += [p for p in f["assets"].rglob("*") if p.is_file()]
+    db = SessionLocal()
+    try:
+        item = trash.put(db, "one_pager", slug, slug, {"files": []}, extra={"base": str(_DATA_DIR)})
+        db.flush()
+        trash_id = str(item.id)
+        moved = trash.move_files_in(trash_id, files, _DATA_DIR)
+        item.data = {"files": moved}
+        db.commit()
+    finally:
+        db.close()
+    if f["assets"] is not None and f["assets"].is_dir() and not any(f["assets"].rglob("*")):
+        shutil.rmtree(f["assets"], ignore_errors=True)   # the now-empty folder
+    logger.info(f"[OnePager] deleted '{slug}' to the trash ({len(moved)} files, {freed} bytes)")
+    return {"status": "deleted", "slug": slug, "freed_bytes": 0, "in_trash_bytes": freed,
+            "trash_id": trash_id}
 
 
 @router.get("/{slug}/preview", response_class=HTMLResponse)

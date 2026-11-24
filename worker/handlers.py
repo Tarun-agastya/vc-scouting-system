@@ -206,6 +206,9 @@ async def nightly_backup(p, job):
         try:
             out = {"snapshots_pruned": prune_snapshots(db, days=90),
                    "changes_pruned": prune_changes(db, keep_per_record=100, older_than_days=365)}
+            # The trash keeps things 30 days (processing/trash.py).
+            from processing.trash import purge_expired
+            out["trash_purged"] = purge_expired(db)
             # Who-did-what records (api/main.py) are kept two years.
             out["audit_pruned"] = db.query(AuditEvent).filter(
                 AuditEvent.at < datetime.utcnow() - timedelta(days=730)).delete(synchronize_session=False)

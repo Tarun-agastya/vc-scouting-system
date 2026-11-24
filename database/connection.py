@@ -57,6 +57,7 @@ def get_db():
 _LATE_COLUMNS = [
     ("suppressed_matches", "expires_at", "TIMESTAMP"),
     ("decision_audits", "source", "VARCHAR(12) DEFAULT 'live'"),
+    ("field_changes", "changed_by", "VARCHAR(254)"),
 ]
 
 

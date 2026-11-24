@@ -89,28 +89,33 @@ def test_a_missing_record_is_reported_not_raised(db):
 # ── one-pager delete ──────────────────────────────────────────────────────────
 
 def test_deleting_a_one_pager_removes_only_its_own_files(tmp_path, monkeypatch):
+    """It goes to the trash (24 Nov 2026): its files leave data/, the space is
+    freed when the trash is emptied, and a neighbour with a similar name stays."""
     from api.routes import onepager as route
+    from processing import trash
 
     data = tmp_path / "data"
     (data / "decks").mkdir(parents=True)
-    (data / "assets" / "acme").mkdir(parents=True)
-    (data / "assets" / "acme_two").mkdir(parents=True)
-    for name in ("acme.de.yaml", "acme.en.yaml", "acme_two.de.yaml", "acme_two.en.yaml"):
+    (data / "assets" / "pytest_acme").mkdir(parents=True)
+    (data / "assets" / "pytest_acme_two").mkdir(parents=True)
+    for name in ("pytest_acme.de.yaml", "pytest_acme.en.yaml", "pytest_acme_two.de.yaml", "pytest_acme_two.en.yaml"):
         (data / name).write_text("name: x\n")
-    (data / "assets" / "acme" / "logo.png").write_bytes(b"x" * 2000)
-    (data / "assets" / "acme_two" / "logo.png").write_bytes(b"y" * 10)
-    (data / "decks" / "acme.pdf").write_bytes(b"d" * 5000)
-    (data / "decks" / "acme_two.pdf").write_bytes(b"d")
+    (data / "assets" / "pytest_acme" / "logo.png").write_bytes(b"x" * 2000)
+    (data / "assets" / "pytest_acme_two" / "logo.png").write_bytes(b"y" * 10)
+    (data / "decks" / "pytest_acme.pdf").write_bytes(b"d" * 5000)
+    (data / "decks" / "pytest_acme_two.pdf").write_bytes(b"d")
     monkeypatch.setattr(route, "_DATA_DIR", data)
     monkeypatch.setattr(route, "_DECKS_DIR", data / "decks")
+    monkeypatch.setattr(trash, "FILES_DIR", tmp_path / "trash")
 
-    disk = _run(route.one_pager_disk("acme"))
+    disk = _run(route.one_pager_disk("pytest_acme"))
     assert disk["bytes"] >= 7000 and disk["has_deck"] and disk["has_images"]
-    res = _run(route.delete_one_pager("acme"))
-    assert res["freed_bytes"] >= 7000
+    res = _run(route.delete_one_pager("pytest_acme"))
+    assert res["in_trash_bytes"] >= 7000
     left = sorted(p.name for p in data.rglob("*") if p.is_file())
-    assert left == ["acme_two.de.yaml", "acme_two.en.yaml", "acme_two.pdf", "logo.png"], \
+    assert left == ["logo.png", "pytest_acme_two.de.yaml", "pytest_acme_two.en.yaml", "pytest_acme_two.pdf"], \
         "a one-pager whose name merely starts with the same letters must survive"
+    assert sum(1 for _ in (tmp_path / "trash").rglob("*.pdf")) == 1, "its files wait in the trash"
 
 
 def test_deleting_an_unknown_or_hostile_slug_does_nothing(tmp_path, monkeypatch):

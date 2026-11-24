@@ -341,7 +341,9 @@ def move_out(db, startup_id: str, *, reasons: Optional[list] = None, kind: Optio
     cid = record_rejection(db, {**data, "_source_excerpt": row.source_excerpt}, result,
                            source=row.source, source_url=row.source_url,
                            source_name=first.get("source_name"))
-    exclusions.remove_startup(db, startup_id, block=False, reason=f"Not a startup ({by}) — kept under Rejected")
+    # Not to the trash: "Kept out" is where it can be restored from.
+    exclusions.remove_startup(db, startup_id, block=False, reason=f"Not a startup ({by}) — kept under Rejected",
+                              to_trash=False)
     return cid
 
 

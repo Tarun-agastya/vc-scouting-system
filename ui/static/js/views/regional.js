@@ -18,7 +18,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { api, fmt, esc } from "../api.js";
-import { toast, poll, confirmAction } from "../router.js";
+import { toast, poll, confirmAction, askReason } from "../router.js";
 import { wireSelection, clearOnEscape, nameList } from "../selection.js";
 
 const TIER_CHIP = {
@@ -313,7 +313,7 @@ export default {
           </select>
           <span style="width:1px;height:20px;background:var(--border)"></span>
           <button class="btn btn--sm" id="rcb-export">⬇ Auswahl exportieren</button>
-          <button data-owner-only class="btn btn--danger btn--sm" id="rcb-delete">🗑 Auswahl löschen</button>
+          <button class="btn btn--danger btn--sm" id="rcb-delete">🗑 Auswahl löschen</button>
           <span class="grow"></span>
           <button class="btn btn--ghost btn--sm" id="rcb-clear">Auswahl aufheben (Esc)</button>
         </div>`;
@@ -338,10 +338,12 @@ export default {
       });
       box.querySelector("#rcb-delete").addEventListener("click", async () => {
         const names = ids().map((i) => state.pickedNames.get(i)).filter(Boolean);
-        if (!confirmAction(`${n} Unternehmen löschen?\n\n${nameList(names)}\n\nEine Kopie wird in backups/deletions gespeichert. Ein späterer Suchlauf kann sie wieder finden.`)) return;
+        const reason = await askReason(`${n} Unternehmen löschen?\n\n${nameList(names)}\n\nSie kommen in den Papierkorb (Trash) und können dort 30 Tage lang wiederhergestellt werden. Ein späterer Suchlauf kann sie wieder finden.`,
+          { title: "Löschen — warum?", action: "In den Papierkorb" });
+        if (!reason) return;
         try {
-          const res = await api.regionalBulkDelete(ids());
-          toast(`${res.deleted} Unternehmen gelöscht`);
+          const res = await api.regionalBulkDelete(ids(), reason);
+          toast(`${res.deleted} Unternehmen in den Papierkorb verschoben`);
           state.picked.clear();
           await Promise.all([load(), loadKpis()]);
         } catch (err) { toast(`Löschen fehlgeschlagen: ${err.message}`, "error"); }
