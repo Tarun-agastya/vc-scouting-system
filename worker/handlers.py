@@ -79,7 +79,10 @@ async def recheck_selected(p, job):
 
 
 async def web_verify_selected(p, job):
-    await _controller().run_web_verify_selected(p["ids"])
+    # The counts become the job's result: Browse's "Verify now" reads them to
+    # tell "nothing found on the web" from "the AI was unavailable".
+    rec = await _controller().run_web_verify_selected(p["ids"])
+    return {"status": rec.status, "error": rec.error, "run_id": rec.run_id, **(rec.metrics or {})}
 
 
 async def reclassify(p, job):

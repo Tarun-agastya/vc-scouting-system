@@ -18,6 +18,12 @@ from processing.web_verifier import apply_verdict
 
 # ── apply_verdict: real Startup row, real DuplicateReview table ────────────
 
+# The page every finding below cites. apply_verdict drops a finding whose
+# source isn't among the pages the model was shown (24 Nov 2026), so the
+# tests pass that page as the evidence.
+EVIDENCE = [{"title": "Source", "url": "https://source.example/x", "snippet": "about the company"}]
+
+
 def _verdict(*findings):
     return {"identity_match": True, "summary": "test verdict",
             "findings": [{"field": f, "verdict": "contradicted", "correct_value": v,
@@ -33,7 +39,7 @@ def test_pure_fill_is_applied_directly_with_no_review(make, db):
     rid, _ = make("Fillonly", city=None, country=None)
     record = db.query(Startup).filter(Startup.id == rid).first()
 
-    outcome = apply_verdict(db, record, results=[], verdict=_verdict(
+    outcome = apply_verdict(db, record, results=EVIDENCE, verdict=_verdict(
         ("city", "Munich"), ("country", "Germany")))
 
     assert outcome == "auto_filled"
@@ -56,7 +62,7 @@ def test_real_conflict_still_creates_a_review_for_only_that_field(make, db):
     rid, _ = make("Conflictonly", funding_stage="Seed")
     record = db.query(Startup).filter(Startup.id == rid).first()
 
-    outcome = apply_verdict(db, record, results=[], verdict=_verdict(
+    outcome = apply_verdict(db, record, results=EVIDENCE, verdict=_verdict(
         ("funding_stage", "Series A")))
 
     assert outcome == "staged"
@@ -77,7 +83,7 @@ def test_mixed_fill_and_conflict_applies_the_fill_and_stages_only_the_conflict(m
     rid, _ = make("Mixed", city=None, funding_stage="Seed")
     record = db.query(Startup).filter(Startup.id == rid).first()
 
-    outcome = apply_verdict(db, record, results=[], verdict=_verdict(
+    outcome = apply_verdict(db, record, results=EVIDENCE, verdict=_verdict(
         ("city", "Berlin"), ("funding_stage", "Series A")))
 
     assert outcome == "staged"
@@ -100,7 +106,7 @@ def test_no_findings_at_all_is_unaffected_by_this_change(make, db):
     rid, _ = make("Clean")
     record = db.query(Startup).filter(Startup.id == rid).first()
 
-    outcome = apply_verdict(db, record, results=[],
+    outcome = apply_verdict(db, record, results=EVIDENCE,
                             verdict={"identity_match": True, "summary": "all good", "findings": []})
 
     assert outcome == "verified"
@@ -120,7 +126,7 @@ def test_richer_description_auto_applies_even_over_a_populated_value(make, db):
     richer = ("Entwickelt und produziert leichte, flexible und transparente "
              "organische Photovoltaik-Filme, die in verschiedene Baustoffe "
              "integriert werden können.")
-    outcome = apply_verdict(db, record, results=[], verdict=_verdict(
+    outcome = apply_verdict(db, record, results=EVIDENCE, verdict=_verdict(
         ("description", richer)))
 
     assert outcome == "auto_filled"
@@ -141,7 +147,7 @@ def test_vaguer_description_is_rejected_not_applied(make, db):
     rid, _ = make("Vaguer", description=detailed)
     record = db.query(Startup).filter(Startup.id == rid).first()
 
-    outcome = apply_verdict(db, record, results=[], verdict=_verdict(
+    outcome = apply_verdict(db, record, results=EVIDENCE, verdict=_verdict(
         ("description", "Preserves valuable corporate knowledge.")))
 
     assert outcome == "verified"  # no findings survived build_proposal's filter

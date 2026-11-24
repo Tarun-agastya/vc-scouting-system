@@ -142,7 +142,9 @@ export const api = {
    * well past the 30s default. Returns proposed changes for an inline
    * confirm; never writes anything itself (see api.editStartup to apply).
    */
-  webVerifyStartup: (id) => post(`/scout/startup/${id}/web-verify`, null, { timeout: 320000 }),
+  // Queues the check in the worker and returns at once; poll webVerifyStatus.
+  webVerifyStartup: (id) => post(`/scout/startup/${id}/web-verify`),
+  webVerifyStatus: (id) => get(`/scout/startup/${id}/web-verify`),
   /** Phase P-4: similar-startup table + AI "which is stronger to suggest" verdict. Same extended timeout as web-verify — one LLM call, 100-300s. */
   compareStartup: (id, limit = 5) => post(`/scout/startup/${id}/compare?limit=${limit}`, null, { timeout: 320000 }),
 

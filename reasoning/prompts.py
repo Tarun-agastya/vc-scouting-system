@@ -395,6 +395,25 @@ stored field:
   not a profile page on someone else's platform), report it as a finding
   even though the stored value was empty. If no result reveals the
   company's own domain, leave it alone like any other unmentioned field.
+- EVERY other field shown as EMPTY is the same invitation: city,
+  country, address, founded_year, employee_count, funding_stage,
+  sub_industry, contact_info, linkedin. If a genuinely-matching result
+  states it plainly, report it as a finding. Results marked THE COMPANY'S
+  OWN WEBSITE are the best evidence there is: an Impressum/imprint page
+  states the registered address, city and a contact address; an about
+  page often states the founding year and team size. Report only what a
+  result actually says — an empty field you cannot fill from the results
+  stays empty.
+    - address: street and number, postcode and city, as one line. When an
+      Impressum gives both a business address (Geschäftsadresse,
+      Bürostandort) and a registered one (Registeranschrift, c/o …), use
+      the business address — and city must then be that same place.
+    - contact_info: the company's general email (info@, hello@, contact@…)
+      or main phone as written on its own site — never a person's own
+      address.
+    - linkedin: the company page URL only (linkedin.com/company/…), never
+      a person's profile or a post.
+    - sub_industry: a short phrase (2-5 words) for its niche.
 - short_description and description are ALSO commonly stored empty, for
   the same reason: many records come from portfolio/logo-grid pages that
   list only a company name and nothing else. Treat them like website —

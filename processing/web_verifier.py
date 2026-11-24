@@ -35,6 +35,7 @@ plain network I/O, not mutex-bound.
 """
 import asyncio
 import logging
+import re
 from datetime import datetime
 from urllib.parse import urlparse
 
@@ -66,7 +67,7 @@ logger = logging.getLogger(__name__)
 _CHECK_FIELDS = [
     "short_description", "description", "sub_industry",
     "country", "city", "address", "funding_stage",
-    "founded_year", "employee_count", "contact_info", "website",
+    "founded_year", "employee_count", "contact_info", "website", "linkedin",
 ]
 
 # Free-text fields resolved deterministically via field_policy.better_freetext
@@ -152,16 +153,131 @@ def _format_search_results(results: list) -> str:
         return "(no results found)"
     lines = []
     for r in results:
-        lines.append(f"- {r['title']}\n  URL: {r['url']}\n  \"{r['snippet']}\"")
+        own = " (THE COMPANY'S OWN WEBSITE)" if r.get("own_site") else ""
+        lines.append(f"- {r['title']}{own}\n  URL: {r['url']}\n  \"{r['snippet']}\"")
     return "\n".join(lines)
+
+
+# ── Evidence (24 Nov 2026) ───────────────────────────────────────────────────
+# The check used to see five search snippets from one query and nothing
+# else, so it could rarely fill more than a website (Willidrop: website
+# only). It now also reads the company's own site — its homepage plus its
+# Impressum/imprint, which in DACH states the registered address, city and
+# a contact address by law — and, when the first search shows no own site,
+# runs one more search on the bare name. Sizes are capped so the prompt
+# still fits the model's 8,192-token context with room for the answer.
+_SNIPPET_CHARS = 500
+_SITE_CHARS = 1500
+_MAX_RESULTS = 8
+# Where sites keep their Impressum and their About page. Links found on the
+# homepage come first; these are the usual addresses when it has none
+# (willidrop.com renders its menu in JavaScript; its Impressum is
+# /legal-notice).
+_IMPRINT_PATHS = ("impressum", "imprint", "legal-notice", "legal", "de/impressum", "en/imprint")
+_ABOUT_PATHS = ("about", "about-us", "ueber-uns", "team")
+_IMPRINT_LINK = re.compile(r"impress|imprint|legal", re.I)
+_ABOUT_LINK = re.compile(r"about|ueber-uns|%C3%BCber|über|team", re.I)
+
+
+def _homepage(url: str) -> str:
+    u = urlparse(url if "://" in url else f"https://{url}")
+    return f"{u.scheme or 'https'}://{u.netloc}"
+
+
+def _own_site(record, results: list):
+    """The company's own homepage: the stored website if it is one, else a
+    search result on a domain that spells the company's name."""
+    from processing.legitimacy import website_matches_name
+
+    if record.website and _is_official_website(record.website):
+        return _homepage(record.website)
+    for r in results:
+        url = r.get("url") or ""
+        if _is_official_website(url) and website_matches_name(record.name, url):
+            return _homepage(url)
+    return None
+
+
+_CF_EMAIL = re.compile(r'<(a|span)[^>]*data-cfemail="([0-9a-fA-F]+)"[^>]*>.*?</\1>', re.S)
+
+
+def _decode_cf_emails(html: str) -> str:
+    """Cloudflare hides email addresses on many Impressum pages
+    ("[email protected]"); the real address is XOR-encoded in data-cfemail."""
+    def decode(m):
+        h = m.group(2)
+        try:
+            key = int(h[:2], 16)
+            return "".join(chr(int(h[i:i + 2], 16) ^ key) for i in range(2, len(h), 2))
+        except ValueError:
+            return m.group(0)
+    return _CF_EMAIL.sub(decode, html)
+
+
+def _fetch(url: str):
+    """(html, readable text) of one page, or (None, None). Short timeout: this
+    is evidence, not a crawl — a slow site just means the snippets have to do."""
+    import httpx
+    import trafilatura
+
+    try:
+        r = httpx.get(url, timeout=10, follow_redirects=True,
+                      headers={"User-Agent": "Mozilla/5.0 (HubDrive startup check)"})
+        if r.status_code != 200 or "html" not in r.headers.get("content-type", ""):
+            return None, None
+        text = trafilatura.extract(_decode_cf_emails(r.text), include_comments=False,
+                                   include_tables=True)
+    except Exception as exc:
+        logger.debug(f"[WebVerifier] could not read {url}: {type(exc).__name__}")
+        return None, None
+    text = " ".join((text or "").split())
+    return r.text, (text[:_SITE_CHARS] if len(text) >= 80 else None)
+
+
+def _site_evidence(home: str) -> list:
+    """Homepage, the Impressum and the About page — whichever have text."""
+    from urllib.parse import urljoin
+
+    pages = []
+    html, text = _fetch(home)
+    if text:
+        pages.append({"title": "Homepage", "url": home, "snippet": text, "own_site": True})
+    links = []
+    for href in re.findall(r'href=["\']([^"\'#?]+)', html or ""):
+        url = urljoin(home + "/", href)
+        if urlparse(url).netloc == urlparse(home).netloc and url not in links:
+            links.append(url)
+    for title, pattern, paths in (("Impressum", _IMPRINT_LINK, _IMPRINT_PATHS),
+                                  ("About", _ABOUT_LINK, _ABOUT_PATHS)):
+        tried = set()
+        for url in [u for u in links if pattern.search(u)] + [f"{home}/{p}" for p in paths]:
+            if url.rstrip("/") in tried:
+                continue
+            tried.add(url.rstrip("/"))
+            _, text = _fetch(url)
+            if text:
+                pages.append({"title": title, "url": url, "snippet": text, "own_site": True})
+                break
+    return pages
+
+
+def _dedupe(results: list) -> list:
+    seen, out = set(), []
+    for r in results:
+        key = (r.get("url") or "").rstrip("/").lower()
+        if key and key not in seen:
+            seen.add(key)
+            out.append({**r, "snippet": (r.get("snippet") or "")[:_SNIPPET_CHARS]})
+    return out
 
 
 def _build_verification_prompt(record, results: list) -> str:
     from reasoning.prompts import WEB_VERIFICATION_PROMPT
 
-    field_lines = "\n".join(
-        f"  - {f}: {getattr(record, f, None)!r}" for f in _CHECK_FIELDS
-    )
+    def shown(v):
+        return "EMPTY" if v is None or v == "" else repr(v)
+
+    field_lines = "\n".join(f"  - {f}: {shown(getattr(record, f, None))}" for f in _CHECK_FIELDS)
     context = record.city or record.country or "location unknown"
     return WEB_VERIFICATION_PROMPT.format(
         name=record.name,
@@ -172,16 +288,75 @@ def _build_verification_prompt(record, results: list) -> str:
 
 
 def _search_record(record) -> list:
-    """Synchronous — dispatched via run_in_executor by the caller."""
+    """Synchronous — dispatched via run_in_executor by the caller.
+    Search results, then the company's own pages first (see "Evidence")."""
     from ingestion.web_search import search
-    return search(_build_search_query(record), max_results=5)
+
+    results = _dedupe(search(_build_search_query(record), max_results=5))
+    home = _own_site(record, results)
+    if home is None:
+        results = _dedupe(results + search(f'"{record.name}"', max_results=5))[:_MAX_RESULTS]
+        home = _own_site(record, results)
+    if home is None:
+        return results
+    own = _site_evidence(home)
+    own_urls = {p["url"].rstrip("/").lower() for p in own}
+    others = [r for r in results if r["url"].rstrip("/").lower() not in own_urls]
+    return own + others[:_MAX_RESULTS - len(own)]
+
+
+# Read straight off the Impressum, not by the model (24 Nov 2026): on
+# Willidrop's page the model left address and contact empty three runs in a
+# row although both are printed there. An Impressum writes them in a fixed
+# shape — "Street 12, 12345 City" and a general mailbox — so a pattern finds
+# them reliably, and nothing is invented. Used only for EMPTY fields.
+_ADDRESS = re.compile(
+    r"(?P<street>[A-ZÄÖÜ][\w.\-äöüß]+(?:\s[\w.\-äöüß]+){0,3}\s\d{1,4}[a-z]?(?:\s?[-–]\s?\d{1,4}[a-z]?)?)"
+    r",?\s+(?:[A-Z]{1,2}-)?(?P<postcode>\d{4,5})\s+"
+    r"(?P<city>[A-ZÄÖÜ][a-zäöüß]+(?:[ -](?:am|an|im|ob|bei|a\.\s?d\.|in)[ -][A-ZÄÖÜ][a-zäöüß]+|-[A-ZÄÖÜ][a-zäöüß]+)?)")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_ROLE_MAILBOXES = {"info", "support", "hello", "hallo", "contact", "kontakt", "office", "mail",
+                   "team", "sales", "service", "post", "welcome"}
+
+
+def _imprint_findings(record, results: list) -> list:
+    page = next((r for r in results if r.get("own_site") and r.get("title") == "Impressum"), None)
+    if page is None:
+        return []
+    text, found = page["snippet"], []
+    if not record.address:
+        m = _ADDRESS.search(text)
+        if m:
+            # "c/o X GmbH Hanauer Landstr. 204" — the legal form ends the
+            # company name, the street starts after it.
+            street = re.sub(r"^.*\b(?:GmbH|AG|UG|KG|SE|mbH|e\.V\.|Ltd\.?|S\.A\.)\s+", "", m["street"])
+            found.append({"field": "address", "verdict": "contradicted", "source_url": page["url"],
+                          "correct_value": f"{street}, {m['postcode']} {m['city']}"})
+            if (record.city or "").strip().lower() != m["city"].lower():
+                found.append({"field": "city", "verdict": "contradicted", "source_url": page["url"],
+                              "correct_value": m["city"]})
+    if not record.contact_info:
+        host = urlparse(page["url"]).netloc.lower()
+        host = host[4:] if host.startswith("www.") else host
+        for email in _EMAIL.findall(text):
+            local, dom = email.lower().rstrip(".").split("@", 1)
+            if (dom == host or dom.endswith("." + host)) and local in _ROLE_MAILBOXES:
+                found.append({"field": "contact_info", "verdict": "contradicted",
+                              "source_url": page["url"], "correct_value": email.rstrip(".")})
+                break
+    return found
 
 
 def _verify_record(record, results: list) -> dict:
     """Synchronous — dispatched via run_in_executor by the caller."""
     from reasoning.qwen_client import qwen_client
     prompt = _build_verification_prompt(record, results)
-    return qwen_client.web_verify_record(prompt)
+    verdict = qwen_client.web_verify_record(prompt)
+    if verdict.get("identity_match", True):
+        have = {_normalize_field(f.get("field")) for f in verdict.get("findings") or []}
+        extra = [f for f in _imprint_findings(record, results) if f["field"] not in have]
+        verdict["findings"] = list(verdict.get("findings") or []) + extra
+    return verdict
 
 
 def _normalize_field(field: str) -> str:
@@ -189,7 +364,21 @@ def _normalize_field(field: str) -> str:
     return _FIELD_ALIASES.get(f, f)
 
 
-def build_proposal(record, verdict: dict) -> dict:
+def _grounded(attr: str, new_val, source_url, results) -> bool:
+    """With the evidence at hand: the finding must cite a page the model was
+    actually shown (it has invented URLs before — the 11 Aug regional-enrich
+    incident), and a founding year must be written on that page."""
+    by_url = {(r.get("url") or "").rstrip("/").lower(): r for r in results}
+    cited = by_url.get((source_url or "").rstrip("/").lower())
+    if cited is None:
+        return False
+    if attr == "founded_year":
+        page = f"{cited.get('title', '')} {cited.get('snippet', '')}"
+        return str(new_val).strip()[:4] in page
+    return True
+
+
+def build_proposal(record, verdict: dict, results=None) -> dict:
     """
     Turn a verdict's raw `findings` into the same {field: {old, new,
     source_url}} shape apply_verdict stages — the field-name normalization,
@@ -199,6 +388,10 @@ def build_proposal(record, verdict: dict) -> dict:
     changes before anything is written, using the exact same rules
     apply_verdict's batch path uses — one place decides what a finding is
     allowed to become, not two.
+
+    `results`: the evidence the verdict was made from. When given, a finding
+    that cites anything else, or a founding year its page doesn't state, is
+    dropped (_grounded).
 
     Returns {field: {old, new, source_url}}, empty if nothing survives.
     """
@@ -232,6 +425,12 @@ def build_proposal(record, verdict: dict) -> dict:
                 f"[WebVerifier] Rejected non-official website proposal for "
                 f"'{record.name}': {new_val!r} (aggregator/social/news domain)"
             )
+            continue
+        if attr == "linkedin" and not re.match(r"https?://([a-z]{2,3}\.)?linkedin\.com/company/", str(new_val)):
+            continue  # a person's profile or a post is not the company's page
+        if results is not None and not _grounded(attr, new_val, f.get("source_url"), results):
+            logger.info(f"[WebVerifier] Dropped ungrounded {attr} for '{record.name}' "
+                        f"(cited a page it wasn't shown, or the page doesn't say it)")
             continue
         proposed[attr] = {"old": old_val, "new": new_val, "source_url": f.get("source_url")}
     return proposed
@@ -301,7 +500,7 @@ def apply_verdict(db, record, results: list, verdict: dict, run_id=None) -> str:
         db.commit()
         return "verified"
 
-    proposed = build_proposal(record, verdict)
+    proposed = build_proposal(record, verdict, results)
     for attr in proposed:
         proposed[attr]["incoming_source"] = "web_verification"
         proposed[attr]["incoming_extracted_at"] = datetime.utcnow().isoformat()

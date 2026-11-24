@@ -141,6 +141,58 @@ function attachRowTooltip(wrap) {
    to read the profile. An empty history is stated plainly rather than hidden,
    because "nothing has changed" and "we weren't recording yet" look identical
    in an empty list and mean different things. */
+/* ── "Verify now" runs in the worker ─────────────────────────────────────────
+   POST /scout/startup/{id}/web-verify only queues the check. This module
+   stays loaded while the person moves between pages, so the watch below
+   keeps polling and says when a check is done, wherever they are — leaving
+   Browse no longer loses it (24 Nov 2026). */
+const _webChecks = new Map();   // startup id -> name
+let _webCheckTimer = null;
+
+const isRunning = (job) => job && (job.status === "queued" || job.status === "running");
+
+/** Did the finished job write this result, or is the result older? */
+function freshResult(st) {
+  const r = st.result, job = st.job;
+  if (!r) return null;
+  if (!job || !job.started_at || !r.checked_at) return r;
+  return new Date(r.checked_at) >= new Date(job.started_at) ? r : null;
+}
+
+function webCheckLine(name, st) {
+  const job = st.job, r = freshResult(st);
+  if (job?.status === "failed") return `${name}: the web check failed — ${job.error || "see the Ingestion page"}`;
+  if (job?.status === "cancelled") return `${name}: the web check was stopped`;
+  if (!r) {
+    return (job?.result?.errors || 0) > 0
+      ? `${name}: the web check couldn't finish (the AI was unavailable) — try again later`
+      : `${name}: the web search found nothing about this company`;
+  }
+  if (r.identity_match === false) return `${name}: the web check couldn't confirm this is the right company`;
+  const filled = Object.keys(r.filled || {}), waiting = Object.keys(r.waiting || {});
+  const parts = [];
+  if (filled.length) parts.push(`filled ${filled.map((f) => f.replace(/_/g, " ")).join(", ")}`);
+  if (waiting.length) parts.push(`${waiting.length} change${waiting.length === 1 ? "" : "s"} waiting in the Review Inbox`);
+  return `${name}: web check done — ${parts.length ? parts.join("; ") : "nothing new"}`;
+}
+
+function watchWebCheck(id, name) {
+  _webChecks.set(id, name);
+  if (_webCheckTimer) return;
+  _webCheckTimer = setInterval(async () => {
+    for (const [sid, sname] of [..._webChecks]) {
+      let st;
+      try { st = await api.webVerifyStatus(sid); } catch { continue; }
+      if (isRunning(st.job)) continue;
+      _webChecks.delete(sid);
+      toast(webCheckLine(sname, st), st.job?.status === "failed" ? "error" : "ok",
+            () => navigate(`#/browse?q=${encodeURIComponent(sname)}`));
+      document.dispatchEvent(new CustomEvent("webcheck:done", { detail: { id: sid, status: st } }));
+    }
+    if (!_webChecks.size) { clearInterval(_webCheckTimer); _webCheckTimer = null; }
+  }, 5000);
+}
+
 const CHANGE_SOURCE_LABEL = {
   crawl: "crawl", newsletter: "newsletter", rss: "RSS", review: "approved review",
   merge: "merge", undo: "undo", manual: "manual edit", web_verify: "web check",
@@ -979,73 +1031,44 @@ export default {
       }));
     }
 
-    /**
-     * Phase P-3: render the proposed-changes panel from a web-verify
-     * response. Show-changes-first, one-click apply — never writes anything
-     * on its own; "Apply selected" reuses api.editStartup (the same
-     * "a human action applies directly" path as manual Edit), never the
-     * Review Inbox.
-     */
-    function renderWebVerifyPanel(panel, id, res) {
-      const proposed = res.proposed || {};
-      const fields = Object.entries(proposed);
-
-      if (res.identity_match === false) {
-        panel.innerHTML = `<div class="card" style="background:var(--surface-2)">
-          <div style="font-size:13px;line-height:1.5">⚠️ Could not confirm this is the right company: ${esc(res.summary)}</div>
-        </div>`;
+    /** The drawer's web-check panel: running, or what the last check found. */
+    function renderWebCheck(panel, btn, st) {
+      if (isRunning(st.job)) {
+        btn.disabled = true;
+        btn.textContent = st.job.status === "queued" ? "🌐 Waiting for the AI…" : "🌐 Checking the web…";
+        panel.innerHTML = `<div class="row" style="gap:8px;padding:8px 0"><span class="spinner"></span>
+          <span class="dim" style="font-size:12px">${st.job.status === "queued"
+            ? "Queued — it starts as soon as the AI is free. You can leave this page; you'll get a message when it's done."
+            : "Searching the web and reading the company's own site. You can leave this page; you'll get a message when it's done."}</span></div>`;
         return;
       }
-
-      if (!fields.length) {
-        panel.innerHTML = `<div class="card" style="background:var(--surface-2)">
-          <div style="font-size:13px;line-height:1.5">✅ ${esc(res.summary || "Confirmed via web search — no corrections needed.")}</div>
-        </div>`;
-        return;
-      }
-
+      btn.disabled = false;
+      btn.textContent = "🌐 Verify now (web)";
+      const r = st.result;
+      if (!r) { panel.innerHTML = ""; return; }
+      const fresh = freshResult(st);
+      const note = st.job && st.job.finished_at && !fresh
+        ? `<div class="dim" style="font-size:12px;margin-bottom:8px">${esc(webCheckLine("Latest check", st))}. Below: the check before that.</div>` : "";
+      const filled = Object.entries(r.filled || {});
+      const waiting = Object.entries(r.waiting || {});
+      const runId = st.job?.result?.run_id;
+      const src = (u) => u ? ` <a href="${esc(u)}" target="_blank" rel="noopener" style="font-size:11px">source</a>` : "";
       panel.innerHTML = `
         <div class="card" style="background:var(--surface-2)">
-          <div style="font-size:13px;line-height:1.5;margin-bottom:10px">${esc(res.summary)}</div>
-          <div class="table-wrap">
-            <table class="table">
-              <thead><tr><th></th><th>Field</th><th>Current</th><th>Proposed</th><th>Source</th></tr></thead>
-              <tbody>
-                ${fields.map(([field, c]) => `
-                  <tr>
-                    <td><input type="checkbox" class="wv-check" data-field="${esc(field)}" checked></td>
-                    <td><strong>${esc(field.replace(/_/g, " "))}</strong></td>
-                    <td class="dim">${esc(c.old, "—")}</td>
-                    <td>${esc(c.new, "—")}</td>
-                    <td style="font-size:12px">${c.source_url ? `<a href="${esc(c.source_url)}" target="_blank" rel="noopener">source</a>` : "—"}</td>
-                  </tr>`).join("")}
-              </tbody>
-            </table>
-          </div>
-          <div class="row" style="gap:8px;margin-top:10px">
-            <button class="btn btn--primary btn--sm" id="wv-apply-btn">✅ Apply selected</button>
-            <button class="btn btn--ghost btn--sm" id="wv-discard-btn">Discard</button>
-          </div>
+          ${note}
+          <div style="font-size:13px;line-height:1.5">${r.identity_match === false ? "⚠️ Could not confirm this is the right company: " : ""}${esc(r.summary || "Checked on the web.")}</div>
+          ${filled.length ? `<div style="margin-top:10px;font-size:12px"><strong>Filled in</strong>
+            <ul style="margin:4px 0 0 16px;padding:0">${filled.map(([f, c]) => `<li>${esc(f.replace(/_/g, " "))}: ${esc(c.value)}${src(c.source_url)}</li>`).join("")}</ul></div>` : ""}
+          ${waiting.length ? `<div style="margin-top:10px;font-size:12px"><strong>Waiting for you in the Review Inbox</strong> — differs from what's stored
+            <ul style="margin:4px 0 0 16px;padding:0">${waiting.map(([f, c]) => `<li>${esc(f.replace(/_/g, " "))}: ${esc(c.old, "—")} → ${esc(c.new, "—")}${src(c.source_url)}</li>`).join("")}</ul>
+            <button class="btn btn--sm" id="wv-review-btn" style="margin-top:6px">Open in the Review Inbox</button></div>` : ""}
+          ${!filled.length && !waiting.length && r.identity_match !== false ? `<div class="dim" style="font-size:12px;margin-top:6px">Nothing new to add.</div>` : ""}
+          ${(r.sources || []).length ? `<details style="margin-top:10px;font-size:12px"><summary class="dim">Pages read (${r.sources.length})</summary>
+            <ul style="margin:4px 0 0 16px;padding:0">${r.sources.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title || x.url)}</a>${x.own_site ? " · own website" : ""}</li>`).join("")}</ul></details>` : ""}
+          <div class="dim" style="font-size:11px;margin-top:8px">Checked ${r.checked_at ? fmt.dateTime(r.checked_at) : ""}</div>
         </div>`;
-
-      panel.querySelector("#wv-discard-btn").addEventListener("click", () => { panel.innerHTML = ""; });
-      panel.querySelector("#wv-apply-btn").addEventListener("click", async () => {
-        const checked = [...panel.querySelectorAll(".wv-check:checked")].map((c) => c.dataset.field);
-        if (!checked.length) { toast("Nothing selected"); return; }
-        const changed = {};
-        for (const field of checked) {
-          let val = proposed[field].new;
-          if (field === "founded_year") val = val ? Number(val) : null;
-          changed[field] = val;
-        }
-        try {
-          await api.editStartup(id, changed);
-          toast(`Applied: ${checked.join(", ")}`);
-          load();
-        } catch (err) {
-          toast(`Apply failed: ${err.message}`, "error");
-        }
-      });
+      panel.querySelector("#wv-review-btn")?.addEventListener("click", () =>
+        navigate(runId ? `#/reviews?run_id=${runId}` : "#/reviews"));
     }
 
     /** Phase P-4: render the similar-startups table + AI verdict from a compare response. */
@@ -1187,7 +1210,7 @@ export default {
                   ? "Awaiting recheck — press “Recheck now” on the Ingestion page."
                   : "No source excerpt on file (predates the grounding system) — will be flagged for manual review on next recheck."}</div>`}
             <div class="row" style="margin-top:10px">
-              <button class="btn btn--sm" id="web-verify-btn" title="Search the live web and check this one record now — shows proposed corrections here, applies only what you approve">
+              <button class="btn btn--sm" id="web-verify-btn" title="Search the web and read the company's own site. Runs in the background: empty fields are filled with their source, anything that differs from what's stored goes to the Review Inbox">
                 🌐 Verify now (web)
               </button>
             </div>
@@ -1273,22 +1296,35 @@ export default {
       cell.querySelector("#mark-not-interested-btn").addEventListener("click", () => markOne("not_interested"));
       cell.querySelector("#mark-clear-btn")?.addEventListener("click", () => markOne(null));
 
-      cell.querySelector("#web-verify-btn").addEventListener("click", async (e) => {
-        const btn = e.currentTarget;
+      {
+        const btn = cell.querySelector("#web-verify-btn");
         const panel = cell.querySelector("#web-verify-panel");
-        btn.disabled = true;
-        btn.textContent = "🌐 Searching & checking… (up to a few minutes)";
-        panel.innerHTML = `<div class="row" style="gap:8px;padding:8px 0"><span class="spinner"></span><span class="dim" style="font-size:12px">Live web search + local model check in progress…</span></div>`;
-        try {
-          const res = await api.webVerifyStartup(id);
-          renderWebVerifyPanel(panel, id, res);
-        } catch (err) {
-          panel.innerHTML = `<div class="dim" style="font-size:12px">Verify failed: ${esc(err.message)}</div>`;
-        } finally {
-          btn.disabled = false;
-          btn.textContent = "🌐 Verify now (web)";
-        }
-      });
+        const show = (st) => { if (panel.isConnected) renderWebCheck(panel, btn, st); };
+        api.webVerifyStatus(id).then((st) => {
+          show(st);
+          if (isRunning(st.job)) watchWebCheck(id, s.name);
+        }).catch(() => {});
+        // The worker finished while this drawer is open: show the outcome and
+        // the newly filled fields.
+        const onDone = (e) => {
+          if (!panel.isConnected) { document.removeEventListener("webcheck:done", onDone); return; }
+          if (e.detail.id !== id) return;
+          document.removeEventListener("webcheck:done", onDone);
+          openDetail(cell, id);
+        };
+        document.addEventListener("webcheck:done", onDone);
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          try {
+            const q = await api.webVerifyStartup(id);
+            show({ job: { status: q.status }, result: null });
+            watchWebCheck(id, s.name);
+          } catch (err) {
+            btn.disabled = false;
+            panel.innerHTML = `<div class="dim" style="font-size:12px">Couldn't start the web check: ${esc(err.message)}</div>`;
+          }
+        });
+      }
 
       cell.querySelector("#compare-btn").addEventListener("click", async (e) => {
         const btn = e.currentTarget;

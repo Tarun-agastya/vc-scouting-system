@@ -299,56 +299,83 @@ def edit_startup(startup_id: str, changes: dict, db: Session = Depends(get_db)):
 
 
 @router.post("/startup/{startup_id}/web-verify")
-async def web_verify_startup(startup_id: str, db: Session = Depends(get_db)):
+def web_verify_startup(startup_id: str, db: Session = Depends(get_db)):
     """
-    Phase P-3: on-demand web verification for ONE startup, triggered from
-    Browse's "Verify now" button — searches the live web and returns
-    proposed corrections (including website, Phase P-2) for an inline human
-    confirm. Deliberately does NOT stage to the Review Inbox and does NOT
-    write anything itself: unlike the batch web-verify job, this is a single
-    human looking at one record right now, so the contract mirrors
-    edit_startup's "a human action applies directly, no staging" — apply the
-    accepted subset via the existing PATCH /scout/startup/{id}, same as any
-    manual edit.
+    Browse's "Verify now" for ONE startup: queues a web check in the worker
+    and returns at once. Until 24 Nov 2026 the check ran here, inside the
+    request, for up to five minutes — so leaving the page threw the answer
+    away, and while a sweep held the AI the request timed out before it was
+    even started (Willidrop, tried several times on the 23 Nov sweep day).
 
-    Acquires scout_controller.gpu_mutex around the one LLM call (the
-    /scout/search synthesis precedent) so it never collides with a
-    concurrent ingestion/recheck/reclassify/web-verify batch on the same
-    Ollama backend. Runs 100-300s — the caller (ui/static/js/api.js) must use
-    an extended request timeout, not the default.
+    The worker runs the same path as "Web-verify selected"
+    (processing/web_verifier.web_verify_ids): empty fields are filled with
+    the value and its source, a value that contradicts a stored one goes to
+    the Review Inbox. GET on this path reports progress and the outcome.
     """
-    import asyncio
-    from processing.web_verifier import _search_record, _verify_record, build_proposal
-    from processing.scout_controller import scout_controller
+    from processing import jobs
+
+    if not db.query(Startup.id).filter(Startup.id == startup_id).first():
+        raise HTTPException(status_code=404, detail="Startup not found")
+    running = _web_check_job(startup_id, unfinished_only=True)
+    if running:
+        return {"status": running["status"], "job_id": running["id"]}
+    job_id = jobs.enqueue("web_verify_selected", {"ids": [startup_id]})
+    return {"status": "queued", "job_id": job_id}
+
+
+@router.get("/startup/{startup_id}/web-verify")
+def web_verify_status(startup_id: str, db: Session = Depends(get_db)):
+    """The startup's latest web check: whether one is queued or running, and
+    what the last finished one found — filled fields, changes waiting in the
+    Review Inbox, the summary and the pages it read."""
+    from database.models import DuplicateReview
+    from processing.web_verifier import _WEB_VERIFIED_REASONS
 
     s = db.query(Startup).filter(Startup.id == startup_id).first()
     if not s:
         raise HTTPException(status_code=404, detail="Startup not found")
+    job = _web_check_job(startup_id)
+    ev = s.verification_evidence or {}
+    result = None
+    if ev.get("reason") in _WEB_VERIFIED_REASONS:
+        verdict = ev.get("web_verdict") or {}
+        waiting = (db.query(DuplicateReview)
+                   .filter(DuplicateReview.master_id == s.id, DuplicateReview.status == "pending",
+                           DuplicateReview.review_type == "field_update",
+                           DuplicateReview.source == "web_verification").all())
+        result = {
+            "checked_at": s.verified_at.isoformat() if s.verified_at else None,
+            "identity_match": verdict.get("identity_match", True),
+            "summary": verdict.get("summary") or s.verification_notes or "",
+            "filled": ev.get("auto_filled") or {},
+            "waiting": {f: c for r in waiting for f, c in (r.proposed_changes or {}).items()},
+            "sources": [{"title": r.get("title", ""), "url": r.get("url", ""), "own_site": bool(r.get("own_site"))}
+                        for r in ev.get("search_results") or []],
+        }
+    return {"job": job and {k: job[k] for k in ("id", "status", "created_at", "started_at",
+                                                 "finished_at", "error", "result")},
+            "result": result}
 
-    loop = asyncio.get_event_loop()
+
+def _web_check_job(startup_id: str, unfinished_only: bool = False):
+    """The newest "Verify now" job for this one startup, if any (last 7 days)."""
+    from datetime import datetime, timedelta
+    from database.models import Job
+    from processing import jobs
+    from database.connection import SessionLocal
+
+    db = SessionLocal()
     try:
-        results = await loop.run_in_executor(None, _search_record, s)
-        if not results:
-            return {
-                "identity_match": None,
-                "summary": "No web search results found for this company.",
-                "proposed": {}, "sources": [],
-            }
-        async with scout_controller.gpu_mutex:
-            verdict = await loop.run_in_executor(None, _verify_record, s, results)
-    except Exception as exc:
-        logger.error(f"[Scout] Web-verify failed for '{s.name}' ({startup_id}): {exc}")
-        raise HTTPException(
-            status_code=503,
-            detail=f"Web verification unavailable — is Ollama running? ({exc})",
-        )
-
-    return {
-        "identity_match": verdict.get("identity_match", True),
-        "summary": verdict.get("summary") or "",
-        "proposed": build_proposal(s, verdict),
-        "sources": [{"title": r.get("title", ""), "url": r.get("url", "")} for r in results],
-    }
+        q = db.query(Job).filter(Job.kind == "web_verify_selected",
+                                 Job.created_at > datetime.utcnow() - timedelta(days=7))
+        if unfinished_only:
+            q = q.filter(Job.status.in_(jobs.UNFINISHED))
+        for j in q.order_by(Job.created_at.desc()).limit(200):
+            if (j.params or {}).get("ids") == [startup_id]:
+                return jobs.to_dict(j)
+        return None
+    finally:
+        db.close()
 
 
 def _compare_row_dict(s: Startup) -> dict:
