@@ -14,6 +14,12 @@ from database.connection import SessionLocal
 from database.models import DuplicateReview, FieldChange, Startup, SuppressedMatch
 
 
+
+def _call(result):
+    """Route handlers are plain functions since 11 Nov 2026 (FastAPI runs them
+    in its thread pool); the ones that await something are still coroutines."""
+    return asyncio.run(result) if asyncio.iscoroutine(result) else result
+
 def _pending(db, master_id):
     return db.query(DuplicateReview).filter(
         DuplicateReview.master_id == master_id,
@@ -23,7 +29,7 @@ def _pending(db, master_id):
 
 
 def _resolve(master_id, field, value=None, reject=False):
-    return asyncio.run(R.resolve_single_field(
+    return _call(R.resolve_single_field(
         str(master_id), field,
         R.FieldResolveRequest(value=value, reject=reject),
         db=SessionLocal(),
@@ -173,7 +179,7 @@ def test_a_decided_field_disappears_from_the_grouped_view(make, db, monkeypatch)
 
     _resolve(rid, "city", value="Berlin")
 
-    result = asyncio.run(R.list_reviews_grouped(status="pending", q="PerField Grouped",
+    result = _call(R.list_reviews_grouped(status="pending", q="PerField Grouped",
                                                 db=SessionLocal()))
     group = next(g for g in result["groups"] if g["master_id"] == str(rid))
     assert set(group["fields"]) == {"sub_industry"}   # city is settled and gone

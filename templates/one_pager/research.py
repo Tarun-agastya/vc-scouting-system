@@ -66,6 +66,10 @@ REQUIREMENTS = [
      "pattern": r"(pricing|preis|price|abo|subscription|lizenz|licen[cs]|saas|verkauf|verkauft|"
                 r"sells|sale|leasing|fee|gebühr|per month|pro monat|revenue|umsatz|b2b|b2c)",
      "query": "{name} business model pricing", "section": "geschaeftsmodell"},
+    {"key": "background", "label": "Founders' background, history, funding or awards ('Prestige')",
+     "pattern": r"(gründer|founder|ausgründung|spin-?off|investor|finanzierung|funding|seed|series [a-d]\b|"
+                r"\brais(ed|es)\b|award|auszeichnung|gewinner|winner|accelerator|inkubator|incubator)",
+     "query": "{name} founders background funding investors", "section": "prestige"},
     {"key": "founded", "label": "Founding year",
      "pattern": FOUNDED_PATTERN,
      "query": "{name} founded year founders", "section": "meta"},

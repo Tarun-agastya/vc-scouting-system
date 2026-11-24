@@ -1,0 +1,68 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand from the research PDF
+# (Startups_CO2-Beton_Asphalt_Industriebau, 11 Nov 2026) and the sources below.
+# Added 12 Nov 2026 as a DACH replacement for the non-DACH top matches.
+# Format and rules: templates/one_pager/FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Pflanzenkohle als dauerhafter CO₂-Speicher im Asphalt
+name: Novocarbo
+website: https://www.novocarbo.com
+location: Hamburg, Deutschland
+founded: '2017'
+team_size: k. A.
+sections:
+  loesung: >-
+    Novocarbo stellt in eigenen Carbon Removal Parks durch Pyrolyse Pflanzenkohle aus Restbiomasse her
+    und speist die Abwärme in Wärmenetze ein. Als feinkörniger Zuschlag in der Asphaltdeckschicht bindet
+    die Pflanzenkohle den Kohlenstoff dauerhaft in der Straße.
+  mehrwerte: >-
+    Im Pilot mit Hansa Asphalt enthielt die Deckschicht 3 % Pflanzenkohle, insgesamt rund 7 t; das
+    entspricht laut Unternehmen etwa 75 kg CO₂e pro Tonne Asphalt bzw. 17,5 t CO₂e auf der Teststrecke.
+    Haltbarkeit und Spurrinnenverhalten werden noch geprüft.
+  usp: >-
+    Verbindet Asphalt mit zertifizierter CO₂-Entnahme: Die gespeicherte Menge wird als
+    Entnahme-Zertifikat vermarktet und ist über das European Biochar Certificate nachverfolgbar; im
+    Oktober 2025 erstmals aus Asphalt ausgegeben. Eigene Produktion und großes Handelsnetz für
+    Pflanzenkohle.
+  zielgruppe: >-
+    Asphaltmischwerke, Straßenbauunternehmen und öffentliche Auftraggeber im Straßen- und Flächenbau,
+    dazu Käufer von CO₂-Zertifikaten (u. a. Swiss Re, Watershed) und Stadtwerke als Wärmeabnehmer.
+    Referenz: Pilotstrecke mit Hansa Asphalt am Carbon Removal Park in Grevesmühlen (Juni 2025).
+  geschaeftsmodell: >-
+    Drei Erlösquellen: Verkauf und Handel von Pflanzenkohle, Wärmelieferung an Stadtwerke
+    (Grevesmühlen, ab 2028 Dessau) und Verkauf zertifizierter CO₂-Entnahme-Zertifikate.
+  prestige: >-
+    2017 in Hamburg von Caspar von Ziegner gegründet; seit August 2025 führt Dr. Karl Kolmsee das
+    Unternehmen als CEO. 2024 Finanzierung über 25 Mio. € von SWEN Capital Partners, Gesellschafter seit
+    2017 ist Hevella Capital. Deutscher Nachhaltigkeitspreis 2025 in der Branche Chemie.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: Bitte zwei Bilder ergänzen (z. B. Pilotstrecke, Pflanzenkohle) — assets/novocarbo/
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: Bitte Bild ergänzen — assets/novocarbo/
+sources:
+- Recherche-PDF "Startups CO2-Beton, Asphalt, Industriebau", Stand 11.11.2026
+- 'Website: https://www.novocarbo.com'
+- 'Novocarbo, About us: https://www.novocarbo.com/about-us/'
+- 'Novocarbo, Presse-Kit (Management): https://www.novocarbo.com/press-kit/'
+- >-
+  Pressemitteilung Pilot mit Hansa Asphalt (26.06.2025): https://www.mynewsdesk.com/de/novocarbo/pressreleases/turning-asphalt-into-a-climate-solution-3394059
+- >-
+  Biochar Today, erste Zertifikate aus Asphalt (10.10.2025): https://biochartoday.com/news/novocarbo-issues-first-cdr-credits-from-biochar-infused-asphalt-pilot/
+- 'Cleanthinking, Parks, Finanzierung und Kunden (Stand 09/2026): https://www.cleanthinking.de/?p=1059360'
+review:
+  status: draft
+  open_questions:
+  - >-
+    Prestige-Abschnitt am 12.11.2026 aus Websuche ergänzt — Gründerangaben vor Versand prüfen.
+  - >-
+    Kommerzieller Start des Pflanzenkohle-Asphalts war für Herbst 2025 angekündigt — nicht bestätigt.
+  - >-
+    Asphalt ist ein Anwendungsfeld, das Kerngeschäft ist Pflanzenkohle und CO₂-Entnahme. Der geplante
+    Park in Bochum wurde im Januar 2026 wegen der Finanzierung nicht weiterverfolgt.
+  - CO₂- und Leistungsangaben sind Unternehmensangaben.
+  - Teamgröße nicht recherchiert — bitte ergänzen.
+  - Zwei Bilder fehlen.

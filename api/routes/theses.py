@@ -20,7 +20,7 @@ class ThesisRequest(BaseModel):
 
 
 @router.get("")
-async def list_theses():
+def list_theses():
     """
     All active scouting theses (stakeholder + ad-hoc), from config/theses.yaml.
     Powers Browse's "Relevant to" dropdown (Phase V-3).
@@ -35,7 +35,7 @@ async def list_theses():
 
 
 @router.get("/taxonomy")
-async def taxonomy_for_form():
+def taxonomy_for_form():
     """
     The controlled industries + grouped tech_clusters — powers the "Add
     theme" form's pick-lists so an ad-hoc theme can only ever be built from
@@ -46,7 +46,7 @@ async def taxonomy_for_form():
 
 
 @router.post("")
-async def add_thesis_route(request: ThesisRequest):
+def add_thesis_route(request: ThesisRequest):
     """
     Add a new ad-hoc theme (Phase V-4) — e.g. "find construction startups".
     Instantly filters/ranks the existing DB and tags new arrivals; no code
@@ -61,7 +61,7 @@ async def add_thesis_route(request: ThesisRequest):
 
 
 @router.delete("/{thesis_id}")
-async def delete_thesis_route(thesis_id: str):
+def delete_thesis_route(thesis_id: str):
     """Remove an ad-hoc theme. Stakeholder theses are protected — 400 if attempted."""
     try:
         removed = delete_thesis(thesis_id)

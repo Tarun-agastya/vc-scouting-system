@@ -47,6 +47,7 @@ import identity  # noqa: E402
 import i18n  # noqa: E402
 import llm as llm_mod  # noqa: E402
 import logo_fetch  # noqa: E402
+from render import has_figure  # noqa: E402
 import research  # noqa: E402
 import sitereader  # noqa: E402
 import websearch  # noqa: E402
@@ -76,7 +77,8 @@ WEBSITE_TEXT_BUDGET = 6000
 
 # Below this a section reads as a fragment, not an explanation (the finished
 # GT Hub pages run 20-55 words per section).
-MIN_SECTION_WORDS = {"loesung": 25, "mehrwerte": 20, "usp": 25, "zielgruppe": 20, "geschaeftsmodell": 12}
+MIN_SECTION_WORDS = {"loesung": 25, "mehrwerte": 20, "usp": 25, "zielgruppe": 20, "geschaeftsmodell": 12,
+                     "prestige": 15}
 
 # Open questions are internal notes for whoever finishes the draft, so they are
 # always English and name sections by their English heading, in both files.
@@ -97,7 +99,7 @@ def slugify(name: str) -> str:
 # ── Grounding ────────────────────────────────────────────────────────────────
 # Mirrors reasoning/qwen_client.py::_ground_startup's discipline without
 # importing it: gate only what is both fabrication-prone AND checkable, never
-# gate paraphrase. The five sections ARE paraphrase — rewriting the deck in
+# gate paraphrase. The six sections ARE paraphrase — rewriting the deck in
 # GT Hub's voice is the entire job — so they are never auto-nulled. Numbers
 # inside them are checkable, so they are checked.
 
@@ -279,7 +281,7 @@ def build_yaml(*, name, slug, drafted, deck_obj, images, url, url_ok, llm_note, 
             open_questions.append(
                 f"Section '{heading}' is only {words} words — too short for a reader who "
                 f"doesn't know the company. Expand it from the deck.")
-        if key == "mehrwerte" and not any(c.isdigit() for c in val):
+        if key == "mehrwerte" and not has_figure(val):
             open_questions.append(
                 f"Section '{heading}' has no concrete figure — "
                 + ("the sources gave none the model could use" if research_ is not None
@@ -402,7 +404,7 @@ def translate_data(src: dict, dst: str, *, src_label: str = "") -> tuple:
     out = copy.deepcopy(src)
     out["lang"] = dst
 
-    fields = {k: src.get(k) for k in ("claim", "location", "founded", "team_size")}
+    fields = {k: src.get(k) for k in ("claim", "location", "founded", "team_size", "internal_note")}
     fields.update((k, (src.get("sections") or {}).get(k)) for k in i18n.SECTION_KEYS)
     for k in ("location", "founded", "team_size"):
         if i18n.is_unknown(fields[k]):
@@ -429,6 +431,8 @@ def translate_data(src: dict, dst: str, *, src_label: str = "") -> tuple:
     if len(out["claim"]) > llm_mod.CLAIM_MAX:          # a translation can run longer than its source
         out["claim"] = llm_mod.shorten_claim(out["claim"], dst)
     out["sections"] = {k: tr.get(k) or "" for k in i18n.SECTION_KEYS}
+    if fields.get("internal_note"):          # untranslated but true beats empty
+        out["internal_note"] = tr.get("internal_note") or fields["internal_note"]
 
     meta = dict(out.get("meta") or {})
     if meta.get("page_label") in (None, "", S["page_label"]):
@@ -720,6 +724,10 @@ def main() -> int:
 
     if mismatch:
         data[primary]["review"]["open_questions"].insert(0, mismatch)
+    # The internal note ("Interner Hinweis") is written by a person — keep it.
+    note = _old_value(paths[primary], "internal_note")
+    if note:
+        data[primary]["internal_note"] = note
 
     # 6. The other language: translated from it, never drafted separately.
     if llm_ok:
@@ -796,6 +804,16 @@ def _read_existing(paths: dict, legacy: Path) -> dict:
             except Exception:
                 return {}
     return {}
+
+
+def _old_value(path: Path, key: str):
+    """One field of the existing file at `path`, or None."""
+    if not path.exists():
+        return None
+    try:
+        return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get(key)
+    except Exception:
+        return None
 
 
 def _save_deck(deck: Path, slug: str) -> None:

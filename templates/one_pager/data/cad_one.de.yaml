@@ -1,0 +1,59 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand on 18 Nov 2026 from the
+# company's own pages (sources below) for CB-tec, step 1: AI interpretation of
+# handwritten technical sketches into 2D/CAD data. Format: FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: KI macht aus Handskizzen DIN-gerechte CAD-Zeichnungen
+name: CAD ONE
+website: https://cadone.de
+logo: assets/cad_one/logo.png
+location: Wörthsee (bei München), Deutschland
+founded: k. A.
+team_size: k. A.
+internal_note: >-
+  Passend für CB-tec, Schritt 1: Handskizze per Foto → technische 2D-Zeichnung, Export als DXF/DWG
+sections:
+  loesung: >-
+    Ein Foto der handschriftlichen Aufmaßskizze genügt: Die KI erkennt Linien, Maße und Bauteile und
+    konstruiert daraus live eine technische Zeichnung. Im Editor lassen sich Maße, Türen und Bauteile
+    anpassen, danach Export als DXF, DWG oder PDF mit eigenem Deckblatt. Läuft vollständig im Browser.
+  mehrwerte: >-
+    In der Regel weniger als 2 Minuten pro Zeichnung, ohne CAD-Software und ohne Einarbeitung. Jede
+    Zeichnung durchläuft vor dem Export eine automatische DIN-Prüfung (DIN 1356-1, DIN 406). Die erste
+    Skizze ist kostenlos.
+  usp: >-
+    Setzt bei der Handskizze an, nicht bei fertigen CAD-Plänen – genau dem schwierigsten Eingang. Der
+    Mensch bleibt über den Editor in der Schleife; Korrekturen fließen in das Training der
+    Erkennungsmodelle. Hosting bei Hetzner; im Enterprise-Paket kein Training mit Kundendaten.
+  zielgruppe: >-
+    Derzeit auf die Sanitärbranche spezialisiert, z. B. WC-Anlagen, Trennwandanlagen und Kabinen; das
+    Max-Paket richtet sich an Planungsbüros und Betriebe mit mehreren Baustellen. Namentliche Referenzen
+    nennt die Website nicht.
+  geschaeftsmodell: >-
+    SaaS-Abo pro Person: Free (1 Zeichnung im Monat), Basic 8,99 €, Pro 25,49 € (eigene
+    Zeichenblatt-Vorlage), Max 79,99 € pro Monat; Enterprise individuell mit SSO. Zusätzliche Downloads
+    1,99 €.
+  prestige: >-
+    Junges Unternehmen aus Wörthsee bei München (CAD ONE GmbH, HRB 312466, Amtsgericht München), vertreten
+    durch André Schwarzat und Thomas Kalker. Finanzierung und Auszeichnungen sind öffentlich nicht
+    angegeben.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    image: assets/cad_one/web02.png
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    image: assets/cad_one/web01.png
+sources:
+- 'Website: https://cadone.de/'
+- 'Impressum: https://cadone.de/imprint'
+- 'FAQ: https://cadone.de/faq'
+- 'Preise: https://cadone.de/pricing'
+- 'Datensicherheit: https://cadone.de/data-security'
+review:
+  status: draft
+  open_questions:
+  - Gründungsjahr und Teamgröße nicht gefunden.
+  - Für CB-tec klären — Ausgabe als strukturiertes XML für seCAD/SeKON und Farb-/Linienarten als Fertigungsinformation (Fase, Kleben) sind nicht beschrieben; Ausgabe ist DXF/DWG/PDF.
+  - Bisher nur Sanitärbranche — Training auf CB-tecs historischen Skizzen wäre der Pilot.

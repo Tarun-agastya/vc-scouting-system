@@ -18,6 +18,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def _run(coro):
+    import asyncio as _asyncio
+    if not _asyncio.iscoroutine(coro):
+        return coro
     try:
         return asyncio.run(coro)
     finally:

@@ -86,7 +86,24 @@ def _split_name(path: Path) -> tuple:
     return stem, _FINAL_LANG
 
 
+# Parsed versions by (path, mtime, size): the list re-read and re-parsed all
+# ~80 YAML files on every call (0.4 s, measured 11 Nov 2026); a file that has
+# not changed since is answered from here.
+_VERSION_CACHE: dict = {}
+
+
 def _read_version(path: Path) -> dict:
+    st = path.stat()
+    key = (str(path), st.st_mtime_ns, st.st_size)
+    hit = _VERSION_CACHE.get(str(path))
+    if hit and hit[0] == key:
+        return dict(hit[1])
+    version = _parse_version(path)
+    _VERSION_CACHE[str(path)] = (key, version)
+    return dict(version)
+
+
+def _parse_version(path: Path) -> dict:
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except Exception as exc:
@@ -141,9 +158,15 @@ def _list_drafts() -> list:
 
 
 @router.get("")
-async def list_one_pagers():
-    """Every startup with a draft, newest first, with its German and English versions."""
+def list_one_pagers():
+    """Every startup with a draft, newest first, with its German and English versions.
+    A plain `def` so FastAPI runs it in its thread pool: reading the files
+    inside `async def` held up every other dashboard request meanwhile."""
     return {"one_pagers": _list_drafts(), "final_lang": _FINAL_LANG}
+
+
+_BUDGET_CACHE: dict = {}
+_BUDGET_TTL_S = 60
 
 
 @router.get("/search-budget")
@@ -151,12 +174,19 @@ async def search_budget():
     """
     What a one-pager web search may spend right now: Tavily's real balance, the
     reserve kept for the scouting pipeline, and the one-pager's own monthly use.
-    Asked of the tool by subprocess (this module never imports it).
+    Asked of the tool by subprocess (this module never imports it) — 1.2 s
+    each time, so an answer is reused for a minute.
     """
+    import time
+    hit = _BUDGET_CACHE.get("budget")
+    if hit and time.monotonic() - hit[0] < _BUDGET_TTL_S:
+        return hit[1]
     try:
         proc = await _run_async([sys.executable, str(_TOOL_DIR / "websearch.py")], 30)
         import json
-        return json.loads(proc.stdout)
+        answer = json.loads(proc.stdout)
+        _BUDGET_CACHE["budget"] = (time.monotonic(), answer)
+        return answer
     except Exception as exc:
         logger.warning(f"[OnePager] search budget unavailable: {exc}")
         return {"tavily": None, "paid_searches_available": None, "error": "unavailable"}
@@ -298,7 +328,7 @@ def _batch_running() -> bool:
 
 
 @router.get("/batch")
-async def batch_status():
+def batch_status():
     """The current (or last) batch of one-pagers from the database."""
     from processing import jobs
 
@@ -316,7 +346,7 @@ async def batch_status():
 
 
 @router.post("/from-database")
-async def create_from_database(body: FromDatabase):
+def create_from_database(body: FromDatabase):
     """
     Create one-pagers for up to MAX_BATCH startups from the HubDrive database.
     Runs in the background, one startup at a time, each holding the GPU lock
@@ -745,7 +775,7 @@ def _size(paths, assets) -> int:
 
 
 @router.get("/{slug}/disk")
-async def one_pager_disk(slug: str):
+def one_pager_disk(slug: str):
     """What deleting this one-pager would remove — shown in the confirm dialog."""
     _safe_yaml(slug, _FINAL_LANG)
     f = _slug_files(slug)
@@ -755,7 +785,7 @@ async def one_pager_disk(slug: str):
 
 
 @router.delete("/{slug}")
-async def delete_one_pager(slug: str):
+def delete_one_pager(slug: str):
     """
     Permanently delete a one-pager: both language files, the images extracted
     from its deck or website, and the kept copy of the deck — to free the space.
@@ -827,7 +857,7 @@ async def download_pptx(slug: str, lang: str = _FINAL_LANG, draft: bool = False)
 
 
 @router.get("/{slug}/yaml")
-async def get_yaml(slug: str, lang: str = _FINAL_LANG):
+def get_yaml(slug: str, lang: str = _FINAL_LANG):
     """Raw YAML, so the draft can be read (and copied out) from the browser."""
     return {"slug": slug, "lang": lang, "yaml": _safe_yaml(slug, lang).read_text(encoding="utf-8")}
 

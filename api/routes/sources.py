@@ -69,7 +69,7 @@ class ReinspectRequest(BaseModel):
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @router.get("")
-async def list_sources():
+def list_sources():
     """
     Everything currently in config/sources.yaml — read fresh on every call.
     Powers the dashboard's source-management page.
@@ -83,7 +83,7 @@ async def list_sources():
 
 
 @router.post("/rss")
-async def add_rss_feed_route(request: RSSFeedRequest):
+def add_rss_feed_route(request: RSSFeedRequest):
     """Add a new RSS feed to config/sources.yaml."""
     try:
         entry = add_rss_feed(request.model_dump())
@@ -93,7 +93,7 @@ async def add_rss_feed_route(request: RSSFeedRequest):
 
 
 @router.post("/web")
-async def add_web_source_route(request: WebSourceRequest):
+def add_web_source_route(request: WebSourceRequest):
     """
     Add a new web source (accelerator / incubator / university hub / etc.)
     to config/sources.yaml. source_id must be unique.
@@ -106,7 +106,7 @@ async def add_web_source_route(request: WebSourceRequest):
 
 
 @router.delete("/rss")
-async def delete_rss_feed_route(url: str):
+def delete_rss_feed_route(url: str):
     """Remove an RSS feed from config/sources.yaml by its URL (27 Oct 2026 —
     feeds could be added from the dashboard but never removed)."""
     from config.source_loader import delete_rss_feed
@@ -117,7 +117,7 @@ async def delete_rss_feed_route(url: str):
 
 
 @router.delete("/web/{source_id}")
-async def delete_web_source_route(source_id: str):
+def delete_web_source_route(source_id: str):
     """Remove a web source from config/sources.yaml by its source_id."""
     removed = delete_source(source_id)
     if not removed:
@@ -158,7 +158,7 @@ def _profile_to_dict(row) -> dict:
 
 
 @router.get("/profiles")
-async def list_site_profiles():
+def list_site_profiles():
     """Every learned SiteProfile — powers the dashboard's Shape/Recall columns."""
     return {"profiles": [_profile_to_dict(r) for r in list_profiles()]}
 
@@ -188,7 +188,7 @@ async def reinspect_source(request: ReinspectRequest):
 
 
 @router.post("/profiles/{profile_id}/pin")
-async def pin_site_profile(profile_id: str):
+def pin_site_profile(profile_id: str):
     """Freeze a profile's strategy — never auto-re-probed or auto-overwritten.
     The dashboard equivalent of the old sources.yaml render_mode: 'always'."""
     row = set_pinned(profile_id, True)
@@ -198,7 +198,7 @@ async def pin_site_profile(profile_id: str):
 
 
 @router.post("/profiles/{profile_id}/unpin")
-async def unpin_site_profile(profile_id: str):
+def unpin_site_profile(profile_id: str):
     row = set_pinned(profile_id, False)
     if row is None:
         raise HTTPException(status_code=404, detail="profile not found")
@@ -216,7 +216,7 @@ _IDLE_BATCH = {
 
 
 @router.post("/profiles/batch")
-async def batch_profile_sources():
+def batch_profile_sources():
     """
     "Profile all sources" — probes every registered web source once, fire-
     and-forget. The cheapest possible generalization check: 22 real sources
@@ -235,7 +235,7 @@ async def batch_profile_sources():
 
 
 @router.get("/profiles/batch-status")
-async def batch_profile_status():
+def batch_profile_status():
     from processing import jobs
 
     job = jobs.latest("profile_sources")

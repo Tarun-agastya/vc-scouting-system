@@ -71,7 +71,17 @@ manual:
     model), logo. Beats every source, appears verbatim in both languages, and is
     kept when the draft is regenerated until someone changes it.
 
-# ── The five sections. Fixed order, fixed headings, none optional. ────────────
+internal_note:
+  required: false
+  type: string
+  description: >
+    One line printed small and italic under the card, after "Interner Hinweis:"
+    / "Internal note:" (the label is added). E.g. "nicht in der bereitgestellten
+    Pipedrive-Liste enthalten". Kept when the draft is regenerated; translated
+    into the twin. Leave it out and nothing is printed.
+
+# ── The six sections. Fixed order, fixed headings, none optional. ─────────────
+# Six since the owner's template of 11 Nov 2026 (section 4 renamed, section 6 new).
 sections:
   required: true
   type: object
@@ -90,12 +100,19 @@ sections:
       guidance: Why not the incumbent. Name the real alternative. 2-3 sentences.
     zielgruppe:
       required: true
-      heading: "Zielgruppe & Kunden"
-      guidance: Who buys, plus traction figures. 2-3 sentences.
+      heading: "Zielgruppe, Kunden & Referenzen"
+      guidance: Who buys, plus traction and named reference projects. 2-3 sentences.
     geschaeftsmodell:
       required: true
       heading: "Geschäftsmodell"
-      guidance: How money is made. 1-2 sentences.
+      guidance: How money is made. 1-2 sentences. Funding belongs in prestige.
+    prestige:
+      required: true
+      heading: "Prestige / Einordnung"
+      guidance: >
+        Who is behind it: founders' background, the company's history (spin-off
+        of …), successes — funding rounds with named investors, awards,
+        programmes. 1-2 sentences.
 
 # ── Two image slots. Each takes `image:` OR `placeholder:`. ───────────────────
 visuals:

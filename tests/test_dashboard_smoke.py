@@ -356,3 +356,84 @@ def test_browse_search_ranks_and_never_blanks_the_table(browser):
     assert "best match first" in page.inner_text("#results-region")
     ctx.close()
     assert not errors, errors[:3]
+
+
+# ── Narrow windows and quiet polls (11 Nov 2026) ─────────────────────────────
+# The shell had min-width: 1100px, so a smaller window pushed Refresh, Export,
+# "Next →", "Create draft" … off the right edge; and the 10s/15s polls rebuilt
+# pages whose data had not changed (scroll reset, detail pane flashing, and
+# over TeamViewer the whole screen re-sent).
+
+_CUT_OFF = """() => {
+  const vw = document.documentElement.clientWidth;
+  const out = [];
+  for (const e of document.querySelectorAll('#view button, #view select, #view input, .topbar button')) {
+    if (e.offsetParent === null || e.type === 'checkbox') continue;
+    let p = e.parentElement, inScrollBox = false;
+    while (p && p !== document.body) {
+      const ox = getComputedStyle(p).overflowX;
+      if ((ox === 'auto' || ox === 'scroll') && p.scrollWidth > p.clientWidth + 1) { inScrollBox = true; break; }
+      p = p.parentElement;
+    }
+    if (!inScrollBox && e.getBoundingClientRect().right > vw + 1)
+      out.push((e.innerText || e.placeholder || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 30));
+  }
+  return {pageW: document.documentElement.scrollWidth, vw, out};
+}"""
+
+
+@pytest.mark.parametrize("width", [1024, 800])
+def test_nothing_is_cut_off_in_a_narrow_window(browser, width):
+    ctx = browser.new_context(viewport={"width": width, "height": 700})
+    page = ctx.new_page()
+    problems = {}
+    for route in VIEWS + ["onepager"]:
+        page.goto(f"{BASE}/dashboard/#/{route}", wait_until="networkidle", timeout=45000)
+        page.wait_for_timeout(1500)
+        r = page.evaluate(_CUT_OFF)
+        if r["out"] or r["pageW"] > r["vw"]:
+            problems[route] = r
+    ctx.close()
+    assert not problems, f"controls off the right edge at {width}px: {problems}"
+
+
+def test_the_menu_opens_and_closes_in_a_narrow_window(browser):
+    ctx = browser.new_context(viewport={"width": 800, "height": 700})
+    page = ctx.new_page()
+    page.goto(f"{BASE}/dashboard/#/overview", wait_until="networkidle", timeout=45000)
+    nav = page.locator('.nav__item[data-route="sources"]')
+    assert not nav.is_visible(), "below 900px the sidebar starts closed"
+    page.click("#menu-btn")
+    page.wait_for_timeout(400)
+    assert nav.is_visible(), "☰ opens the sidebar"
+    nav.click()
+    page.wait_for_timeout(600)
+    on_sources = page.evaluate("location.hash") == "#/sources"
+    closed = not page.evaluate("document.body.classList.contains('nav-open')")
+    ctx.close()
+    assert on_sources and closed, "choosing a page navigates and closes the menu"
+
+
+def test_an_unchanged_poll_does_not_redraw_the_open_review(browser):
+    ctx, page = _fresh_page(browser)
+    page.goto(f"{BASE}/dashboard/#/reviews", wait_until="networkidle", timeout=45000)
+    page.wait_for_timeout(3000)
+    if page.locator("#review-list [data-entry-id]").count() == 0:
+        ctx.close()
+        pytest.skip("no pending reviews")
+    page.evaluate("document.querySelector('#review-detail').firstElementChild.dataset.probe = 'kept'")
+    page.wait_for_timeout(12000)   # > one 10s poll tick
+    kept = page.evaluate("!!document.querySelector('#review-detail [data-probe=\"kept\"]')")
+    ctx.close()
+    assert kept, "the background poll rebuilt the open review although nothing changed"
+
+
+def test_the_menu_button_only_appears_in_a_narrow_window(browser):
+    shown = {}
+    for width in (1280, 1024, 800):
+        ctx = browser.new_context(viewport={"width": width, "height": 700})
+        page = ctx.new_page()
+        page.goto(f"{BASE}/dashboard/#/overview", wait_until="networkidle", timeout=45000)
+        shown[width] = page.locator("#menu-btn").is_visible()
+        ctx.close()
+    assert shown == {1280: False, 1024: False, 800: True}, shown

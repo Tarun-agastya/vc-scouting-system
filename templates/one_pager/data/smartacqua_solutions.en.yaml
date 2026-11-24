@@ -1,0 +1,138 @@
+# GT Hub One-Pager (English) — DRAFT, generated from SmartAcqua Solutions.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: smartacqua_solutions.de.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: AI-powered platform to reduce water losses
+name: SmartAcqua Solutions
+website: https://smartacqua.com
+location: n/a
+founded: n/a
+team_size: n/a
+logo: assets/smartacqua_solutions/logo.png
+sections:
+  loesung: >-
+    SmartAcqua offers a software platform based on artificial intelligence, field data, sensors,
+    as well as advanced algorithms and statistics. The system analyzes water distribution
+    networks and the respective consumption points to precisely identify water losses. The
+    technology enables operators to prioritize losses specifically and increase the efficiency
+    of water distribution.
+  mehrwerte: >-
+    The solution enables a measurable reduction of water losses in the supply networks. In
+    a pilot project in a Brazilian city with over 500,000 inhabitants, losses of originally
+    47% of treated water could be actively reduced.
+  usp: >-
+    In contrast to conventional methods, SmartAcqua uses a combination of AI and real-time
+    data from sensors and the field. This enables a more precise identification and prioritization
+    of loss sites, thereby reducing operating costs and increasing the capacity to supply
+    the population.
+  zielgruppe: >-
+    The target group includes companies in the field of water supply as well as government
+    agencies and regulatory authorities. The technology is already being used in pilot projects
+    and Proofs of Concept in Brazil and is being further expanded in the Chilean market through
+    the partnership with Norte Andina.
+  geschaeftsmodell: >-
+    The company sells its software solution as a platform for optimizing water resources and
+    reducing operating costs to water supply companies.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    placeholder: >-
+      No images could be extracted — please add them to assets/smartacqua_solutions/ by hand
+  visual_how_it_works:
+    label: How the Solution Works
+    placeholder: >-
+      No images could be extracted — please add them to assets/smartacqua_solutions/ by hand
+sources:
+- >-
+  No pitch deck or database record — built from the company website and web research
+- 'Website: https://smartacqua.com  [unreachable — not used]'
+- 'Logo: the website''s apple-touch-icon'
+- >-
+  Web search: https://www.segs.com.br/eventos/318574-congresso-chileno-de-engenharia-ambiental-debatera-a-inovacao-tecnologica-no-saneamento
+manual:
+  notes: >-
+    Source segs.com.br: the pilot project runs in a city in southern Brazil with more than
+    500,000 inhabitants ('mais de 500 mil habitantes'), where treated-water losses were about
+    47%. Presented at the XXIV Chilean Congress of Sanitary and Environmental Engineering
+    together with Norte Andina.
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: null
+    reason: none
+    conflict: false
+fact_candidates: {}
+sources_rejected:
+- url: https://www.sunbizdaily.com/filings/P21000018781/smartacqua-solutions-inc/
+  reason: >-
+    names the company but none of its identity anchors (domain smartacqua.com; cities —; words
+    —) — probably another company with the same name, or a listing
+- url: >-
+    https://tiinside.com.br/en/09/01/2023/performance-contract-with-AI-employment-facilitates-the-reduction-of-water-losses-in-Joinville/
+  reason: >-
+    names the company but none of its identity anchors (domain smartacqua.com; cities —; words
+    —) — probably another company with the same name, or a listing
+- url: >-
+    https://tiinside.com.br/09/01/2023/contrato-de-performance-com-emprego-de-ia-facilita-a-reducao-de-perdas-de-agua-em-joinville/
+  reason: >-
+    names the company but none of its identity anchors (domain smartacqua.com; cities —; words
+    —) — probably another company with the same name, or a listing
+- url: >-
+    https://www.qbe.com/us/newsroom/press-releases/qbe-north-america-announces-finalists-for-main-track-of-the-qbe-accelicity-resilience-challenge
+  reason: >-
+    names the company but none of its identity anchors (domain smartacqua.com; cities —; words
+    —) — probably another company with the same name, or a listing
+- url: https://www.bizprofile.net/fl/coral-springs/smartacqua-solutions-inc
+  reason: >-
+    names the company but none of its identity anchors (domain smartacqua.com; cities —; words
+    —) — probably another company with the same name, or a listing
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - location
+  missing:
+  - founded
+  - team
+  website_found_via: your input
+  searches:
+    paid: 0
+    cached: 8
+    free: 0
+review:
+  status: draft
+  open_questions:
+  - Translated automatically from the Deutsch version — read it through before use.
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Location not found in any source (deck, website, web search) — enter it in the 'Location'
+    field.
+  - No usable images were found on the website — please add two by hand.
+  - >-
+    The website loaded but no readable text was found (it may be built entirely in JavaScript).
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - >-
+    Web search added 1 third-party source(s) (no paid credits). Facts from them come from
+    third parties — check them against the links under 'sources'.

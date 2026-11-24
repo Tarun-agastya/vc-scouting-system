@@ -217,7 +217,7 @@ def _filtered_reviews(db, *, status, review_type, risk_level, q, run_id, evidenc
 
 
 @router.get("")
-async def list_reviews(
+def list_reviews(
     status: str = Query("pending"),
     review_type: Optional[str] = None,
     risk_level: Optional[str] = None,
@@ -267,7 +267,7 @@ async def list_reviews(
 # NOTE: this route MUST stay declared BEFORE @router.get("/{review_id}") too,
 # same reason as /grouped below.
 @router.get("/counts")
-async def review_counts(status: str = Query("pending"), db: Session = Depends(get_db)):
+def review_counts(status: str = Query("pending"), db: Session = Depends(get_db)):
     """
     Risk-level breakdown by real SQL aggregation (Phase Z-4, 12 Aug 2026) —
     fixes the KPI strip's risk tiles disagreeing with the Pending tile on a
@@ -294,7 +294,7 @@ async def review_counts(status: str = Query("pending"), db: Session = Depends(ge
 
 
 @router.get("/resolver/last-run")
-async def resolver_last_run(db: Session = Depends(get_db)):
+def resolver_last_run(db: Session = Depends(get_db)):
     """
     The most recent ResolverRun of each kind — Phase 4, plans/
     REVIEW_INBOX_AUTONOMY_PLAN.md. Feeds the Review Inbox's "last night"
@@ -324,7 +324,7 @@ async def resolver_last_run(db: Session = Depends(get_db)):
 
 
 @router.get("/autonomy")
-async def autonomy(db: Session = Depends(get_db)):
+def autonomy(db: Session = Depends(get_db)):
     """
     What is automated, and the evidence for it (A4). Per field: how often
     humans agreed with the model's high-confidence picks, over how many
@@ -349,7 +349,7 @@ async def autonomy(db: Session = Depends(get_db)):
 # FastAPI matches in declaration order, so a later /grouped would be swallowed
 # by the path-param route and 404 as "review 'grouped' not found".
 @router.get("/grouped")
-async def list_reviews_grouped(
+def list_reviews_grouped(
     status: str = Query("pending"),
     risk_level: Optional[str] = None,
     q: Optional[str] = None,
@@ -481,7 +481,7 @@ async def list_reviews_grouped(
 # same reason as /grouped above.
 
 @router.get("/duplicate-groups")
-async def list_duplicate_groups(
+def list_duplicate_groups(
     q: Optional[str] = None,
     risk_level: Optional[str] = None,
     evidence_level: Optional[str] = None,
@@ -499,7 +499,7 @@ async def list_duplicate_groups(
 
 
 @router.get("/duplicate-groups/{group_id}/preview")
-async def duplicate_group_preview(group_id: str, db: Session = Depends(get_db)):
+def duplicate_group_preview(group_id: str, db: Session = Depends(get_db)):
     """Every copy as a column, each field's value per copy, and the default pick."""
     from processing.duplicate_groups import preview
 
@@ -516,7 +516,7 @@ class DuplicateGroupMerge(BaseModel):
 
 
 @router.post("/duplicate-groups/{group_id}/merge")
-async def merge_duplicate_group(group_id: str, body: DuplicateGroupMerge, db: Session = Depends(get_db)):
+def merge_duplicate_group(group_id: str, body: DuplicateGroupMerge, db: Session = Depends(get_db)):
     """Merge every copy into the oldest record in one step; each merge is undoable."""
     from processing.duplicate_groups import merge_group
 
@@ -643,7 +643,7 @@ class GroupResolveRequest(BaseModel):
 
 
 @router.post("/grouped/{master_id}/resolve")
-async def resolve_grouped_reviews(master_id: str, request: GroupResolveRequest, db: Session = Depends(get_db)):
+def resolve_grouped_reviews(master_id: str, request: GroupResolveRequest, db: Session = Depends(get_db)):
     """
     Apply one pick per field across ALL of a startup's pending field_update
     reviews, in one action (Phase Y-2, 5 Aug) — the other half of GET
@@ -752,7 +752,7 @@ def _decided_fields(review) -> dict:
 
 
 @router.post("/grouped/{master_id}/field/{field}/resolve")
-async def resolve_single_field(master_id: str, field: str,
+def resolve_single_field(master_id: str, field: str,
                                request: FieldResolveRequest,
                                db: Session = Depends(get_db)):
     """
@@ -876,7 +876,7 @@ async def resolve_single_field(master_id: str, field: str,
 
 # NOTE: declared BEFORE @router.get("/{review_id}"), which would otherwise swallow it.
 @router.get("/rejected-candidates")
-async def list_rejected_candidates(q: Optional[str] = None, limit: int = 200, offset: int = 0,
+def list_rejected_candidates(q: Optional[str] = None, limit: int = 200, offset: int = 0,
                                    db: Session = Depends(get_db)):
     """Names the check kept out of the startups table, newest first."""
     from database.models import RejectedCandidate
@@ -898,7 +898,7 @@ async def list_rejected_candidates(q: Optional[str] = None, limit: int = 200, of
 
 
 @router.get("/{review_id}")
-async def get_review(review_id: str, db: Session = Depends(get_db)):
+def get_review(review_id: str, db: Session = Depends(get_db)):
     """Full side-by-side detail for one review."""
     r = db.query(DuplicateReview).filter(DuplicateReview.id == review_id).first()
     if not r:
@@ -967,7 +967,7 @@ def _do_approve(db, r: DuplicateReview) -> dict:
 
 
 @router.post("/{review_id}/approve")
-async def approve_review(review_id: str, db: Session = Depends(get_db)):
+def approve_review(review_id: str, db: Session = Depends(get_db)):
     r = db.query(DuplicateReview).filter(DuplicateReview.id == review_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="Review not found")
@@ -975,7 +975,7 @@ async def approve_review(review_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{review_id}/undo-merge")
-async def undo_merge(review_id: str, db: Session = Depends(get_db)):
+def undo_merge(review_id: str, db: Session = Depends(get_db)):
     """
     Reverse an approved possible_duplicate/anomaly merge: reinsert the
     deleted "incoming" row from the review's own incoming_data snapshot
@@ -1136,7 +1136,7 @@ def _do_reject(db, r: DuplicateReview) -> dict:
 
 
 @router.post("/{review_id}/reject")
-async def reject_review(review_id: str, db: Session = Depends(get_db)):
+def reject_review(review_id: str, db: Session = Depends(get_db)):
     r = db.query(DuplicateReview).filter(DuplicateReview.id == review_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="Review not found")
@@ -1446,7 +1446,7 @@ async def bulk_resolve_grouped(request: GroupedBulkResolveRequest, db: Session =
 
 
 @router.post("/grouped/{master_id}/delete")
-async def delete_grouped_startup(master_id: str, block: bool = Query(True), db: Session = Depends(get_db)):
+def delete_grouped_startup(master_id: str, block: bool = Query(True), db: Session = Depends(get_db)):
     """
     Delete the startup a grouped Review Inbox entry is about — "this is not a
     startup" (DZ.S, 14 Oct 2026). All its pending changes go with it. With
@@ -1462,7 +1462,7 @@ async def delete_grouped_startup(master_id: str, block: bool = Query(True), db: 
 
 
 @router.post("/{review_id}/delete")
-async def delete_review_data(
+def delete_review_data(
     review_id: str,
     target: str = Query(..., description='"incoming" | "master" | "both"'),
     block: bool = Query(False, description="also stop the deleted record(s) being ingested again"),
@@ -1528,7 +1528,7 @@ async def delete_review_data(
 # ── Field-level merge (Phase 3) ───────────────────────────────────────────────
 
 @router.get("/{review_id}/merge-preview")
-async def merge_preview(review_id: str, db: Session = Depends(get_db)):
+def merge_preview(review_id: str, db: Session = Depends(get_db)):
     """
     Field-by-field comparison for a possible_duplicate review.
 
@@ -1560,7 +1560,7 @@ class MergeRequest(BaseModel):
 
 
 @router.post("/{review_id}/merge")
-async def merge_review(review_id: str, request: MergeRequest, db: Session = Depends(get_db)):
+def merge_review(review_id: str, request: MergeRequest, db: Session = Depends(get_db)):
     """
     Apply a field-level merge and resolve the review.
 
@@ -1591,7 +1591,7 @@ async def merge_review(review_id: str, request: MergeRequest, db: Session = Depe
 
 
 @router.get("/merges/recent")
-async def recent_merges(limit: int = 30, db: Session = Depends(get_db)):
+def recent_merges(limit: int = 30, db: Session = Depends(get_db)):
     """Recent merges, newest first, with whether each can still be undone."""
     from database.models import MergeSnapshot
 
@@ -1618,7 +1618,7 @@ async def recent_merges(limit: int = 30, db: Session = Depends(get_db)):
 
 
 @router.post("/merges/{snapshot_id}/undo")
-async def undo_merge_route(snapshot_id: str, db: Session = Depends(get_db)):
+def undo_merge_route(snapshot_id: str, db: Session = Depends(get_db)):
     """Recreate the merged-away record and roll back the keeper's changed fields."""
     from processing.field_merge import undo_merge
 
@@ -1638,7 +1638,7 @@ class RenameRequest(BaseModel):
 
 
 @router.post("/{review_id}/rename")
-async def rename_and_keep(review_id: str, request: RenameRequest, db: Session = Depends(get_db)):
+def rename_and_keep(review_id: str, request: RenameRequest, db: Session = Depends(get_db)):
     """A held record whose name was a founder or a description: a person gives
     the real company name; the record is renamed and kept."""
     from processing.deduplicator import normalize_company_name
@@ -1670,7 +1670,7 @@ class RejectedBulkRequest(BaseModel):
 
 
 @router.post("/rejected-candidates/bulk")
-async def rejected_candidates_bulk(request: RejectedBulkRequest, db: Session = Depends(get_db)):
+def rejected_candidates_bulk(request: RejectedBulkRequest, db: Session = Depends(get_db)):
     """Restore (store as a startup) or delete (forget) rejected names."""
     from database.models import RejectedCandidate
     from processing import legitimacy

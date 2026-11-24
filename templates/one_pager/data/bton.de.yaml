@@ -1,0 +1,57 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand from the research PDF
+# (Startups_CO2-Beton_Asphalt_Industriebau, 11 Nov 2026) and the sources below.
+# Format and rules: templates/one_pager/FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Klimapositive Betonfertigteile mit Pflanzenkohle
+name: Bton
+website: https://www.bton-group.com
+location: Soltau, Deutschland
+founded: '2021'
+team_size: k. A.
+sections:
+  loesung: >-
+    Bton Fertigteile stellt Betonfertigteile mit einer patentierten Hybrid-Mischtechnologie
+    und CO₂-speichernden Zuschlägen wie Pflanzenkohle her. Die erste eigene Fabrik in Soltau
+    ist eröffnet.
+  mehrwerte: >-
+    Laut Unternehmen bis zu 80 % weniger CO₂ als konventionelle Fertigteile, vermarktet als
+    klimapositiver Beton. Das CO₂ ist in der Pflanzenkohle dauerhaft gebunden.
+  usp: >-
+    Bton liefert fertige Bauteile statt nur eines Zusatzstoffs, aus eigener Produktion in
+    Soltau. Laut Unternehmen sind zehn weitere Werke in den nächsten drei Jahren geplant.
+  zielgruppe: >-
+    Bauunternehmen und Bauherren, die CO₂-reduzierte Betonfertigteile einsetzen wollen; laut
+    Betreiber zunächst für den Wohnungsbau.
+  geschaeftsmodell: Herstellung und Verkauf von Betonfertigteilen aus dem eigenen Werk in
+    Soltau.
+  prestige: >-
+    2021 von drei Unternehmern gegründet; Geschäftsführer sind Thomas Demmel und Antonio Catarino.
+    Das Werk in Soltau, die erste deutsche Fabrik für klimapositiven Beton, entstand mit über
+    9 Mio. € Investition und EFRE-Förderung und schuf 50 Arbeitsplätze.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: Bitte zwei Bilder ergänzen — assets/bton/
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: Bitte Bild ergänzen — assets/bton/
+sources:
+- Recherche-PDF "Startups CO2-Beton, Asphalt, Industriebau", Stand 11.11.2026
+- 'Baulinks: https://www.baulinks.de/webplugin/2024/0688.php4'
+- >-
+  IHK Lüneburg-Wolfsburg: https://www.ihk.de/ihklw/online-magazin/neuer-inhalt2024-06-nachhaltigkeit/baustoff-der-zukunft-6150670
+review:
+  status: draft
+  open_questions:
+  - >-
+    Prestige-Abschnitt am 11.11.2026 aus Websuche ergänzt — Gründerangaben vor Versand prüfen.
+  - Teamgröße nicht recherchiert — bitte ergänzen.
+  - >-
+    Die 80 %-Angabe ist eine Unternehmensangabe — Bezugsgröße und Nachweis (EPD) erfragen.
+  - Produktpalette (welche Fertigteile, Zulassungen) nicht recherchiert.
+  - Zwei Bilder fehlen.
+  - >-
+    Einsatz im Industriebau nicht belegt: die Quellen nennen den Wohnungsbau. Für den Use
+    Case Industriebau im Gespräch klären.

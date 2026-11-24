@@ -1,0 +1,64 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand from the research PDF
+# (Startups_CO2-Beton_Asphalt_Industriebau, 11 Nov 2026) and the sources below.
+# Format and rules: templates/one_pager/FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Ultraschall spart Zement und Energie im Betonwerk
+name: Sonocrete
+website: https://www.sonocrete.com
+location: Cottbus, Deutschland
+founded: '2018'
+team_size: k. A.
+sections:
+  loesung: >-
+    Sonocrete entwickelt eine Ultraschall-Mischtechnologie für Betonwerke. Ein Teil von Zement
+    und Wasser wird vorgemischt und beschallt; das beschleunigt die Hydratation und steigert
+    Fließfähigkeit und Frühdruckfestigkeit. Die Technik wird in bestehende Fertigteil- und
+    Transportbetonwerke nachgerüstet.
+  mehrwerte: >-
+    Laut Unternehmen bis zu 30 % weniger Zement und CO₂ bei gleicher Frühfestigkeit, ohne
+    zusätzliche Wärme oder chemische Beschleuniger. Im Praxiseinsatz bei Hentschke Bau wurden
+    über 350 m³ Beton so hergestellt.
+  usp: >-
+    Setzt am Mischprozess an statt an neuen Rohstoffen, funktioniert also mit den heutigen
+    Rezepturen und Zulassungen. Als Nachrüstlösung ohne Neubau des Werks einsetzbar.
+  zielgruppe: >-
+    Betonfertigteilwerke und Transportbetonwerke, insbesondere solche mit Wärmebehandlung
+    zur Beschleunigung der Aushärtung. Referenz: Betonfertigteile für das Neue Werk Cottbus
+    der Deutschen Bahn.
+  geschaeftsmodell: >-
+    Nachrüstung von Ultraschall-Vormischanlagen in bestehenden Betonwerken. Konditionen nicht
+    veröffentlicht.
+  prestige: >-
+    2018 an der BTU Cottbus-Senftenberg gegründet; das Verfahren geht auf die Promotion von
+    Geschäftsführer Dr. Ricardo Remus an der Bauhaus-Universität Weimar zurück, gemeinsam
+    mit Dr. Christiane Rößler geführt. Innovationspreis Berlin-Brandenburg 2023 und Innovationspreis
+    der Zulieferindustrie Betonbauteile 2024.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: Bitte zwei Bilder ergänzen — assets/sonocrete/
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: Bitte Bild ergänzen — assets/sonocrete/
+sources:
+- Recherche-PDF "Startups CO2-Beton, Asphalt, Industriebau", Stand 11.11.2026
+- >-
+  BTU Cottbus: https://www.b-tu.de/fakultaet6/aktuelles/ansicht/15922-btu-alumni-gruendungserfolg-sonocrete
+- >-
+  Tagesspiegel: https://www.tagesspiegel.de/berlin/berliner-wirtschaft/innovationspreis-gewinner-sonocrete-nachhaltigerer-beton-aus-cottbus-10755703.html
+- 'CPI worldwide, Neues Werk Cottbus: https://www.cpi-worldwide.com/en/news/69037'
+- >-
+  BFT International, Innovationspreis 2024: https://bft-international.com/en/artikel/sonocrete-wins-innovation-prize-of-the-supplier-industry-4104414.html
+review:
+  status: draft
+  open_questions:
+  - >-
+    Prestige-Abschnitt am 11.11.2026 aus Websuche ergänzt — Gründerangaben vor Versand prüfen.
+  - Teamgröße nicht recherchiert — bitte ergänzen.
+  - Geschäftsmodell (Kauf, Miete oder Lizenz der Anlage) nicht bekannt — bestätigen.
+  - Zwei Bilder fehlen.
+  - >-
+    Die 30 % sind Unternehmens- bzw. Projektangaben (abhängig von der Rezeptur) — vor Versand
+    prüfen.

@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>HubDrive Future Features</title>
+<style>
+:root{--lime:#D3E85B;--lime-dim:#b9cc4a;--black:#0B0B0C;--paper:#0B0B0C;--surface:#141416;--s2:#1C1C1F;--border:#2A2A2E;--b2:#3A3A40;--ink:#F4F4F5;--ink2:#A9A9B2;--ink3:#6E6E78;--warn:#FFB020;--danger:#FF5C5C;--info:#5BC0EB;
+--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#888;font-family:var(--font);-webkit-font-smoothing:antialiased}
+.shot{width:1600px;height:900px;position:relative;overflow:hidden;margin:0 0 40px}
+/* ---------- app frame ---------- */
+.app{background:var(--paper);color:var(--ink);display:grid;grid-template-columns:250px 1fr;font-size:17px}
+.side{background:var(--surface);border-right:1px solid var(--border);padding:24px 14px;display:flex;flex-direction:column;gap:6px}
+.brand{display:flex;align-items:center;gap:12px;padding:4px 10px 26px}
+.brand img{width:38px;height:38px;object-fit:contain}
+.brand b{font-size:21px;letter-spacing:-.02em}
+.brand small{display:block;color:var(--ink3);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.nav{padding:12px 14px;border-radius:8px;color:var(--ink2);display:flex;gap:12px;align-items:center}
+.nav i{width:18px;height:18px;border:2px solid currentColor;border-radius:5px;opacity:.7}
+.nav.on{background:var(--lime);color:var(--black);font-weight:650}
+.nav.on i{opacity:1}
+.nav .new{margin-left:auto;font-size:10px;font-weight:800;letter-spacing:.08em;background:var(--black);color:var(--lime);padding:2px 7px;border-radius:999px}
+.main{display:flex;flex-direction:column;min-width:0}
+.top{height:76px;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 36px;gap:16px}
+.top h1{font-size:25px;margin:0;letter-spacing:-.01em}
+.top .sub{color:var(--ink3);font-size:15px}
+.top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;font-size:14px;font-weight:600;border:1px solid var(--b2);color:var(--ink2);white-space:nowrap}
+.pill.lime{background:var(--lime);color:var(--black);border-color:var(--lime)}
+.pill.ok{border-color:var(--lime);color:var(--lime)}
+.pill.part{border-color:var(--warn);color:var(--warn)}
+.pill.bad{border-color:var(--danger);color:var(--danger)}
+.pill.info{border-color:var(--info);color:var(--info)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:9px;font-weight:650;font-size:16px;border:1px solid var(--b2);color:var(--ink)}
+.btn.pri{background:var(--lime);color:var(--black);border-color:var(--lime)}
+.content{padding:28px 36px;display:flex;flex-direction:column;gap:20px;flex:1;min-height:0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px 24px}
+.lab{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);font-weight:700}
+.muted{color:var(--ink2)}
+.mock{position:absolute;right:22px;bottom:16px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);border:1px solid var(--border);padding:4px 10px;border-radius:999px;background:var(--surface)}
+/* ask */
+.paste{background:var(--s2);border:1px dashed var(--b2);border-radius:12px;padding:22px 24px;font-size:18px;line-height:1.7;color:var(--ink2);height:250px;overflow:hidden;position:relative}
+.paste:after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(transparent,var(--s2))}
+.needs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.need{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.need h3{margin:0;font-size:19px}
+.need p{margin:0;color:var(--ink2);font-size:16.5px;line-height:1.45}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+/* results */
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;flex:1;min-height:0}
+.col{display:flex;flex-direction:column;gap:14px}
+.colh{display:flex;align-items:center;gap:10px}
+.colh h3{margin:0;font-size:19px}
+.colh .n{margin-left:auto;color:var(--ink3);font-size:14px}
+.su{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.su .row{display:flex;align-items:center;gap:10px}
+.su b{font-size:18px}
+.su .loc{color:var(--ink3);font-size:13px}
+.su .row .pill{margin-left:auto}
+.su q{color:var(--ink);font-size:14.5px;line-height:1.45;quotes:none}
+.su .why{color:var(--ink2);font-size:13.5px;line-height:1.45}
+.su .why em{color:var(--lime);font-style:normal}
+.webcta{border:1px dashed var(--warn);border-radius:12px;padding:14px 16px;color:var(--ink2);font-size:14px;display:flex;flex-direction:column;gap:10px}
+.webcta .btn{padding:9px 14px;font-size:14px;align-self:flex-start;border-color:var(--warn);color:var(--warn)}
+/* web check */
+.split{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;flex:1}
+.q{display:flex;align-items:center;gap:14px;padding:15px 18px;border-radius:10px;background:var(--s2);border:1px solid var(--border);font-size:17px}
+.q .ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+.q.ok .ic{background:var(--lime);color:var(--black)}
+.q.no{border-color:rgba(255,92,92,.5)}
+.q.no .ic{background:var(--danger);color:#fff}
+.q.no s{color:var(--ink3)}
+.q .r{margin-left:auto;font-size:13px;color:var(--danger);font-weight:600;white-space:nowrap}
+.shield{display:flex;flex-direction:column;gap:14px}
+.li{display:flex;gap:12px;align-items:flex-start;font-size:16px;line-height:1.45;color:var(--ink2)}
+.li .d{width:10px;height:10px;border-radius:50%;margin-top:8px;flex:none;background:var(--lime)}
+.li .d.r{background:var(--danger)}
+/* board */
+.board{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;height:470px}
+.ev{display:grid;grid-template-columns:120px 1fr;gap:6px 18px;font-size:15.5px;color:var(--ink2)}.ev span:nth-child(odd){color:var(--ink3);font-size:14px}.ev b{color:var(--ink)}
+.lane{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.lane h4{margin:0 0 4px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);display:flex}
+.lane h4 span{margin-left:auto;color:var(--ink3)}
+.lane.won{border-color:var(--lime)}
+.tk{background:var(--s2);border:1px solid var(--b2);border-radius:10px;padding:12px 14px;display:block}
+.tk{flex:none}.tk>*{display:block;margin-top:5px}.tk>b{margin-top:0}.tk .tags{display:flex;margin-top:8px}
+.tk b{font-size:16px}
+.tk small{color:var(--ink3);font-size:12.5px}
+.tk .t{font-size:12px;font-weight:700;color:var(--lime)}
+.tk .tags{display:flex;gap:6px;flex-wrap:wrap}
+.tk .tg{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--b2);color:var(--ink2)}
+.tk.pin{border-color:var(--lime);box-shadow:0 0 0 1px var(--lime) inset}
+.tabs{display:flex;gap:10px}
+/* contacts */
+.ct{display:grid;grid-template-columns:1fr 1.1fr;gap:20px;flex:1;min-height:0}
+.tbl{width:100%;border-collapse:collapse;font-size:15.5px}
+.tbl td{padding:13px 10px;border-bottom:1px solid var(--border)}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .src{color:var(--ink3);font-size:13px}
+.mail{background:#fff;color:#1d1d1f;border-radius:12px;padding:24px 28px;font-size:16.5px;line-height:1.6;display:flex;flex-direction:column;gap:12px}
+.mail .h{color:#6e6e73;font-size:13.5px;border-bottom:1px solid #e5e5ea;padding-bottom:8px;margin-bottom:6px}
+.mail mark{background:#eef6c4;padding:0 3px;border-radius:3px}
+.toggle{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink2)}
+.sw{width:42px;height:24px;border-radius:999px;background:var(--b2);position:relative}
+.sw:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--ink2)}
+/* watch */
+.wl{display:flex;flex-direction:column;gap:12px}
+.wr{display:grid;grid-template-columns:240px 200px 1fr 150px;align-items:center;gap:16px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px}
+.wr b{font-size:17px}
+.wr .st{display:flex;align-items:center;gap:8px;font-size:15px}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--lime)}
+.dot.w{background:var(--warn)} .dot.r{background:var(--danger)}
+.news{display:flex;gap:8px;flex-wrap:wrap}
+.wr .when{color:var(--ink3);font-size:13px;text-align:right}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px}
+.kpi .v{font-size:36px;font-weight:750;letter-spacing:-.02em}
+.kpi .k{color:var(--ink2);font-size:14px}
+/* ---------- light explainer slides ---------- */
+.lite{background:#F7F8F3;color:#0B0B0C;padding:70px 80px;display:flex;flex-direction:column;gap:46px}
+.lite .eyebrow{font-size:15px;letter-spacing:.16em;text-transform:uppercase;font-weight:750;color:#6b7a12}
+.lite h2{font-size:48px;letter-spacing:-.025em;margin:8px 0 0;line-height:1.1;max-width:1200px}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:0;align-items:start;flex:1;padding-top:40px}
+.step{position:relative;padding:0 18px}
+.step .num{width:84px;height:84px;border-radius:22px;background:#0B0B0C;color:#D3E85B;display:grid;place-items:center;margin-bottom:24px}
+.step .num svg{width:44px;height:44px}
+.step h3{font-size:31px;margin:0 0 10px;letter-spacing:-.01em}
+.step p{font-size:22px;line-height:1.5;color:#45474b;margin:0}
+.step:not(:last-child):after{content:"";position:absolute;top:41px;left:116px;right:-6px;height:3px;background:repeating-linear-gradient(90deg,#b9cc4a 0 10px,transparent 10px 18px)}
+.step.hl .num{background:#D3E85B;color:#0B0B0C}
+.band{background:#0B0B0C;color:#F4F4F5;border-radius:18px;padding:24px 30px;display:flex;gap:18px;align-items:center;font-size:20px}
+.band b{color:#D3E85B}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:34px;flex:1}
+.box{border-radius:22px;padding:40px 44px;display:flex;flex-direction:column;gap:26px}
+.box.in{background:#0B0B0C;color:#F4F4F5}
+.box.out{background:#fff;border:2px solid #0B0B0C}
+.box h3{margin:0;font-size:32px;letter-spacing:-.01em;display:flex;gap:14px;align-items:center}
+.box h3 .tag{font-size:13px;letter-spacing:.12em;text-transform:uppercase;padding:5px 12px;border-radius:999px;background:#D3E85B;color:#0B0B0C}
+.box.out h3 .tag{background:#0B0B0C;color:#D3E85B}
+.box ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:20px;font-size:25px;line-height:1.4}
+.box li{display:flex;gap:14px}
+.box li:before{content:"";width:12px;height:12px;border-radius:3px;background:#D3E85B;margin-top:9px;flex:none}
+.box.out li:before{background:#0B0B0C}
+.box .foot{margin-top:auto;font-size:19px;color:#A9A9B2}
+.box.out .foot{color:#55575B}
+.logo-c{position:absolute;right:80px;top:66px;width:58px}
+</style></head><body>
+
+<!-- 1. How it works -->
+<section class="shot lite" id="s1-flow">
+  <img class="logo-c" src="file:///Users/gthubaiuser/vc-scouting-system/vc-scouting-system/ui/static/assets/logo-lime.png" style="background:#0B0B0C;border-radius:14px;padding:8px">
+  <div><div class="eyebrow">Ask HubDrive · how it works</div>
+  <h2>From a partner's email to a ready shortlist in minutes</h2></div>
+  <div class="flow">
+    <div class="step"><div class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+      <h3>Paste the request</h3><p>Copy the partner's email or meeting notes into HubDrive. No forms to fill in.</p></div>
+    <div class="step"><div class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 11 15.7 7M8.3 13l7.4 4"/></svg></div>
+      <h3>HubDrive understands it</h3><p>It splits the text into the partner's real needs and rules, such as "DACH only".</p></div>
+    <div class="step hl"><div class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg></div>
+      <h3>Searches our startups first</h3><p>It finds the closest matches among the startups we already know, and says why each one fits.</p></div>
+    <div class="step"><div class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></div>
+      <h3>Web only if needed</h3><p>Only when we have too few, and only after you click. Nothing private leaves.</p></div>
+    <div class="step"><div class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 13l5 5L20 7"/></svg></div>
+      <h3>Shortlist, contact, present</h3><p>Pick the best, get their contact email and a draft email, and create one-pagers.</p></div>
+  </div>
+  <div class="band"><b>Example:</b> today's Sparkasse notes would become three needs and a shortlist with noreja, anymize and ARTICLY, without searching by hand.</div>
+</section>
+
+<!-- 2. Ask screen -->
+<section class="shot app" id="s2-ask">
+  <aside class="side">
+    <div class="brand"><img src="file:///Users/gthubaiuser/vc-scouting-system/vc-scouting-system/ui/static/assets/logo-lime.png"><div><b>HubDrive</b><small>GreenTech Hub</small></div></div>
+    <div class="nav"><i></i>Overview</div><div class="nav"><i></i>Browse startups</div>
+    <div class="nav on"><i></i>Ask HubDrive<span class="new">NEW</span></div>
+    <div class="nav"><i></i>Use cases</div><div class="nav"><i></i>Review inbox</div><div class="nav"><i></i>One-pagers</div>
+  </aside>
+  <div class="main">
+    <div class="top"><h1>Ask HubDrive</h1><span class="sub">Paste an email or describe what the partner needs</span><span class="sp"></span><span class="pill ok">● Runs on our own computer</span></div>
+    <div class="content">
+      <div class="card" style="display:flex;flex-direction:column;gap:14px">
+        <div class="lab">Partner request</div>
+        <div class="paste">Notizen Termin Sparkasse — Relevanz von News für User Groups sicherstellen. Prozesse + IT: Prozessmanagement – wer darf was, was kann automatisiert werden (RPA, KI). IT-Governance als KRITIS, eigenes Rechenzentrum, Open-Source-LLM. Marktfolge: Challengen von Kreditvorlagen. Prozesse im Feingrad optimieren – Startups mit Prozessanalysen finden. Informationsweitergabe an Mitarbeiter: Intranet oft kritisiert, Podcasts als Wissensvermittlung …</div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;align-items:center;gap:12px"><div class="lab">HubDrive understood 3 needs</div><span class="sp" style="flex:1"></span><span class="muted" style="font-size:14px">You can edit or remove any of them</span></div>
+        <div class="needs">
+          <div class="need"><h3>Process analysis</h3><p>Find where processes are slow or break the rules, and what can be automated.</p><div class="chips"><span class="pill">process mining</span><span class="pill">automation</span></div></div>
+          <div class="need"><h3>Credit decisions</h3><p>Help the back office check and challenge credit applications.</p><div class="chips"><span class="pill">banking</span><span class="pill">credit</span></div></div>
+          <div class="need"><h3>Internal communication</h3><p>Get news to staff better than the intranet, for example as podcasts.</p><div class="chips"><span class="pill">audio</span><span class="pill">knowledge</span></div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px"><span class="lab" style="margin-right:6px">Rules</span><span class="pill lime">DACH only</span><span class="pill lime">Must work with sensitive data</span><span class="pill">+ add rule</span><span style="flex:1"></span><span class="btn pri">Search our startups →</span></div>
+      </div>
+      <div class="card" style="display:flex;align-items:center;gap:14px;padding:18px 24px"><span class="lab">Earlier requests</span><span class="pill">DACHSER · sustainable construction · 17 startups</span><span class="pill">CB-tec · sketch to CAD · 3</span><span class="pill">MARTIN · heat exchangers · 2</span></div>
+    </div>
+  </div>
+  <span class="mock">Mockup · example</span>
+</section>
+
+<!-- 3. Results -->
+<section class="shot app" id="s3-results">
+  <aside class="side">
+    <div class="brand"><img src="file:///Users/gthubaiuser/vc-scouting-system/vc-scouting-system/ui/static/assets/logo-lime.png"><div><b>HubDrive</b><small>GreenTech Hub</small></div></div>
+    <div class="nav"><i></i>Overview</div><div class="nav"><i></i>Browse startups</div>
+    <div class="nav on"><i></i>Ask HubDrive<span class="new">NEW</span></div>
+    <div class="nav"><i></i>Use cases</div><div class="nav"><i></i>Review inbox</div><div class="nav"><i></i>One-pagers</div>
+  </aside>
+  <div class="main">
+    <div class="top"><h1>Sparkasse · best matches</h1><span class="sub">Found in our own database · 1 min</span><span class="sp"></span><span class="btn">Export list</span><span class="btn pri">Add to shortlist</span></div>
+    <div class="content">
+      <div class="cols">
+        <div class="col">
+          <div class="colh"><h3>Process analysis</h3><span class="n">6 found</span></div>
+          <div class="su"><div class="row"><b>noreja</b><span class="loc">Hohenweiler, AT</span><span class="pill ok">Strong fit</span></div>
+            <q>Shows where processes wait, loop back or break approval rules, and why.</q>
+            <div class="why">Why: <em>"checks every case against approval limits and the four-eyes principle"</em></div></div>
+          <div class="su"><div class="row"><b>Summ AI</b><span class="loc">Munich, DE</span><span class="pill part">Partial fit</span></div>
+            <q>Process documentation and plain-language texts.</q>
+            <div class="why">Why: covers documenting processes, not analysing them.</div></div>
+          <div class="su" style="opacity:.75"><div class="row"><b>+ 4 more</b><span class="pill">Weak fit</span></div><div class="why">Shown so nothing is hidden, ranked lower.</div></div>
+        </div>
+        <div class="col">
+          <div class="colh"><h3>Credit decisions</h3><span class="n">3 found</span></div>
+          <div class="su"><div class="row"><b>anymize</b><span class="loc">Kiel, DE</span><span class="pill ok">Strong fit</span></div>
+            <q>AI workspace for banks that hides names and account numbers before anything is processed.</q>
+            <div class="why">Why: <em>"first draft of a credit proposal for the board"</em></div></div>
+          <div class="su" style="opacity:.75"><div class="row"><b>+ 2 more</b><span class="pill">Weak fit</span></div><div class="why">General banking AI, not credit specific.</div></div>
+          <div class="webcta">Only 1 strong match for this need.<span class="btn">Look further on the web</span></div>
+        </div>
+        <div class="col">
+          <div class="colh"><h3>Internal communication</h3><span class="n">4 found</span></div>
+          <div class="su"><div class="row"><b>ARTICLY</b><span class="loc">Munich, DE</span><span class="pill ok">Strong fit</span></div>
+            <q>Turns internal newsletters and updates into short audio briefings for staff.</q>
+            <div class="why">Why: <em>"updates from internal communication as an audio briefing"</em></div></div>
+          <div class="su"><div class="row"><b>Knowmanity</b><span class="loc">DE</span><span class="pill part">Partial fit</span></div>
+            <q>Keeps the knowledge of experienced staff in an AI "knowledge twin".</q>
+            <div class="why">Why: knowledge sharing, but not news for staff.</div></div>
+          <div class="su" style="opacity:.75"><div class="row"><b>+ 2 more</b><span class="pill">Weak fit</span></div><div class="why">Video and e-learning tools.</div></div>
+        </div>
+      </div>
+      <div class="card" style="display:flex;align-items:center;gap:16px;padding:16px 24px"><span class="lab">Every "why"</span><span class="muted">quotes what we already know about the startup. If HubDrive can't back a match up, it says so instead of guessing.</span></div>
+    </div>
+  </div>
+  <span class="mock">Mockup · example</span>
+</section>
+
+<!-- 4. Web check -->
+<section class="shot app" id="s4-web">
+  <aside class="side">
+    <div class="brand"><img src="file:///Users/gthubaiuser/vc-scouting-system/vc-scouting-system/ui/static/assets/logo-lime.png"><div><b>HubDrive</b><small>GreenTech Hub</small></div></div>
+    <div class="nav"><i></i>Overview</div><div class="nav"><i></i>Browse startups</div>
+    <div class="nav on"><i></i>Ask HubDrive<span class="new">NEW</span></div>
+    <div class="nav"><i></i>Use cases</div><div class="nav"><i></i>Review inbox</div><div class="nav"><i></i>One-pagers</div>
+  </aside>
+  <div class="main">
+    <div class="top"><h1>Look further on the web</h1><span class="sub">Credit decisions · you see exactly what will be searched</span></div>
+    <div class="content">
+      <div class="split">
+        <div class="card" style="display:flex;flex-direction:column;gap:14px">
+          <div class="lab">These searches will be sent</div>
+          <div class="q ok"><span class="ic">✓</span>AI credit analysis startup Germany</div>
+          <div class="q ok"><span class="ic">✓</span>KI Kreditprüfung Bank Startup</div>
+          <div class="q ok"><span class="ic">✓</span>credit memo automation fintech DACH</div>
+          <div class="q no"><span class="ic">✕</span><s>Sparkasse Marktfolge KI Lösung</s><span class="r">Blocked · names the partner</span></div>
+          <div class="q no"><span class="ic">✕</span><s>Kontakt Herr M. Kreditabteilung</s><span class="r">Blocked · a person's name</span></div>
+          <div style="display:flex;gap:12px;margin-top:auto"><span class="btn pri">Search (free)</span><span class="btn">Deeper paid search · asks first</span></div>
+        </div>
+        <div class="card shield">
+          <div class="lab">Data protection check</div>
+          <div class="li"><span class="d"></span>Only short search phrases leave our computer, and only after you click.</div>
+          <div class="li"><span class="d r"></span>Never sent: the pasted email, partner names, people's names, emails or phone numbers.</div>
+          <div class="li"><span class="d r"></span>Never sent: anything from our startup database.</div>
+          <div class="li"><span class="d"></span>The AI that reads the results runs on our own computer.</div>
+          <div class="li"><span class="d"></span>Every search is logged: what, when and by whom.</div>
+          <div class="li"><span class="d"></span>New startups are only added to HubDrive when you click "Add".</div>
+          <div style="margin-top:auto;border-top:1px solid var(--border);padding-top:16px;display:flex;flex-direction:column;gap:10px"><div class="lab">Search log</div>
+            <div class="ev"><span>18 Nov 10:42</span><span><b>3 searches</b> · free · by owner</span><span>16 Nov 15:10</span><span><b>4 searches</b> · free · by owner</span><span>16 Nov 15:12</span><span><b>2 searches</b> · paid, approved · by owner</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <span class="mock">Mockup · example</span>
+</section>
+
+<!-- 5. Board -->
+<section class="shot app" id="s5-board">
+  <aside class="side">
+    <div class="brand"><img src="file:///Users/gthubaiuser/vc-scouting-system/vc-scouting-system/ui/static/assets/logo-lime.png"><div><b>HubDrive</b><small>GreenTech Hub</small></div></div>
+    <div class="nav"><i></i>Overview</div><div class="nav"><i></i>Browse startups</div>
+    <div class="nav"><i></i>Ask HubDrive</div>
+    <div class="nav on"><i></i>Use cases<span class="new">NEW</span></div>
+    <div class="nav"><i></i>Review inbox</div><div class="nav"><i></i>One-pagers</div>
+  </aside>
+  <div class="main">
+    <div class="top"><h1>Use-case board</h1><div class="tabs"><span class="pill lime">Sparkasse</span><span class="pill">CB-tec</span><span class="pill">MARTIN</span><span class="pill">DACHSER</span></div><span class="sp"></span><span class="pill info">2 new matches since yesterday</span></div>
+    <div class="content">
+      <div class="board">
+        <div class="lane"><h4>Found<span>5</span></h4>
+          <div class="tk"><b>Startup X</b><small>Credit decisions</small><span class="t" style="color:var(--info)">NEW since yesterday</span></div>
+          <div class="tk"><b>Knowmanity</b><small>Internal communication</small></div>
+          <div class="tk" style="opacity:.6"><b>+ 3 more</b></div></div>
+        <div class="lane"><h4>Shortlisted<span>2</span></h4>
+          <div class="tk"><b>QPlanim</b><small>Reserve</small></div><div class="tk"><b>Summ AI</b><small>Process analysis</small><div class="tags"><span class="tg">one-pager ready</span></div></div></div>
+        <div class="lane"><h4>Contacted<span>2</span></h4>
+          <div class="tk pin"><b>anymize</b><small>Credit decisions</small><div class="tags"><span class="tg">Top 3</span><span class="tg">emailed 18 Nov</span></div></div>
+          <div class="tk"><b>noreja</b><small>Process analysis</small><div class="tags"><span class="tg">Top 3</span></div></div></div>
+        <div class="lane"><h4>Replied<span>1</span></h4>
+          <div class="tk pin"><b>ARTICLY</b><small>Internal communication</small><div class="tags"><span class="tg">Top 3</span></div><span class="t">Next step: call on 25 Nov</span></div></div>
+        <div class="lane"><h4>Meeting<span>0</span></h4></div>
+        <div class="lane won"><h4>Presented to partner<span>0</span></h4>
+          <div style="color:var(--ink3);font-size:13px;line-height:1.5">Drag a card here after the partner meeting. Each move is saved with who and when.</div></div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:12px"><div class="lab">History</div>
+        <div class="ev"><span>Today 11:20</span><span><b>ARTICLY</b> replied · moved to Replied by owner</span><span>Today 09:05</span><span><b>anymize</b> and <b>noreja</b> emailed · moved to Contacted</span><span>Yesterday</span><span><b>Startup X</b> found automatically by the nightly search</span></div></div>
+    </div>
+  </div>
+  <span class="mock">Mockup · example</span>
+</section>
+
+<!-- 6. Contacts + email -->
+<section class="shot app" id="s6-contact">
+  <aside class="side">
+    <div class="brand"><img src="file:///Users/gthubaiuser/vc-scouting-system/vc-scouting-system/ui/static/assets/logo-lime.png"><div><b>HubDrive</b><small>GreenTech Hub</small></div></div>
+    <div class="nav"><i></i>Overview</div><div class="nav"><i></i>Browse startups</div>
+    <div class="nav"><i></i>Ask HubDrive</div>
+    <div class="nav on"><i></i>Use cases<span class="new">NEW</span></div>
+    <div class="nav"><i></i>Review inbox</div><div class="nav"><i></i>One-pagers</div>
+  </aside>
+  <div class="main">
+    <div class="top"><h1>Contact & outreach</h1><span class="sub">DACHSER · sustainable construction</span><span class="sp"></span><span class="btn">Find contacts for all</span></div>
+    <div class="content">
+      <div class="ct">
+        <div class="card">
+          <div class="lab" style="margin-bottom:8px">Contact emails, from each startup's own website</div>
+          <table class="tbl">
+            <tr><td><b>Kahnt &amp; Tietze</b></td><td>info@kahnttietze.de<div class="src">from Impressum</div></td><td><span class="pill ok">Found</span></td></tr>
+            <tr><td><b>Concular</b></td><td>info@concular.de<div class="src">from Impressum</div></td><td><span class="pill ok">Found</span></td></tr>
+            <tr><td><b>FenX</b></td><td>contact@fenx.ch<div class="src">from Contact page</div></td><td><span class="pill ok">Found</span></td></tr>
+            <tr><td><b>Oxara</b></td><td>info@oxara.ch<div class="src">from Impressum</div></td><td><span class="pill ok">Found</span></td></tr>
+            <tr><td><b>Triqbriq</b></td><td>info@triqbriq.de<div class="src">from Impressum</div></td><td><span class="pill ok">Found</span></td></tr>
+            <tr><td><b>Novocarbo</b></td><td>info@novocarbo.com<div class="src">from Impressum</div></td><td><span class="pill ok">Found</span></td></tr>
+            <tr><td><b>MESH</b></td><td>info@mesh.ch<div class="src">from Contact page</div></td><td><span class="pill ok">Found</span></td></tr>
+            <tr><td><b>Ferrum</b></td><td class="muted">None published<div class="src">5 pages checked · never guessed</div></td><td><span class="pill part">Missing</span></td></tr>
+          </table>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;gap:12px"><div class="lab">Draft email</div><span style="flex:1"></span><span class="pill lime">DE</span><span class="pill">EN</span></div>
+          <div class="mail">
+            <div class="h">To: info@concular.de · Subject: Anfrage – Pilotprojekt nachhaltiges Bauen</div>
+            <div>Liebes Concular-Team,</div>
+            <div>wir vom GreenTech Hub suchen für <mark>einen Partner aus der Logistikbranche</mark> Lösungen für nachhaltiges Bauen. <mark>Ihre Plattform für zirkuläres Bauen und Materialpässe</mark> passt sehr gut zu diesem Bedarf.</div>
+            <div>Konkret geht es um drei Themen: CO₂-armer Beton, zirkuläre Baustoffe und digitale Materialnachweise.</div>
+            <div>Hätten Sie Interesse an einem kurzen Austausch (30 Min.)? Gern auch vorab Ihr Pitch-Deck.</div>
+            <div>Viele Grüße …</div>
+          </div>
+          <div class="toggle"><span class="sw"></span>Name the partner in the email · off by default</div>
+          <div style="display:flex;gap:12px;margin-top:auto"><span class="btn pri">Copy to my email</span><span class="btn">Mark as contacted</span></div>
+          <div class="muted" style="font-size:13.5px">HubDrive only writes the draft. You send it yourself.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <span class="mock">Mockup · example</span>
+</section>
+
+<!-- 7. Watch -->
+<section class="shot app" id="s7-watch">
+  <aside class="side">
+    <div class="brand"><img src="file:///Users/gthubaiuser/vc-scouting-system/vc-scouting-system/ui/static/assets/logo-lime.png"><div><b>HubDrive</b><small>GreenTech Hub</small></div></div>
+    <div class="nav"><i></i>Overview</div><div class="nav"><i></i>Browse startups</div>
+    <div class="nav"><i></i>Ask HubDrive</div><div class="nav"><i></i>Use cases</div>
+    <div class="nav on"><i></i>Startup watch<span class="new">NEW</span></div>
+    <div class="nav"><i></i>One-pagers</div>
+  </aside>
+  <div class="main">
+    <div class="top"><h1>Startup watch</h1><span class="sub">Checked every week for startups on a shortlist</span></div>
+    <div class="content">
+      <div class="kpis">
+        <div class="kpi"><div class="v">42</div><div class="k">startups watched</div></div>
+        <div class="kpi"><div class="v" style="color:var(--lime)">38</div><div class="k">websites working</div></div>
+        <div class="kpi"><div class="v" style="color:var(--danger)">2</div><div class="k">websites gone</div></div>
+        <div class="kpi"><div class="v" style="color:var(--info)">5</div><div class="k">news this week</div></div>
+      </div>
+      <div class="wl">
+        <div class="wr"><b>Startup A</b><div class="st"><span class="dot"></span>Website working</div><div class="news"><span class="pill info">Raised a seed round</span></div><div class="when">news · Mon</div></div>
+        <div class="wr"><b>Startup B</b><div class="st"><span class="dot r"></span>Website gone</div><div class="news"><span class="pill bad">Down for 2 weeks</span></div><div class="when">checked · Mon</div></div>
+        <div class="wr"><b>Startup C</b><div class="st"><span class="dot w"></span>Moved address</div><div class="news"><span class="pill">Now redirects to a new domain</span></div><div class="when">checked · Mon</div></div>
+        <div class="wr"><b>Startup D</b><div class="st"><span class="dot"></span>Website working</div><div class="news"><span class="pill info">New pilot with an energy company</span></div><div class="when">news · Tue</div></div>
+        <div class="wr"><b>Startup E</b><div class="st"><span class="dot r"></span>Insolvency notice</div><div class="news"><span class="pill bad">Remove from shortlists?</span></div><div class="when">news · Wed</div></div>
+        <div class="wr"><b>Startup F</b><div class="st"><span class="dot"></span>Website working</div><div class="news"><span class="pill info">Hiring 5 engineers</span></div><div class="when">news · Thu</div></div>
+        <div class="wr"><b>Startup G</b><div class="st"><span class="dot"></span>Website working</div><div class="news"><span class="pill">No news</span></div><div class="when">checked · Mon</div></div>
+      </div>
+      <div class="card" style="display:flex;align-items:center;gap:16px;padding:16px 24px"><span class="lab">Monday summary</span><span class="muted">"2 shortlisted websites went offline, 5 news items." Sent with the daily digest, so nobody has to check by hand.</span></div>
+    </div>
+  </div>
+  <span class="mock">Mockup · example names</span>
+</section>
+
+<!-- 8. Privacy -->
+<section class="shot lite" id="s8-privacy">
+  <img class="logo-c" src="file:///Users/gthubaiuser/vc-scouting-system/vc-scouting-system/ui/static/assets/logo-lime.png" style="background:#0B0B0C;border-radius:14px;padding:8px">
+  <div><div class="eyebrow">Data protection</div><h2>The thinking happens on our computer. Only search words go out.</h2></div>
+  <div class="two">
+    <div class="box in"><h3><span class="tag">Stays inside</span>Never leaves GreenTech Hub</h3>
+      <ul><li>Partner emails and meeting notes we paste in</li><li>Partner names, contact people, emails and phone numbers</li><li>Our whole startup database, notes and shortlists</li><li>Contact notes, email drafts and the partner pipeline</li><li>The AI itself, which runs on our own computer</li></ul>
+      <div class="foot">Pasted texts are deleted automatically after 90 days.</div></div>
+    <div class="box out"><h3><span class="tag">May go out</span>Only after a click</h3>
+      <ul><li>Short search phrases, which you see before they are sent</li><li>A free search first; a paid search only if you choose it</li><li>Visits to public startup websites, to read them</li></ul>
+      <div class="foot">Every search is logged, so we can always show what left our computer.</div></div>
+  </div>
+</section>
+
+</body></html>

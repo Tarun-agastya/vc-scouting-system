@@ -1,0 +1,65 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand from the sources below.
+# Added 12 Nov 2026 as an extra DACH match for the CO₂-Bau use cases
+# (Startups_CO2-Beton_Asphalt_Industriebau, 11 Nov 2026); not in the research PDF.
+# Format and rules: templates/one_pager/FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Elektrisch gebrannter Kalk und Zement ohne Rauchgas
+name: Litherm Technologies
+website: https://www.litherm.com
+location: Wernigerode, Deutschland
+founded: '2019'
+team_size: k. A.
+sections:
+  loesung: >-
+    Litherm ersetzt fossil befeuerte Kalköfen durch eine vollelektrische Wirbelschicht-Kalzinierung:
+    Fein gemahlener Kalkstein wird in einem elektrisch beheizten Reaktor mit überhitztem Wasserdampf
+    gebrannt. Es entsteht hochwertiger Kalk, und das Prozess-CO₂ fällt ohne Rauchgas als konzentrierter
+    Strom an.
+  mehrwerte: >-
+    Mit Grünstrom entfallen die Emissionen aus der Brennstoffverbrennung vollständig. Das Prozess-CO₂ aus
+    dem Kalkstein, laut Unternehmen über 65 % der Emissionen im Kalksektor, wird konzentriert für Nutzung
+    oder Speicherung (CCU/CCS) bereitgestellt; die Abscheidung braucht keine zusätzliche Energie.
+  usp: >-
+    Keine Verbrennung, kein Rauchgas: Das CO₂ muss nicht aufwendig aus verdünntem Abgas abgetrennt werden,
+    sondern fällt nach der Dampfkondensation konzentriert an. Patentiertes Verfahren (europäisches Patent
+    erteilt); Kalkhersteller wie Graymont und die Kalkfabrik Netstal sind bereits als Investoren beteiligt.
+  zielgruppe: >-
+    Kalk- und Zementhersteller, die ihre Brennöfen dekarbonisieren wollen, und über sie die Abnehmer von
+    Kalk in Bauindustrie, Stahl und Wasseraufbereitung. Referenz: Pilotanlage auf dem Gelände der
+    Fels-Werke in Elbingerode (Sachsen-Anhalt), seit 2026 im Versuchsbetrieb unter Industriebedingungen.
+  geschaeftsmodell: >-
+    Industrialisierung gemeinsam mit Kalk- und Zementherstellern, die zum Teil zugleich Investoren sind;
+    mit der Seed-Runde wird die erste Anlage im Industriemaßstab entwickelt. Das Erlösmodell (Lizenz,
+    Anlagenverkauf oder Eigenbetrieb) ist noch nicht veröffentlicht.
+  prestige: >-
+    2019 von Felix Nelles (CEO), Dr. Thomas Stumpf und Prof. Dr. Markus Goldbrunner gegründet. Seed-Runde
+    über 6,5 Mio. € im März 2026 mit bmp Ventures (IBG-Fonds), Graymont, SkreenHouse Ventures (SigmaRoc),
+    Breakthrough Energy und UnternehmerTUM; 2026 unter den „Cleantech 50 to Watch“.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: Bitte zwei Bilder ergänzen (z. B. Pilotanlage Elbingerode, Reaktor) — assets/litherm/
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: Bitte Bild ergänzen (Prozessschema Kalkstein → Kalk + CO₂) — assets/litherm/
+sources:
+- 'Website, Team, Roadmap und News: https://www.litherm.com'
+- 'Impressum (HRB 37036, Amtsgericht Stendal): https://www.litherm.com/imprint'
+- 'Startbase, Seed-Runde (03.03.2026): https://www.startbase.de/news/litherm-schliesst-65-millionen-euro-seed-ab/'
+- 'Cleanthinking (12.04.2026): https://www.cleanthinking.de/litherm-elektrische-kalzinierung-kalk-zement/'
+review:
+  status: draft
+  open_questions:
+  - >-
+    Prestige-Abschnitt am 12.11.2026 aus Websuche ergänzt — Gründerangaben vor Versand prüfen
+    (Werdegang der Gründer nicht veröffentlicht).
+  - >-
+    Nicht aus dem Recherche-PDF: Zusatzkandidat für Use Case 1 (Zement) und 3 (Baustoffe). Litherm
+    senkt die Brennstoffemissionen; das Prozess-CO₂ wird nur mit anschließender Nutzung oder Speicherung
+    vermieden.
+  - Kapazität von Pilot- und Demoanlage, Energiebedarf und Kosten nicht veröffentlicht.
+  - Lead-Investor und Erlösmodell nicht veröffentlicht — im Gespräch klären.
+  - Teamgröße nicht recherchiert — bitte ergänzen.
+  - Zwei Bilder fehlen.

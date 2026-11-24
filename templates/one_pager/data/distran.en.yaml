@@ -1,0 +1,69 @@
+# GT Hub One-Pager (English) — translated from distran.de.yaml.
+# Written by templates/one_pager/translate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: Ultrasonic cameras locate gas, steam, and vacuum leaks
+name: Distran
+website: https://distran.swiss
+logo: assets/distran/logo_navy.png
+location: Zurich, Switzerland
+founded: '2013'
+team_size: 60+
+internal_note: >-
+  Suitable for MARTIN: early, continuous leak detection, e.g., in the flue gas system (reference
+  enfinium, UK)
+sections:
+  loesung: >-
+    Distran makes the ultrasonic noise of escaping pressurized gases visible – for all compressed
+    gases including air, steam, and vacuum. The Ultra Pro Max handheld camera is used for
+    patrols; the permanently installed SonicView monitors plant areas around the clock and
+    reports leaks to the control system (4–20 mA, OPC-UA) or via SMS.
+  mehrwerte: >-
+    One SonicView covers a radius of 20 m and reacts in 1 second. The handheld camera finds
+    leaks up to 10 times faster than point-based methods according to the provider and detects
+    0.2 L/h at 1 m; leak rates are quantified (models validated by INERIS).
+  usp: >-
+    Inventor of the first ultrasonic camera (2013): locates and quantifies leaks from a safe
+    distance, even in noisy environments. Handheld camera ATEX, IECEx, and UL certified; live
+    image and rewind in the web interface.
+  zielgruppe: >-
+    Oil and gas, chemicals, power generation. Waste incineration: enfinium (UK) uses the camera
+    at all 5 locations (2.7 million t of waste per year), among others for leaks in the flue
+    gas system and false air at induced draft fans. Other logos: TotalEnergies, Shell, BASF,
+    EDF, Engie.
+  geschaeftsmodell: >-
+    Sale of handheld and fixed cameras directly and through a dealer network, customers in
+    over 50 countries; Audalytics software for evaluation, reports, and export.
+  prestige: >-
+    Founded 2013 in Zurich, over 60 employees in Switzerland, Germany, France, Denmark, the
+    USA, and Bahrain. The cameras are also in use on the International Space Station.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    image: assets/distran/web03.png
+  visual_how_it_works:
+    label: How the Solution Works
+    image: assets/distran/web01.jpg
+sources:
+- 'Website: https://distran.swiss/'
+- 'Ultra Pro Max: https://distran.swiss/en/ultra-pro-max'
+- 'SonicView: https://distran.swiss/en/sonicview'
+- >-
+  hub-4, enfinium (21.02.2026): https://hub-4.com/news/enfinium-employs-leak-detection-technology-used-by-nasa-across-energy-from-waste-facilities
+review:
+  status: draft
+  open_questions:
+  - >-
+    Translated automatically from the Deutsch version (distran.de.yaml) — read it through
+    before use.
+  - >-
+    Misst keine Wanddicke, sondern erkennt Lecks früh — ergänzt eine Wanddickenmessung (z.
+    B. Voliro), ersetzt sie nicht.
+  - SonicView-Zulassung ATEX/IECEx laut Produktseite noch ausstehend.
+  - >-
+    Rechtsform und Adresse nicht geprüft (Kontaktseite nicht gelesen); seit 2013 kein junges
+    Startup mehr.

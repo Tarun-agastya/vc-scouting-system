@@ -93,13 +93,21 @@ def corner_radius(short_side: float) -> float:
 # below was MEASURED from the template image (1357 x 762) and scaled to our
 # 1280 x 720 page (x 0.9433) — not eyeballed.
 #
+#
+# Revised 11 Nov 2026 from the owner's updated template (screenshot 1640 x 945,
+# slide 1632 x 918, x 0.7843): a dashed frame round the card, a shorter card
+# and boxes to make room for the "Interner Hinweis" line underneath, boxes as
+# wide as the card, a navy-framed grey logo box, a darker green box border.
+#
 # One 16:9 page in CSS pixels. export_pptx.py divides by 96 to get inches, so
 # the HTML preview and the PowerPoint are the same layout by construction.
 PAGE_W, PAGE_H = 1280, 720
 PAGE_BG = "#F5F5F5"
 TEMPLATE_PURPLE = "#7258F8"     # the template's purple (boxes and claim)
-BOX_BORDER = "#5E662B"          # dark olive, 2px round the purple boxes
+BOX_BORDER = "#315A22"          # dark green, 2px round the purple boxes
 BORDER_PX = 2
+LOGO_BORDER = "#172C51"         # navy frame of the logo box
+LOGO_EMPTY = "#A5A5A5"          # the template's grey logo placeholder
 
 # Header: "GT Hub" left, "Matchmaking-Startups  <n>" right, a 1px rule under both.
 HDR_X0, HDR_X1 = 37, 1241
@@ -112,18 +120,23 @@ CLAIM_X, CLAIM_TOP = 37, 44
 CLAIM_MAX_PX, CLAIM_MIN_PX = 46, 26       # 46 = the template's size
 CLAIM_W = HDR_X1 - CLAIM_X
 
-# Left white card, square corners, no border.
-CARD_X, CARD_Y, CARD_W, CARD_H = 29, 109, 608, 599
+# Left white card, square corners, a grey dashed frame.
+CARD_X, CARD_Y, CARD_W, CARD_H = 29, 109, 608, 583
 CARD_PAD = 10
+CARD_BORDER, CARD_BORDER_PX = "#9F9F9F", 1.5
 NAME_PX, META_PX, WEB_PX = 24, 16, 12.5
 LOGO_W, LOGO_H = 110, 90                   # top-right of the card, flush with its corner
 ID_GAP = 14                                # between the name block and the first section
 
-# Right column: two equal purple boxes with an olive border.
-BOX_X, BOX_W = 652, 600
-BOX1_Y, BOX_H = 109, 292
-BOX2_Y = 416
+# Right column: two equal purple boxes with a dark green border.
+BOX_X, BOX_W = 648, 608
+BOX1_Y, BOX_H = 109, 281
+BOX2_Y = 403
 BOX_LABEL_PX = 23
+
+# Optional "Interner Hinweis: …" line under the card (small, italic, grey).
+NOTE_X, NOTE_Y, NOTE_W = 35, 698, 1200
+NOTE_PX, NOTE_COLOR = 9, "#707070"
 
 # Sections: heading (bold, underlined) + paragraph, one blank line between.
 BODY_MAX_PX, BODY_MIN_PX = 16, 10.0      # 16 = the template's size
@@ -133,7 +146,7 @@ LINE_H = 1.33
 # 27 Oct 2026). Fitting counts the larger heading lines, so a long page
 # shrinks its type a little more instead of overflowing.
 HEADING_SCALE = 1.25
-SECTIONS_W = CARD_W - 2 * CARD_PAD
+SECTIONS_W = CARD_W - 2 * CARD_PAD - 2 * CARD_BORDER_PX
 ID_TEXT_W = CARD_W - 2 * CARD_PAD - LOGO_W - 8   # name / meta / website sit left of the logo box
 
 
@@ -201,7 +214,12 @@ def sections_overflow(items, *, top: float = 100.0, safety: float = 0.97) -> boo
     """True when the text does NOT fit the card even at the smallest size — the
     card would clip it, so the page must not be exported until it is shortened."""
     width = SECTIONS_W * safety
-    return _sections_height(items, BODY_MIN_PX, width) > CARD_H - top - CARD_PAD
+    return _sections_height(items, BODY_MIN_PX, width) > sections_avail(top)
+
+
+def sections_avail(top: float) -> float:
+    """Height left for the sections inside the card's frame, below `top`."""
+    return CARD_H - top - CARD_PAD - 2 * CARD_BORDER_PX
 
 
 def _sections_height(items, size: float, width: float) -> float:
@@ -222,7 +240,7 @@ def fit_sections(items, *, top: float = 100.0, safety: float = 0.97) -> float:
     differently.
     """
     width = SECTIONS_W * safety
-    avail = CARD_H - top - CARD_PAD
+    avail = sections_avail(top)
     size = BODY_MAX_PX
     while size > BODY_MIN_PX:
         if _sections_height(items, size, width) <= avail:

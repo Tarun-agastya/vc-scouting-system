@@ -13,6 +13,9 @@ from processing import exclusions
 def _run(coro):
     """asyncio.run, then give later tests an event loop again (asyncio.run
     leaves none behind, which broke tests/test_gmail_imap.py)."""
+    import asyncio as _asyncio
+    if not _asyncio.iscoroutine(coro):
+        return coro
     import asyncio
     try:
         return asyncio.run(coro)

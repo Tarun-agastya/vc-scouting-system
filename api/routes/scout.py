@@ -147,7 +147,7 @@ async def search_startups(request: ScoutRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/add-startup")
-async def add_startup(
+def add_startup(
     request: StartupAddRequest,
 ):
     """
@@ -199,7 +199,7 @@ async def add_startup(
 
 
 @router.get("/startup/{startup_id}")
-async def get_startup(startup_id: str, db: Session = Depends(get_db)):
+def get_startup(startup_id: str, db: Session = Depends(get_db)):
     """Retrieve a single startup by ID (full record, for the detail/edit view)."""
     s = db.query(Startup).filter(Startup.id == startup_id).first()
     if not s:
@@ -242,7 +242,7 @@ async def get_startup(startup_id: str, db: Session = Depends(get_db)):
 
 
 @router.patch("/startup/{startup_id}")
-async def edit_startup(startup_id: str, changes: dict, db: Session = Depends(get_db)):
+def edit_startup(startup_id: str, changes: dict, db: Session = Depends(get_db)):
     """
     Apply a manual staff edit directly to a startup (data-stewardship: a human
     editing IS the reviewer, so this applies immediately — unlike the pipeline,
@@ -432,7 +432,7 @@ async def compare_startup(startup_id: str, limit: int = 5, db: Session = Depends
 
 
 @router.post("/mark-interest")
-async def mark_interest(request: MarkInterestRequest, db: Session = Depends(get_db)):
+def mark_interest(request: MarkInterestRequest, db: Session = Depends(get_db)):
     """
     Phase Q3: bulk Interested/Not Interested marking from Browse's
     selection toolbar (single-record marking reuses PATCH /scout/startup/{id}
@@ -474,7 +474,7 @@ async def mark_interest(request: MarkInterestRequest, db: Session = Depends(get_
 
 
 @router.get("/startup/{startup_id}/history")
-async def startup_history(startup_id: str, limit: int = 60, field: str = None,
+def startup_history(startup_id: str, limit: int = 60, field: str = None,
                           db: Session = Depends(get_db)):
     """
     What changed about this record, newest first.
@@ -498,7 +498,7 @@ async def startup_history(startup_id: str, limit: int = 60, field: str = None,
 
 
 @router.get("/excluded")
-async def list_excluded(db: Session = Depends(get_db)):
+def list_excluded(db: Session = Depends(get_db)):
     """Names/domains on the not-a-startup block list (processing/exclusions.py)."""
     from database.models import ExcludedEntity
     rows = db.query(ExcludedEntity).order_by(ExcludedEntity.created_at.desc()).all()
@@ -507,7 +507,7 @@ async def list_excluded(db: Session = Depends(get_db)):
 
 
 @router.delete("/excluded/{entity_id}")
-async def allow_again(entity_id: str, db: Session = Depends(get_db)):
+def allow_again(entity_id: str, db: Session = Depends(get_db)):
     """Take an entry off the block list: it may be ingested again from the next crawl."""
     from database.models import ExcludedEntity
     r = db.query(ExcludedEntity).filter(ExcludedEntity.id == entity_id).first()
@@ -520,7 +520,7 @@ async def allow_again(entity_id: str, db: Session = Depends(get_db)):
 
 
 @router.delete("/startup/{startup_id}")
-async def delete_startup(startup_id: str, confirm: bool = False, block: bool = False,
+def delete_startup(startup_id: str, confirm: bool = False, block: bool = False,
                          db: Session = Depends(get_db)):
     """
     Permanently delete a startup from PostgreSQL and Qdrant (manual, staff-driven).
@@ -558,7 +558,7 @@ MAX_BULK_DELETE = 500
 
 
 @router.post("/startups/bulk-delete")
-async def bulk_delete_startups(body: BulkDelete, db: Session = Depends(get_db)):
+def bulk_delete_startups(body: BulkDelete, db: Session = Depends(get_db)):
     """
     Delete the startups a person ticked in Browse — the same removal as the
     single DELETE /startup/{id} (row, search-index point, reviews and
@@ -609,7 +609,7 @@ def _domain_label(source: Optional[str], source_url: Optional[str]) -> str:
 
 
 @router.get("/source-sites")
-async def list_source_sites(db: Session = Depends(get_db)):
+def list_source_sites(db: Session = Depends(get_db)):
     """
     Distinct source websites actually present in the database, with counts —
     NOT the configured registry (see GET /sources for that; a site can be
@@ -632,7 +632,7 @@ async def list_source_sites(db: Session = Depends(get_db)):
 
 
 @router.get("/suggest")
-async def suggest_startups(q: str, limit: int = 8, db: Session = Depends(get_db)):
+def suggest_startups(q: str, limit: int = 8, db: Session = Depends(get_db)):
     """Name type-ahead for the ⌘K palette: the best keyword/name matches, no
     meaning search, so it answers in a few milliseconds per keystroke."""
     from processing import startup_search
@@ -640,6 +640,49 @@ async def suggest_startups(q: str, limit: int = 8, db: Session = Depends(get_db)
     if not q.strip():
         return {"results": []}
     return {"results": startup_search.suggest(db, q, limit=max(1, min(limit, 20)))}
+
+
+@router.get("/overview-stats")
+def overview_stats(db: Session = Depends(get_db)):
+    """
+    The Overview page's tiles and charts, as SQL aggregates over EVERY record.
+
+    The page used to pull the newest 1,000 records (846 KB at 3,500 records)
+    every 15 seconds and count them in the browser — so its tier, industry and
+    country charts described the newest 1,000 only, and every refresh rebuilt
+    the page from scratch. This answers the same questions in about 1 KB.
+    """
+    from datetime import datetime, timedelta
+    from sqlalchemy import func
+
+    now = datetime.utcnow()
+    n = func.count(Startup.id)
+    total = db.query(n).scalar() or 0
+    new_7d = db.query(n).filter(Startup.created_at >= now - timedelta(days=7)).scalar() or 0
+    tiers = {tier or "": count for tier, count in db.query(Startup.score_tier, n).group_by(Startup.score_tier)}
+    day = func.date(Startup.created_at)
+    since = datetime.combine((now - timedelta(days=13)).date(), datetime.min.time())
+    by_day = {str(d): count for d, count in
+              db.query(day, n).filter(Startup.created_at >= since).group_by(day) if d is not None}
+
+    def top(col, k=6):
+        rows = (db.query(col, n).filter(col.isnot(None), col != "")
+                .group_by(col).order_by(n.desc(), col).limit(k))
+        return [[value, count] for value, count in rows]
+
+    newest = (db.query(Startup.name, Startup.industry, Startup.created_at)
+              .order_by(Startup.created_at.desc().nullslast(), Startup.id.desc()).limit(6))
+    return {
+        "total": total,
+        "new_7d": new_7d,
+        "tiers": tiers,
+        "by_day": by_day,
+        "top_industries": top(Startup.industry),
+        "top_countries": top(Startup.country),
+        "newest": [{"name": name, "industry": industry,
+                    "created_at": created.isoformat() if created else None}
+                   for name, industry, created in newest],
+    }
 
 
 @router.get("/list")

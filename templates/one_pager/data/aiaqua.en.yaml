@@ -1,0 +1,238 @@
+# GT Hub One-Pager (English) — DRAFT, generated from AIAQUA.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: aiaqua.de.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: Software & Engineering for intelligent water and energy management
+name: AIAQUA
+website: https://aiaqua.tech
+location: Bozen
+founded: '2021'
+team_size: approx. 4
+logo: assets/aiaqua/logo.png
+sections:
+  loesung: >-
+    AIAQUA offers a combination of specialized engineering services and software solutions
+    for the management of water and energy resources. The company utilizes hydroinformatics
+    to integrate physical models, monitoring data, and artificial intelligence. This allows
+    for the modeling of water supply networks, the digitalization of water supply, and the
+    precise forecasting of river inflows for the hydropower sector.
+  mehrwerte: >-
+    The solutions aim for more efficient resource utilization by reducing water waste and
+    increasing pumping efficiency. The company already has 500 km of modeled networks and
+    supports over 15 municipalities and operators in optimizing their infrastructure.
+  usp: >-
+    In contrast to purely manual or insufficiently data-driven methods, AIAQUA uses a scientifically
+    sound basis from over 50 international publications. The platforms AquaNET and Fluvius
+    provide ready-to-use, intuitive tools for daily operations instead of purely theoretical
+    models.
+  zielgruppe: >-
+    The target group includes public bodies, utility companies, and industrial actors in the
+    water and energy sector. Practical applicability is reinforced by cooperation with provincial
+    authorities as well as the provision of software solutions such as AquaNET and Fluvius
+    for local water supply.
+  geschaeftsmodell: >-
+    The company generates revenue through the sale of customized engineering consulting as
+    well as through the provision of ready-made software solutions for daily network management.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    placeholder: 'Candidates in assets/aiaqua/: web01.jpg, web02.jpg, web03.jpg'
+  visual_how_it_works:
+    label: How the Solution Works
+    placeholder: 'Candidates in assets/aiaqua/: web01.jpg, web02.jpg, web03.jpg'
+sources:
+- >-
+  No pitch deck or database record — built from the company website and web research
+- >-
+  Website pages read: https://aiaqua.tech, https://aiaqua.tech/en/about-us/, https://aiaqua.tech/de/ueber-uns/,
+  https://aiaqua.tech/en/products-and-services/, https://aiaqua.tech/de/produkte-und-dienstleistungen/
+- 'Website: https://aiaqua.tech'
+- 'Logo: the website''s apple-touch-icon'
+- >-
+  Web search: https://www.unibz.it/en/home/companies-and-partnerships/knowledge-technology-transfer/spin-off
+- >-
+  Web search: https://www.unibzmagazine.it/it/magazine/article/aiaqua-zweites-spin-off-der-unibz-vorgestell
+- 'Web search: https://linkedin.com/company/aiaqua'
+- >-
+  Web search: https://www.ufficiostampa.provincia.tn.it/Comunicati/Aiaqua-nuova-sede-operativa-a-Rovereto-in-Progetto-Manifattura
+- 'Web search: https://idw-online.de/en/news772731'
+- >-
+  Web search: https://www.sourceready.com/supplier/detail/aiaqua-international-pty-limited
+manual:
+  location: Bozen
+  founded: '2021'
+  notes: >-
+    Location: offices at NOI Techpark Bozen and Progetto Manifattura Rovereto (aiaqua.tech).
+    Founded: presented as the second spin-off of the Free University of Bozen-Bolzano on 13
+    July 2021 (unibzmagazine.it). AIAQUA International Pty Limited (Shenzhen) is a different
+    company: its location, founding year 2007 and team size 11-50 do not apply.
+facts:
+  team_size:
+    value: ca. 4
+    reason: outranks
+    conflict: true
+    source:
+      kind: linkedin
+      url: https://linkedin.com/company/aiaqua
+      snippet: >-
+        a more informed, efficient, and sustainable management of water. AIAQUA employs 4
+        people (-20.0% YoY, -1 person), founded in 2021. Headquartered in Bolzano, Trentino-Al
+    alternatives:
+    - value: 11–50
+      kind: news
+      url: https://www.sourceready.com/supplier/detail/aiaqua-international-pty-limited
+  founded:
+    value: '2021'
+    reason: manual
+    conflict: false
+    source:
+      kind: manual
+      url: manual:your-input
+      snippet: 'Founded 2021 Headquarters: Bozen'
+    alternatives:
+    - value: '2007'
+      kind: news
+      url: https://www.sourceready.com/supplier/detail/aiaqua-international-pty-limited
+  location:
+    value: Bozen
+    reason: manual
+    conflict: false
+    source:
+      kind: manual
+      url: manual:your-input
+      snippet: 'Founded 2021 Headquarters: Bozen'
+    alternatives:
+    - value: Bolzano
+      kind: linkedin
+      url: https://linkedin.com/company/aiaqua
+    - value: Shenzhen
+      kind: news
+      url: https://www.sourceready.com/supplier/detail/aiaqua-international-pty-limited
+fact_candidates:
+  team_size:
+  - value: '4'
+    raw: 4 people
+    kind: linkedin
+    url: https://linkedin.com/company/aiaqua
+    snippet: >-
+      a more informed, efficient, and sustainable management of water. AIAQUA employs 4 people
+      (-20.0% YoY, -1 person), founded in 2021. Headquartered in Bolzano, Trentino-Al
+    low: 4.0
+    high: 4.0
+  - value: 1–10
+    raw: 1-10 employees
+    kind: linkedin
+    url: https://linkedin.com/company/aiaqua
+    snippet: >-
+      ne: +39 340 6874849, 3128060211 ... ## Workforce - Employees: 4 - Company Size: 1-10
+      employees - Yearly Growth: -20.0% - Breakdown: - By Country: Italy: 4 (100%) - By Departm
+    low: 1.0
+    high: 10.0
+  - value: 11–50
+    raw: 11-50 people
+    kind: news
+    url: https://www.sourceready.com/supplier/detail/aiaqua-international-pty-limited
+    snippet: >-
+      AL PTY LIMITED ### AIAQUA INTERNATIONAL PTY LIMITED +2 🇨🇳 China, Guangdong 2007 11-50
+      people Manufacturer/Trading Company Products 869 Products 869 AIAQUA INTERNATIONAL PTY
+    low: 11.0
+    high: 50.0
+  founded:
+  - value: '2021'
+    raw: Founded 2021
+    kind: manual
+    url: manual:your-input
+    snippet: 'Founded 2021 Headquarters: Bozen'
+    low: 2021.0
+    high: 2021.0
+  - value: '2021'
+    raw: founded in 2021
+    kind: news
+    url: >-
+      https://www.unibz.it/en/home/companies-and-partnerships/knowledge-technology-transfer/spin-off
+    snippet: >-
+      Spin-off / Free University of Bozen-Bolzano. ## AIAQUA AIAQUA was founded in 2021 and
+      offers an innovative solution for efficient and sustainable management of s
+    low: 2021.0
+    high: 2021.0
+  - value: '2021'
+    raw: founded in 2021
+    kind: linkedin
+    url: https://linkedin.com/company/aiaqua
+    snippet: >-
+      stainable management of water. AIAQUA employs 4 people (-20.0% YoY, -1 person), founded
+      in 2021. Headquartered in Bolzano, Trentino-Alto Adige, Italy. ... ## About AIAQUA is
+      a
+    low: 2021.0
+    high: 2021.0
+  - value: '2007'
+    raw: established in 2007
+    kind: news
+    url: https://www.sourceready.com/supplier/detail/aiaqua-international-pty-limited
+    snippet: >-
+      ts 869 AIAQUA INTERNATIONAL PTY LIMITED is a China and Australia joint venture, established
+      in 2007, operating as both a manufacturer and trading company based in Shenzhen, China.
+    low: 2007.0
+    high: 2007.0
+  location:
+  - value: Bozen
+    raw: 'Headquarters: Bozen'
+    kind: manual
+    url: manual:your-input
+    snippet: 'Founded 2021 Headquarters: Bozen'
+  - value: Bolzano
+    raw: 'Headquarters: Bolzano'
+    kind: linkedin
+    url: https://linkedin.com/company/aiaqua
+    snippet: >-
+      ## Company Details - Industry: Environmental Services - Type: Privately held - Headquarters:
+      Bolzano, Italy - Founded Year: 2021 - Homepage: aiaqua.tech - Aliases: AIAQUA Srl.,
+      aia
+  - value: Shenzhen
+    raw: based in Shenzhen
+    kind: news
+    url: https://www.sourceready.com/supplier/detail/aiaqua-international-pty-limited
+    snippet: >-
+      ture, established in 2007, operating as both a manufacturer and trading company based
+      in Shenzhen, China. With a factory spanning 2500 square meters and a team of 11-50 employee
+research:
+  covered:
+  - product
+  - figures
+  - traction
+  - business_model
+  - founded
+  - location
+  - team
+  missing:
+  - competition
+  website_found_via: your input
+  searches:
+    paid: 0
+    cached: 2
+    free: 0
+review:
+  status: draft
+  open_questions:
+  - Translated automatically from the Deutsch version — read it through before use.
+  - >-
+    Team size: sources disagree — printed 'ca. 4' from LinkedIn, linkedin.com, the highest-ranked
+    source. Others say: 11–50 (a third-party page, sourceready.com). Confirm, or enter the
+    right value in the 'Team size' field.
+  - >-
+    Images: 3 candidates were extracted to data/assets/aiaqua/. Pick two and enter them under
+    'visuals' as image: assets/aiaqua/<file> (in both language files).
+  - >-
+    Not found anywhere (database, website, web search): Competitors or the usual alternative.
+    Add it in 'Your input' and regenerate, or the section stays thin.
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - >-
+    Web search added 6 third-party source(s) (no paid credits). Facts from them come from
+    third parties — check them against the links under 'sources'.

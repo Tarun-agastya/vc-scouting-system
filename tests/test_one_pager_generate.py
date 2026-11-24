@@ -163,6 +163,7 @@ def test_yaml_has_every_field_the_renderer_requires(pdf_deck):
         "location": "Isny", "founded": "2021", "team_size": "11",
         "loesung": "Ein Traktor.", "mehrwerte": "11t CO2 pro Jahr.",
         "usp": "Wechselmodule.", "zielgruppe": "Höfe.", "geschaeftsmodell": "Verkauf.",
+        "prestige": "Ausgründung der Hochschule Kempten.",
     })
     for key in ("claim", "name", "location", "founded", "team_size", "sections", "visuals"):
         assert key in data
@@ -232,12 +233,14 @@ _DRAFT_DE = {
     "location": "Isny", "founded": "2021", "team_size": "11",
     "loesung": "Ein Traktor.", "mehrwerte": "11t CO2 pro Jahr.",
     "usp": "Wechselmodule.", "zielgruppe": "Höfe.", "geschaeftsmodell": "Verkauf.",
+    "prestige": "Ausgründung der Hochschule Kempten.",
 }
 _TRANSLATED_EN = {
     "claim": "Electric tractor with swappable batteries",
     "location": "Isny", "founded": "2021", "team_size": "11",
     "loesung": "A tractor.", "mehrwerte": "11t CO2 per year.",
     "usp": "Swappable modules.", "zielgruppe": "Farms.", "geschaeftsmodell": "Sales.",
+    "prestige": "Spin-off of Kempten University.",
 }
 
 
@@ -486,48 +489,58 @@ def test_no_logo_is_flagged_and_gets_an_initials_tile(pdf_deck, tmp_path):
     assert "logo" not in data
     assert any(q.startswith("No logo") for q in data["review"]["open_questions"])
     page = render_mod.render(data, tmp_path)
-    assert 'class="logo logo--text"' in page and "<span>ONOX</span>" in page   # purple plate with the name
+    assert 'class="logo logo--text"' in page and "<span>ONOX</span>" in page   # grey plate with the name
 
 
 def test_page_follows_the_gt_hub_template(pdf_deck, tmp_path):
-    """The owner's one-pager template (14 Oct 2026), measured: grey page, square
-    white card, two purple boxes with an olive border, a purple claim."""
+    """The owner's one-pager template (14 Oct 2026, revised 11 Nov 2026), measured:
+    grey page, square white card in a dashed frame, two purple boxes with a dark
+    green border, a navy-framed logo box, a purple claim, six sections."""
     import brand
     page = render_mod.render(_build(pdf_deck, _DRAFT_DE, lang="de"), tmp_path, embed=True)
-    for token in ("#F5F5F5", "#7258F8", "#5E662B", "font-family: 'Work Sans'", "font/ttf;base64"):
+    for token in ("#F5F5F5", "#7258F8", "#315A22", "#172C51", "dashed #9F9F9F",
+                  "font-family: 'Work Sans'", "font/ttf;base64"):
         assert token in page
+    assert page.count('<section class="sec">') == 6
+    assert "Zielgruppe, Kunden &amp; Referenzen" in page and "Prestige / Einordnung" in page
     assert "border-radius" not in page, "the template has square corners"
     assert "#6C5CE7" not in page and "#D7F159" not in page, "the old layouts' colours are gone"
     assert page.count('class="vbox') == 2 and 'class="rule"' in page
     # the template's own geometry, as measured from its image
-    assert (brand.CARD_W, brand.CARD_H) == (608, 599) and (brand.BOX_W, brand.BOX_H) == (600, 292)
+    assert (brand.CARD_W, brand.CARD_H) == (608, 583) and (brand.BOX_W, brand.BOX_H) == (608, 281)
+    assert brand.BOX2_Y + brand.BOX_H <= brand.CARD_Y + brand.CARD_H < brand.NOTE_Y, "room for the note line"
 
 
 def test_the_template_text_fits_at_the_templates_own_sizes():
-    """Calibration: the template's claim at 46px and its Lorem ipsum at ~16px."""
+    """Calibration: the template's claim at 46px, and its six Lorem ipsum
+    paragraphs (3, 2, 2, 3, 3, 2 lines in the 11 Nov template) at ~12.5-16px —
+    the template sets them at ~14px with headings at body size; ours are 1.25x."""
     import brand, i18n
     assert brand.fit_claim("1-Satz Value Proposition / Claim") == 46
-    lorem = ("Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor "
-             "invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam")
-    items = [(h, lorem) for _, h in i18n.sections("de")]
-    assert 14.5 <= brand.fit_sections(items, top=100) <= 16
+    l3 = ("Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut "
+          "labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea")
+    l2 = ("Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut "
+          "labore et dolore magna aliquyam erat, sed diam voluptua.")
+    items = [(h, t) for (_, h), t in zip(i18n.sections("de"), (l3, l2, l2, l3, l3, l2))]
+    assert 12.5 <= brand.fit_sections(items, top=110) <= 16
 
 
 def test_long_text_shrinks_to_fit_and_never_overflows_the_card(pdf_deck, tmp_path):
     import brand, i18n
-    long = " ".join(["Ein langer erklärender Satz über das Produkt und seine Kunden."] * 7)
+    # 50 words in each of the six sections: the top of the drafting word ranges.
+    long = " ".join(["Ein langer erklärender Satz über das Produkt und seine Kunden."] * 5)
     items = [(h, long) for _, h in i18n.sections("de")]
     px = brand.fit_sections(items, top=110)
     assert brand.BODY_MIN_PX <= px < 12 and not brand.sections_overflow(items, top=110)
     lines = sum(1 + brand.wrapped_lines(t, px, brand.SECTIONS_W * 0.97) for _, t in items) + len(items) - 1
-    assert lines * brand.LINE_H * px <= brand.CARD_H - 110 - brand.CARD_PAD + 1
+    assert lines * brand.LINE_H * px <= brand.sections_avail(110) + 1
 
 
 def test_text_that_cannot_fit_even_at_the_smallest_size_blocks_export(pdf_deck, tmp_path):
     """The card clips overflow; a page with cut-off text must not be exported."""
     huge = " ".join(["Ein langer erklärender Satz über das Produkt und seine Kunden."] * 40)
     data = _build(pdf_deck, dict(_DRAFT_DE, loesung=huge, mehrwerte=huge + " 11 t", usp=huge,
-                                 zielgruppe=huge, geschaeftsmodell=huge), lang="de")
+                                 zielgruppe=huge, geschaeftsmodell=huge, prestige=huge), lang="de")
     problems = render_mod.validate(data, tmp_path / "x.yaml")
     assert any("too long for the template" in p for p in problems)
     assert not any("too long" in p for p in render_mod.validate(_build(pdf_deck, _DRAFT_DE, lang="de"), tmp_path / "x.yaml"))
@@ -620,3 +633,84 @@ def test_an_unreadable_website_still_drafts_from_web_search(monkeypatch):
     assert seen and "Wareneingangskontrolle" in seen[0]
     seen.clear()
     assert llm_mod.draft("Nobody", "", "", lang="de", source_kind="record") is None and not seen
+
+
+# ── The 11 Nov 2026 template: six sections, internal note ─────────────────────
+
+def test_a_page_without_the_prestige_section_cannot_be_exported(pdf_deck, tmp_path):
+    data = _build(pdf_deck, dict(_DRAFT_DE, prestige=""), lang="de")
+    problems = render_mod.validate(data, tmp_path / "x.yaml")
+    assert any("missing required section: prestige (Prestige / Einordnung)" in p for p in problems)
+    assert any("Prestige / Background" in q for q in data["review"]["open_questions"])
+
+
+def test_co2_alone_is_not_a_figure_in_mehrwerte(pdf_deck, tmp_path):
+    """'₂'.isdigit() is True, so "CO₂" used to pass the 'Mehrwerte needs a number' rule."""
+    assert not render_mod.has_figure("Weniger CO₂ und weniger CO2.") and render_mod.has_figure("30 % weniger CO₂")
+    data = _build(pdf_deck, dict(_DRAFT_DE, mehrwerte="Senkt den CO₂-Fußabdruck des Betons deutlich."), lang="de")
+    assert any("contains no number" in p for p in render_mod.validate(data, tmp_path / "x.yaml"))
+
+
+def test_internal_note_prints_under_the_card_with_the_templates_label(pdf_deck, tmp_path):
+    data = _build(pdf_deck, _DRAFT_DE, lang="de")
+    assert 'class="note"' not in render_mod.render(data, tmp_path), "no note, no line"
+    data["internal_note"] = "nicht in der bereitgestellten Pipedrive-Liste enthalten."
+    page = render_mod.render(data, tmp_path)
+    assert '<p class="note">Interner Hinweis: nicht in der bereitgestellten Pipedrive-Liste enthalten.</p>' in page
+    assert render_mod.note_text({"internal_note": "Interner Hinweis: schon da"}, "de") == "Interner Hinweis: schon da"
+    assert render_mod.note_text({"internal_note": "not on the list"}, "en") == "Internal note: not on the list"
+
+
+def test_internal_note_is_translated_into_the_twin(pdf_deck, monkeypatch):
+    de = _build(pdf_deck, _DRAFT_DE, lang="de")
+    de["internal_note"] = "nicht in der Pipedrive-Liste"
+    monkeypatch.setattr(gen.llm_mod, "translate",
+                        lambda f, s, d: dict(_TRANSLATED_EN, internal_note="not in the Pipedrive list"))
+    en, ok = gen.translate_data(de, "en")
+    assert ok and en["internal_note"] == "not in the Pipedrive list"
+    assert en["sections"]["prestige"] == "Spin-off of Kempten University."
+
+
+def test_pptx_has_the_dashed_card_six_sections_and_the_note(pdf_deck, tmp_path):
+    import export_pptx
+    data = _build(pdf_deck, _DRAFT_DE, lang="de")
+    data["internal_note"] = "nicht in der Pipedrive-Liste"
+    prs = export_pptx.new_deck()
+    export_pptx.build_slide(prs, data, tmp_path, tmp_path / "tmp")
+    texts = " ".join(sh.text_frame.text for sh in prs.slides[0].shapes if sh.has_text_frame)
+    assert "Prestige / Einordnung" in texts and "Zielgruppe, Kunden & Referenzen" in texts
+    assert "Interner Hinweis: nicht in der Pipedrive-Liste" in texts
+    xml = prs.slides[0].shapes._spTree.xml
+    assert 'prstDash val="sysDot"' in xml, "the card has the template's dashed frame"
+
+
+def test_an_unknown_website_is_not_printed_as_a_link(pdf_deck, tmp_path):
+    data = _build(pdf_deck, _DRAFT_DE, lang="de")
+    data["website"] = "k. A."
+    page = render_mod.render(data, tmp_path)
+    assert 'class="web"' not in page and "https://k. A." not in page
+
+
+def test_k_a_never_breaks_across_lines(pdf_deck, tmp_path):
+    """A long location wrapped the meta line between "k." and "A." (Litherm, 12 Nov 2026)."""
+    data = _build(pdf_deck, _DRAFT_DE, lang="de")
+    data["team_size"] = "k. A."
+    page = render_mod.render(data, tmp_path)
+    assert "k. A." in page and "Teamgröße: k. A." not in page
+
+
+def test_translation_schema_has_a_slot_for_every_field_it_sends(monkeypatch):
+    """The note was sent but the schema had no key for it, so the model wrote on
+    inside "prestige" until it ran out of tokens (QPlanim, ARTICLY, 18 Nov 2026)."""
+    seen = {}
+
+    def fake_chat(system, user, *, num_predict, schema=None):
+        seen["schema"] = schema
+        return {k: "x" for k in llm_mod.TRANSLATE_KEYS}
+
+    monkeypatch.setattr(llm_mod, "_chat", fake_chat)
+    out = llm_mod.translate({"claim": "Claim", "internal_note": "nicht in der Liste"}, "de", "en")
+    schema = seen["schema"] or llm_mod._SCHEMA
+    assert set(llm_mod.TRANSLATE_KEYS) <= set(schema["properties"])
+    assert set(llm_mod.TRANSLATE_KEYS) <= set(schema["required"])
+    assert out["internal_note"] == "x"

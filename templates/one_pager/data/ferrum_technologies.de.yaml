@@ -1,0 +1,69 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand from the research PDF
+# (Startups_CO2-Beton_Asphalt_Industriebau, 11 Nov 2026) and the sources below.
+# Added 12 Nov 2026 as a DACH replacement for the non-DACH top matches.
+# Format and rules: templates/one_pager/FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Zementersatz und grünes Eisen aus Stahlwerksschlacke
+name: Ferrum Technologies
+website: https://ferrumtech.com
+location: Wien, Österreich
+founded: k. A.
+team_size: k. A.
+sections:
+  loesung: >-
+    Ferrum Technologies bereitet Schlacke aus Elektrolichtbogenöfen auf, die wegen ihres Eisen- und
+    Chromgehalts bisher kaum in der Zementherstellung nutzbar ist. In einem eigenen Schmelzverfahren
+    entstehen daraus ein hüttensandähnlicher, CO₂-armer Zementersatzstoff und grünes Eisen für die
+    Stahlherstellung.
+  mehrwerte: >-
+    Das in der Schlacke enthaltene Eisen (rund 30 %) wird zurückgewonnen; reduziert wird mit
+    Pflanzenkohle oder Silizium und Strom statt Kohle. Geplant sind je Werk rund 100.000 t Zementersatz
+    und 40.000 t grünes Eisen pro Jahr.
+  usp: >-
+    Adressiert beide Komponenten von Stahlbeton zugleich: den Zement über Klinkerersatz und den Stahl
+    über grünes Eisen. Der Eisenerlös verbessert die Wirtschaftlichkeit gegenüber reinen
+    Zementersatz-Ansätzen; genutzt werden sollen bestehende, stillgelegte Öfen der Stahlindustrie.
+  zielgruppe: >-
+    Zement- und Betonhersteller, die Klinker ersetzen wollen, Elektrostahlwerke mit Kosten für die
+    Schlackenentsorgung sowie Stahlhersteller als Abnehmer für grünes Eisen. Referenz: halbindustrieller
+    Test im 8-Tonnen-Ofen der Maschinenfabrik Liezen (MFL) in der Steiermark, dabei 50 t Eisen erzeugt.
+  geschaeftsmodell: >-
+    Eigene Produktion an Stahlstandorten; verkauft werden Zementersatzstoff und grünes Eisen. Bis 2030
+    sind zwei Werke geplant, wegen der Energiekosten voraussichtlich außerhalb Österreichs.
+  prestige: >-
+    Gegründet von Andreas Weber, Metallurge (Montanuniversität Leoben, WU Wien) mit Stationen bei
+    voestalpine und im Industrial-Tech-Team von Speedinvest; das Projekt startete er mit seinem früheren
+    Leobener Professor Dr. Eduard Bäck. Entwickelt im Climate Lab Wien; als Partner nennt die Website
+    u. a. Breakthrough Energy, Unruly Capital und aws.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: Bitte zwei Bilder ergänzen (z. B. Schmelzofen, Schlacke und Produkt) — assets/ferrum_technologies/
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: Bitte Bild ergänzen — assets/ferrum_technologies/
+sources:
+- Recherche-PDF "Startups CO2-Beton, Asphalt, Industriebau", Stand 11.11.2026
+- 'Website: https://ferrumtech.com'
+- 'Impressum (Climate Lab, Spittelauer Lände 45, 1090 Wien): https://ferrumtech.com/datenschutzerklaerung/'
+- >-
+  Trending Topics (Gastbeitrag des Climate Lab, Interview mit Andreas Weber, 23.01.2026):
+  https://www.trendingtopics.eu/mit-schlacke-zu-gruenem-stahl-und-zement/
+review:
+  status: draft
+  open_questions:
+  - >-
+    Prestige-Abschnitt am 12.11.2026 aus Websuche ergänzt — Gründerangaben vor Versand prüfen.
+  - >-
+    Hauptquelle ist ein Gastbeitrag des Climate Lab, keine unabhängige Berichterstattung.
+  - >-
+    Rolle der auf der Website genannten Partner (Breakthrough Energy, Unruly Capital, aws,
+    Wirtschaftsagentur Wien) unklar — Investor oder Förderung? Höhe der Finanzierung nicht veröffentlicht.
+  - Gründungsjahr nicht belegt (HubDrive nennt 2022) — bitte prüfen.
+  - Teamgröße nicht recherchiert — bitte ergänzen.
+  - >-
+    100.000 t Zementersatz und 40.000 t Eisen je Werk sind Planwerte; das Patent ist laut Gründer in den
+    USA angemeldet, Erteilung nicht belegt.
+  - Zwei Bilder fehlen.

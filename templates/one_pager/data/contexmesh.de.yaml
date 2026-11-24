@@ -1,0 +1,55 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand from the research PDF
+# (Startups_CO2-Beton_Asphalt_Industriebau, 11 Nov 2026) and the sources below.
+# Format and rules: templates/one_pager/FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Nichtmetallische Bewehrung, automatisiert verlegt
+name: ContexMesh
+location: Dornbirn, Österreich
+founded: '2023'
+team_size: k. A.
+sections:
+  loesung: >-
+    ContexMesh (Marke Contex Reinforcements) entwickelt und produziert nichtmetallische Bewehrung
+    aus Carbon-, Basalt- oder AR-Glasfasern für den Betonbau. Die Bewehrung wird automatisiert
+    verlegt.
+  mehrwerte: >-
+    Korrosionsfrei, dadurch werden dünnere Bauteile möglich; laut Unternehmen bis zu 70 %
+    weniger Betonbedarf. Weniger Beton und kein Bewehrungsstahl senken den CO₂-Fußabdruck
+    des Bauteils deutlich.
+  usp: >-
+    Kombiniert nichtmetallische Bewehrung mit automatisierter Verlegung, einsetzbar in Sanierung,
+    Fertigteilen und 3D-Betondruck.
+  zielgruppe: >-
+    Fertigteilwerke, Bauunternehmen im Brücken- und Industriebau sowie Sanierungsprojekte
+    mit korrosionsgefährdeter Bewehrung. Referenz: Sanierung der 120 m langen Krumbachbrücke
+    in Damüls, laut Unternehmen die erste vollständig nichtmetallisch bewehrte.
+  geschaeftsmodell: Herstellung und Lieferung von Bewehrungen an Fertigteilwerke und Bauunternehmen.
+  prestige: >-
+    Gegründet 2023 in Dornbirn von Thomas Fröis, Kathrin Fröis und Manuel Scheiderbauer. Erste
+    Finanzierungsrunde im siebenstelligen Bereich, Investoren nicht genannt.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: Bitte zwei Bilder ergänzen — assets/contexmesh/
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: Bitte Bild ergänzen — assets/contexmesh/
+sources:
+- Recherche-PDF "Startups CO2-Beton, Asphalt, Industriebau", Stand 11.11.2026
+- >-
+  Trending Topics: https://www.trendingtopics.eu/contextmesh-investment-vorarlberg/
+- 'WKO Firmen A-Z: https://firmen.wko.at/contexmesh-bewehrungen-gmbh/vorarlberg/'
+- 'Firmenbuch (evi.gv.at): https://www.evi.gv.at/f/600598h'
+review:
+  status: draft
+  open_questions:
+  - >-
+    Prestige-Abschnitt am 11.11.2026 aus Websuche ergänzt — Gründerangaben vor Versand prüfen.
+  - Keine offizielle Website gefunden — bitte ergänzen.
+  - Teamgröße nicht recherchiert — bitte ergänzen.
+  - Die 70 %-Angabe ist eine Unternehmensangabe — Bezugsgröße erfragen.
+  - Zwei Bilder fehlen.
+  - >-
+    Website nicht recherchiert — bitte ergänzen (sie erscheint dann als Link unter der Metazeile).

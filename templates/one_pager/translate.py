@@ -11,7 +11,7 @@ Reads <slug>.<lang>.yaml and writes <slug>.<other>.yaml next to it. Use it:
     it is renamed to <slug>.de.yaml first, then translated.
 
 Images, logo, website and sources are copied unchanged; claim, meta line and the
-five sections are translated by the local model, and every number in the result
+six sections are translated by the local model, and every number in the result
 is checked against the source version. The twin is always `status: draft`.
 
 Same isolation contract as generate.py (FORMAT.md §7): no pipeline imports.

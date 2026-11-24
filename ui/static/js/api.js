@@ -88,6 +88,7 @@ export const api = {
 
   // ── Startups ──────────────────────────────────────────────────────────
   listStartups: (filters) => get("/scout/list", filters),
+  overviewStats: () => get("/scout/overview-stats"),
   getStartup: (id) => get(`/scout/startup/${id}`),
   /** Distinct source websites actually present in the DB, with counts — powers the Browse source filter. */
   listSourceSites: () => get("/scout/source-sites"),

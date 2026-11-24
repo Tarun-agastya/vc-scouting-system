@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 @router.post("/reclassify")
-async def trigger_reclassify(limit: int = 20):
+def trigger_reclassify(limit: int = 20):
     """Queue a reclassification batch through the controller (GPU mutex)."""
     from processing import jobs
 
@@ -30,7 +30,7 @@ async def trigger_reclassify(limit: int = 20):
 
 
 @router.get("/status")
-async def classification_status(db: Session = Depends(get_db)):
+def classification_status(db: Session = Depends(get_db)):
     """
     Counts: how much of the DB is on the controlled taxonomy vs still
     pending. Must match reclassify_pending()'s own definition of "pending"

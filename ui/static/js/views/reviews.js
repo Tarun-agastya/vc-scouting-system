@@ -17,7 +17,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { api, fmt, esc } from "../api.js";
-import { toast, confirmAction, poll, getRecentBatches } from "../router.js";
+import { toast, confirmAction, poll, getRecentBatches, changed, forget } from "../router.js";
 import { wireSelection, clearOnEscape, nameList } from "../selection.js";
 
 const RISK = {
@@ -272,8 +272,9 @@ export default {
         // (which already used the true count.count()).
         const counts = await api.reviewCounts("pending");
         const c = counts.by_risk_level || {};
+        const tabsChanged = changed("reviews:tabs", counts.by_review_type || {});
         state.typeCounts = counts.by_review_type || {};
-        renderTabs();
+        if (tabsChanged) renderTabs();
         // Phase Y: also surface "N startups / M changes" so the grouped view's
         // count doesn't look contradictory next to the flat pending total.
         let groupsKpi = "";
@@ -282,6 +283,7 @@ export default {
           state.groupTotals = { total_groups: grouped.total_groups || 0, total_reviews: grouped.total_reviews || 0 };
           groupsKpi = `<div class="kpi"><div class="kpi__label">Startups w/ changes</div><div class="kpi__value">${state.groupTotals.total_groups}</div></div>`;
         } catch { /* non-fatal */ }
+        if (!changed("reviews:counts", [counts, state.groupTotals])) return;
         countsEl.innerHTML = `
           <div class="kpi kpi--accent"><div class="kpi__label">Pending</div><div class="kpi__value">${counts.total ?? 0}</div></div>
           ${groupsKpi}
@@ -320,6 +322,13 @@ export default {
           wantSingles ? api.listReviews({ ...commonFilters, review_type: (state.type && state.type !== "field_update") ? state.type : undefined, limit: PAGE_SIZE, offset: singlesGetOffset ? state.offset : 0 }) : Promise.resolve({ reviews: [] }),
           wantDupGroups ? api.listDuplicateGroups({ q: commonFilters.q, risk_level: commonFilters.risk_level, evidence_level: commonFilters.evidence_level, limit: 1000 }) : Promise.resolve({ groups: [] }),
         ]);
+        // The 10s poll used to rebuild the list AND the open review every
+        // time — the detail pane flashed a spinner, re-fetched the review and
+        // lost its scroll position and any half-made choice (11 Nov 2026).
+        // Same answer as last time: nothing to redraw.
+        const listChanged = changed("reviews:list",
+          [commonFilters, state.type, state.offset, groupsRes, singlesRes, dupRes]);
+        if (preserveSelection && !listChanged) return;
         state.primaryTotal = groupsGetOffset ? (groupsRes.total_groups || 0) : (singlesRes.total || 0);
         const groupEntries = (groupsRes.groups || []).map((g) => ({
           entryId: g.master_id, kind: "group",
@@ -366,9 +375,16 @@ export default {
         for (const id of state.selectedIds) if (!loadedIds.has(id)) state.selectedIds.delete(id);
       }
       renderList();
-      renderDetail();
+      // The open review is redrawn only if it is a different one now, or its
+      // own data changed — never just because some other row did.
+      if (!preserveSelection || detailSig() !== state.detailShownSig) renderDetail();
       renderQueueActions();
       renderPagination();
+    }
+
+    function detailSig() {
+      const entry = state.reviews.find((r) => r.entryId === state.selectedId);
+      return JSON.stringify([state.selectedId, entry || null]);
     }
 
     function renderList() {
@@ -1326,6 +1342,7 @@ export default {
       // wiped it. Anything that takes over the pane sets state.detailLocked
       // and is responsible for clearing it again.
       if (state.detailLocked) return;
+      state.detailShownSig = detailSig();
       if (!state.selectedId) {
         detailEl.innerHTML = `<div class="empty" style="padding:40px">Select an item from the list</div>`;
         return;
@@ -1566,6 +1583,7 @@ export default {
     document.addEventListener("keydown", onKeydown);
     const stopEsc = clearOnEscape(state.selectedIds, renderList);
 
+    forget("reviews:counts"); forget("reviews:tabs"); forget("reviews:list");
     mountBatchRow();
     loadResolverCard();
     loadCounts();
@@ -1575,7 +1593,7 @@ export default {
     // detail panel) so new reviews appear without a manual refresh.
     loadBlocked();
     loadRejected();
-    const stopPoll = poll(() => { loadCounts(); loadList(true); }, 10000);
+    const stopPoll = poll(() => { loadCounts(); loadList(true); }, 10000, { immediate: false });
 
     return () => {
       document.removeEventListener("keydown", onKeydown);

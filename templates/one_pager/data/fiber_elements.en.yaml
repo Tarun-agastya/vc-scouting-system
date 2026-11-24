@@ -1,0 +1,75 @@
+# GT Hub One-Pager (English) — translated from fiber_elements.de.yaml.
+# Written by templates/one_pager/translate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Format and rules: templates/one_pager/FORMAT.md
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: Basalt fiber reinforcement instead of steel in concrete
+name: Fiber Elements
+website: https://www.fiber-elements.com
+location: Leoben, Austria
+founded: '2023'
+team_size: n/a
+sections:
+  loesung: >-
+    Fiber Elements develops composite components made of basalt fiber that replace reinforcing
+    steel in concrete. The reinforcement is corrosion-free, thereby enabling slimmer concrete
+    components.
+  mehrwerte: >-
+    According to the company, the reinforcement is around three times as strong and two-thirds
+    lighter than steel, with up to 70% lower CO2 emissions. Less weight facilitates transport
+    and installation, and without corrosion, a large part of the concrete cover is eliminated.
+  usp: >-
+    Addresses the steel content in reinforced concrete, the second major source of CO2 besides
+    cement. Basalt is a naturally occurring rock; the fiber is produced without steel.
+  zielgruppe: >-
+    Construction companies and precast concrete factories, especially for components at risk
+    of corrosion and slim components in industrial and infrastructure construction.
+  geschaeftsmodell: >-
+    Manufacturing and sale of basalt fiber reinforcement elements to construction companies
+    and precast concrete plants.
+  prestige: >-
+    Founded in 2023 by architect Wolfgang Fiel at the Center for Applied Technology (ZAT)
+    in Leoben, after around ten years of research, within the Montanuniversität Leoben startup
+    scene. Seed funding of €2.6 million (July 2025), led by LEA Partners and the Amadeus APEX
+    Technology Fund.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    placeholder: Bitte zwei Bilder ergänzen (Bewehrungselement, Bauteil) — assets/fiber_elements/
+  visual_how_it_works:
+    label: How the Solution Works
+    placeholder: Bitte Bild ergänzen — assets/fiber_elements/
+sources:
+- Recherche-PDF "Startups CO2-Beton, Asphalt, Industriebau", Stand 11.11.2026
+- 'Website: https://www.fiber-elements.com'
+- >-
+  Trending Topics: https://www.trendingtopics.eu/fiber-elements-holt-26-millionen-euro-ersetzt-stahl-durch-ultrafeine-fasern/
+- >-
+  greentech.at: https://www.greentech.at/en/startup-fiber-elements-secures-e2-6-million-in-private-investment/
+- >-
+  WKO Steiermark: https://www.wko.at/stmk/news/leobener-start-up-ersetzt-baustahl-durch-basaltfasern
+- >-
+  EIT Manufacturing: https://www.eitmanufacturing.eu/news-events/news/fiber-elements-building-lighter-longer-lasting-and-low-carbon-concrete-with-basalt-fibres
+review:
+  status: draft
+  open_questions:
+  - >-
+    Prestige-Abschnitt am 11.11.2026 aus Websuche ergänzt — Gründerangaben vor Versand prüfen.
+  - >-
+    Translated automatically from the Deutsch version (fiber_elements.de.yaml) — read it through
+    before use.
+  - >-
+    Section 'Benefits & Performance': the translation contains 2, which the Deutsch version
+    does not. Check it.
+  - >-
+    Section 'USP & Competitive Differentiation': the translation contains 2, which the Deutsch
+    version does not. Check it.
+  - Teamgröße nicht recherchiert — bitte ergänzen.
+  - >-
+    Zulassung für tragende Bauteile und bisherige Referenzprojekte nicht recherchiert — im
+    Gespräch klären.
+  - Festigkeits- und CO₂-Angaben sind Unternehmensangaben — vor Versand prüfen.
+  - Geschäftsmodell (Verkauf vs. Lizenz) ist angenommen — bestätigen.
+  - Zwei Bilder fehlen.

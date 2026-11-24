@@ -6,6 +6,9 @@ from api.routes import scout as S
 
 
 def _run(coro):
+    import asyncio as _asyncio
+    if not _asyncio.iscoroutine(coro):
+        return coro
     return asyncio.run(coro)
 
 

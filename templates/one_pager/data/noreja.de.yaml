@@ -1,0 +1,63 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand on 18 Nov 2026 from the
+# company's own pages (sources below) for the Sparkasse search fields
+# (Prozesse, Prozessanalysen, KI). Format and rules: templates/one_pager/FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Generative Process Intelligence für kausale Prozessanalysen
+name: noreja
+website: https://noreja.com
+logo: assets/noreja/logo.png
+location: Hohenweiler (Vorarlberg), Österreich
+founded: '2021'
+team_size: k. A.
+internal_note: >-
+  Passend für Sparkasse: Prozessanalysen (z. B. Kredit- und Marktfolgeprozesse); lokale KI-Modelle wählbar
+sections:
+  loesung: >-
+    noreja rekonstruiert aus Systemdaten ein kausales Prozessmodell, also einen Graphen verknüpfter
+    Schritte statt eines flachen Event-Logs. Die Daten kommen direkt aus relationalen Datenbanken oder
+    REST-APIs (u. a. SAP, Oracle, ServiceNow, Dynamics). Die KI-Assistentin Minerva analysiert den
+    Graphen und liefert Ergebnisse als Excel, Word, PDF oder PowerPoint.
+  mehrwerte: >-
+    10 vorgefertigte Analyse-Agenten decken u. a. Wartezeiten, Nacharbeit, Termintreue, Ursachen und
+    Automatisierungspotenzial ab. Der Compliance-Agent prüft alle Fälle gegen Freigabegrenzen,
+    Vier-Augen-Prinzip und Funktionstrennung – genau die Fragen „wer darf was, was lässt sich
+    automatisieren“.
+  usp: >-
+    Kausaler Prozessgraph statt klassischem Process Mining: Störfaktoren werden nicht nur sichtbar,
+    sondern identifiziert und quantifiziert. Pro Chat wählbar: lokales Modell in norejas eigener
+    Infrastruktur oder Cloud-Modell; als vertraulich markierte Inhalte gehen nie an ein Cloud-Modell.
+    ISO 27001 und DSGVO laut Website.
+  zielgruppe: >-
+    Unternehmen mit prozesslastigen Kernsystemen, z. B. Order-to-Cash oder Purchase-to-Pay. Auf der
+    Website als Kunden und Partner genannt u. a. NORD/LB, KBC, A1 und PwC; Partner der BOC Group mit
+    Integration in ADONIS.
+  geschaeftsmodell: >-
+    Software-Plattform mit Einstieg über eine Demo; Betreuung über Kompetenzcenter in Freiburg,
+    Stuttgart, Karlsruhe, Mannheim, München und Augsburg. Preise auf Anfrage.
+  prestige: >-
+    Gegründet 2021, Geschäftsführer Philipp Waibel und Lukas Pfahlsberger; als Mitgründer wird Jan
+    Mendling genannt. Mehrere von der österreichischen FFG geförderte Forschungsprojekte; BOC Group
+    nennt noreja „die Expertenlösung am Markt“ für Störfaktoren in Geschäftsprozessen.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    image: assets/noreja/web03_crop.png
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    image: assets/noreja/web01.jpg
+sources:
+- 'Website: https://noreja.com'
+- 'Impressum: https://noreja.com/de/impressum'
+- 'Minerva: https://noreja.com/de/minerva'
+- 'BOC Group Partner: https://www.boc-group.com/de/partner/noreja/'
+- 'startbase (Gründung März 2021, Gründer): https://www.startbase.de/organization/noreja/'
+- 'FFG-Projekte: https://projekte.ffg.at/projekt/4679032/pdf'
+review:
+  status: draft
+  open_questions:
+  - Keine Sparkasse oder Finanz Informatik als Kunde genannt; Bankbezug nur über NORD/LB- und KBC-Logos.
+  - Wo „Minerva (On-Premise)“ läuft (eigene Infrastruktur der Bank?) ist nicht beschrieben — für KRITIS klären.
+  - Diktierfunktion nutzt laut Website einen Sprachdienst von OpenAI.
+  - Teamgröße nicht gefunden.

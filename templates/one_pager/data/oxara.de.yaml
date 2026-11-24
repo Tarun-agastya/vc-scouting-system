@@ -1,0 +1,69 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand from the research PDF
+# (Startups_CO2-Beton_Asphalt_Industriebau, 11 Nov 2026) and the sources below.
+# Added 12 Nov 2026 as an extra DACH match for the CO₂-Bau use cases.
+# Format and rules: templates/one_pager/FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Zementfreie Bindemittel aus Abbruch und Aushub
+name: Oxara
+website: https://oxara.earth
+location: Dietikon (ZH), Schweiz
+founded: '2019'
+team_size: k. A.
+sections:
+  loesung: >-
+    Oxara macht aus mineralischen Abfallströmen wie Mischabbruch oder tonhaltigem Aushub mit einem
+    Aktivator auf Mineralsalzbasis Bindemittel ohne Portlandzement. Oulesse® Light ersetzt als
+    Zusatzstoff einen Teil des Zements, Oulesse® HP ist ein zementfreies Bindemittel für Transportbeton;
+    beide laufen auf bestehenden Betonanlagen.
+  mehrwerte: >-
+    Oulesse HP senkt den CO₂-Fußabdruck laut Unternehmen um bis zu 70 % gegenüber CEM-I-Zement und
+    verwertet bis zu 400 kg Mischabbruch pro Tonne; Oulesse Light ersetzt bis zu 50 % des Zements. Mit
+    Oulesse hergestellte Pflastersteine erreichen laut Müller-Steinag bis zu 55 % weniger CO₂.
+  usp: >-
+    Nutzt lokal anfallenden Abbruch und Aushub statt Klinker und lässt sich ohne Umbau in bestehende
+    Beton- und Fertigteilproduktion integrieren. Patentierte Zusatzmittel- und Bindemitteltechnologie,
+    Herstellung über einen industriellen Lohnfertiger.
+  zielgruppe: >-
+    Transportbeton- und Fertigteilwerke, Bauunternehmen und Bauherren mit CO₂-Zielen; Einsatz bisher in
+    Pflastersteinen, Fertigteilen, Innenwänden, Magerbeton und Estrich. Referenzen: CREABETON
+    (Müller-Steinag), KIBAG, Stadt Winterthur und 19 abgeschlossene Projekte, u. a. YOND Campus Zürich.
+  geschaeftsmodell: >-
+    Verkauf von Zusatzstoff und Bindemittel an Beton- und Fertigteilhersteller. Oxara entwickelt die
+    Rezepturen gemeinsam mit dem Kunden und begleitet den Weg vom ersten Versuch in die Serienproduktion.
+  prestige: >-
+    Ausgründung der ETH Zürich, 2019 gegründet von Dr. Gnanli Landrou (Forbes 30 Under 30) und Dr.
+    Thibault Demoulin. Investoren u. a. buildify.earth und Samih Sawiris (2024) sowie Medley Ventures, der
+    Fonds der Too-Good-To-Go-Gründer (2026); Top 100 Swiss Startup Award 2021, Venture Kick.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: Bitte zwei Bilder ergänzen (z. B. CREABETON-Pflaster, Innenwand) — assets/oxara/
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: Bitte Bild ergänzen (Abbruch/Aushub + Aktivator → Bindemittel) — assets/oxara/
+sources:
+- Recherche-PDF "Startups CO2-Beton, Asphalt, Industriebau", Stand 11.11.2026
+- 'Website: https://oxara.earth'
+- 'Oxara, Team: https://oxara.earth/en/about/meet-oxara.html'
+- 'Oxara, Oulesse Light: https://oxara.earth/en/products/oulesse-light.html'
+- 'Oxara, Oulesse HP: https://oxara.earth/en/products/oulesse-hp.html'
+- 'Oxara, Projekte: https://oxara.earth/en/projects/completed.html'
+- 'Startupticker, Pre-Series-A (26.04.2024): https://startupticker.ch/en/news/oxara-finalises-pre-series-a-round'
+- 'immo-invest, Medley Ventures (19.02.2026): https://www.immo-invest.ch/en/investor-steigt-bei-zirkulaerem-baustoffentwickler-ein'
+review:
+  status: draft
+  open_questions:
+  - >-
+    Prestige-Abschnitt am 12.11.2026 aus Websuche ergänzt — Gründerangaben vor Versand prüfen.
+  - >-
+    Eignung für Stahlbeton begrenzt: Die Produkte sind für die Expositionsklassen X0, XF1 und XC1–XC2
+    ausgewiesen, eine Zulassung für tragende Bauteile ist nicht belegt (PDF-Einschätzung „Mittel“).
+  - >-
+    Series A über 20 Mio. CHF war bis März 2026 angestrebt — Abschluss nicht bestätigt.
+  - >-
+    CO₂-Angaben unterscheiden sich je Quelle und Produkt (90 % / 70 % / 55 %) — vor Versand
+    vereinheitlichen.
+  - Teamgröße nicht recherchiert (Website listet 13 Personen) — bitte ergänzen.
+  - Zwei Bilder fehlen.

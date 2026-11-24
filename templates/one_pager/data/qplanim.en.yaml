@@ -1,0 +1,64 @@
+# GT Hub One-Pager (English) — translated from qplanim.de.yaml.
+# Written by templates/one_pager/translate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: AI vectorization of scanned drawings into CAD data
+name: QPlanim
+website: https://www.qplanim.de
+logo: assets/qplanim/logo.png
+location: Darmstadt, Germany
+founded: n/a
+team_size: n/a
+internal_note: >-
+  Suitable for CB-tec: Raster-to-vector for scanned templates; so far construction drawings,
+  mechanical engineering planned
+sections:
+  loesung: >-
+    QPlanim converts scanned or digital construction drawings (PDF, PNG, TIFF) into a clean,
+    CAD-compatible vector file using AI. Lines, rooms, walls, doors, windows, and labels are
+    recognized; dimensions and layers can then be further processed in the usual CAD program.
+  mehrwerte: >-
+    Instead of redrawing plans by hand, the vector file is created in a few seconds according
+    to the provider; the 3 common formats PDF, PNG and TIFF are supported. Analog existing
+    plans become usable again for planning, renovation, and area management.
+  usp: >-
+    Own procedure filed with the German Patent and Trade Mark Office (October 2025). Developed
+    from the publicly funded research project DOTD with the Darmstadt University of Applied
+    Sciences; the parent company B&L OCR Systeme brings years of experience in document recognition.
+  zielgruppe: >-
+    Property owners, public construction authorities, housing companies, and planning offices;
+    according to the project partner, also mechanical engineering, energy sector, and automotive
+    industry in the future. The website does not mention specific customers.
+  geschaeftsmodell: >-
+    Software solution for vectorization, first version via a web frontend. Prices and deployment
+    form (Cloud or On-Premise) are not publicly specified.
+  prestige: >-
+    Managing Directors Steffen Hörning and Torsten Sonntag; shareholder B&L OCR Systeme GmbH.
+    Awarded with the "AI Innovator" seal of the German Innovation Institute (June 2026).
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    image: assets/qplanim/web02.png
+  visual_how_it_works:
+    label: How the Solution Works
+    image: assets/qplanim/web01.jpg
+sources:
+- 'Website: https://www.qplanim.de/'
+- 'Impressum: https://www.qplanim.de/impressum/'
+- >-
+  formstar, Von DOTD zu QPlanim (07.04.2025): https://formstar.de/2025/04/07/von-dotd-zu-qplanim-neue-ki-loesung-zur-vektorisierung-technischer-zeichnungen-zeigt-erste-ergebnisse/
+review:
+  status: draft
+  open_questions:
+  - >-
+    Translated automatically from the Deutsch version (qplanim.de.yaml) — read it through
+    before use.
+  - >-
+    Bisher Bauzeichnungen, keine Handskizzen und keine Fertigungszeichnungen — Fit für CB-tec
+    im Gespräch prüfen.
+  - Ausgabeformate (DXF/DWG) nicht genannt.
+  - Gründungsjahr und Teamgröße nicht gefunden.

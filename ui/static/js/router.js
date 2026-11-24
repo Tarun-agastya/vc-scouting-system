@@ -37,6 +37,7 @@ async function resolve() {
   document.querySelectorAll(".nav__item").forEach((el) =>
     el.classList.toggle("is-active", el.dataset.route === name));
   document.getElementById("topbar-title").textContent = view.title || "";
+  document.body.classList.remove("nav-open");      // a narrow window's menu closes on navigation
 
   const el = document.getElementById("view");
   el.innerHTML = `<div class="row" style="padding:40px;justify-content:center">
@@ -113,25 +114,48 @@ export function confirmAction(message) {
    every 2s when nothing was running at all (measured 16 Aug). A fixed
    interval can't express "fast while it matters, idle otherwise". */
 
-export function poll(fn, ms) {
+export function poll(fn, ms, { immediate = true } = {}) {
   let stopped = false;
   let timer = null;
 
+  const delayOf = () => {
+    try {
+      return typeof ms === "function" ? ms() : ms;
+    } catch {
+      return 5000; // a broken interval callback must never stop the poller
+    }
+  };
   const tick = async () => {
     if (stopped) return;
     if (!document.hidden) {
       try { await fn(); } catch { /* transient errors shouldn't kill the poller */ }
     }
     if (stopped) return;
-    let delay;
-    try {
-      delay = typeof ms === "function" ? ms() : ms;
-    } catch {
-      delay = 5000; // a broken interval callback must never stop the poller
-    }
-    timer = setTimeout(tick, delay);
+    timer = setTimeout(tick, delayOf());
   };
-  tick();
+  // immediate:false when the view has just loaded the same data itself —
+  // otherwise every page fetched everything twice on open (measured 11 Nov:
+  // Reviews' 82 KB duplicate groups, Regional's stats, the one-pager list).
+  if (immediate) tick();
+  else timer = setTimeout(tick, delayOf());
 
   return () => { stopped = true; if (timer) clearTimeout(timer); };
+}
+
+/* ── Redraw only on change ────────────────────────────────────────────────
+   A poll that rebuilds the page with identical data still costs: scroll
+   position and open dropdowns reset, hover flickers, and over a remote
+   desktop (TeamViewer) the whole screen is re-sent. `changed(key, data)` is
+   true only when `data` differs from what the same key saw last time. */
+const lastSeen = new Map();
+
+export function changed(key, data) {
+  const sig = JSON.stringify(data);
+  if (lastSeen.get(key) === sig) return false;
+  lastSeen.set(key, sig);
+  return true;
+}
+
+export function forget(key) {
+  lastSeen.delete(key);
 }

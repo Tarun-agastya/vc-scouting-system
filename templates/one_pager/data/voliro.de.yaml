@@ -1,0 +1,56 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand on 18 Nov 2026 from the
+# company's own pages (sources below) for MARTIN GmbH: wall-thickness measurement
+# on heat exchangers / boilers to avoid leaks and downtime. Format: FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Kontakt-Inspektionsdrohne für Wanddickenmessung an Anlagen
+name: Voliro
+website: https://voliro.com
+logo: assets/voliro/logo.png
+location: Zürich, Schweiz
+founded: '2019'
+team_size: k. A.
+internal_note: >-
+  Passend für MARTIN: Wanddickenmessung (UT, Hochtemperatur-UT, EMAT) an Kesselwänden ohne Gerüst
+sections:
+  loesung: >-
+    Die Drohne Voliro T fliegt an Rohrleitungen, Kesselwände, Wäscher, Silos oder Tanks heran und misst mit
+    Kontakt-Sensorik die Wanddicke – per Ultraschall, Hochtemperatur-Ultraschall oder EMAT. Sie drückt mit
+    bis zu 30 N stabil gegen die Oberfläche; der Live-A-Scan ist während der Messung sichtbar, das Ergebnis
+    kommt als Prüfbericht.
+  mehrwerte: >-
+    Messbereich 4–150 mm (EMAT 2–150 mm) bei 0,06 mm Auflösung, Hochtemperatur-UT von 0 bis 260 °C, auch
+    im laufenden Betrieb. Laut Anbieter bis zu 2 Wochen weniger Stillstand als mit konventionellen
+    Methoden, ohne Gerüst und mit 1–2 Personen.
+  usp: >-
+    Kontaktmessung aus der Luft statt Gerüst, Seilzugang oder Hubsteiger – auch dort, wo heute nur in der
+    Revision gemessen wird. Normkonforme Ultraschallprüfung nach EN 12668-1 und ISO 16831:2012.
+  zielgruppe: >-
+    Energie- und Versorgungsunternehmen, Öl und Gas, Zement sowie Prüfdienstleister. Referenzen: Shell,
+    Petronas und Holcim als frühe Anwender, Mistras, Acuren und Team Inc. im kommerziellen Einsatz; aktiv
+    in 17 Ländern mit rund 100 Inspektionen pro Monat.
+  geschaeftsmodell: >-
+    Drohnenplattform mit wechselbaren Mess-Nutzlasten für Anlagenbetreiber und Prüfdienstleister; Angebot
+    und Preise auf Anfrage.
+  prestige: >-
+    Ausgründung aus dem Autonomous Systems Lab der ETH Zürich (Forschung seit 2016), 2019 gegründet mit
+    Unterstützung von Wyss Zurich. CEO und Mitgründer Timo Müller, Verwaltungsratspräsident Prof. Roland
+    Siegwart; Fast Company: eines der 10 innovativsten Robotikunternehmen 2023.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    image: assets/voliro/web01.png
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    image: assets/voliro/web02.png
+sources:
+- 'Website: https://voliro.com/'
+- 'Power Plants: https://voliro.com/industry/improve-worker-safety-operational-efficiency-and-data-quality-in-your-power-plant/'
+- 'Unternehmen: https://voliro.com/company/'
+review:
+  status: draft
+  open_questions:
+  - Wärmetauscherrohre im Rauchgas (Innenraum des Kessels) sind nicht ausdrücklich genannt — nur „Boiler Walls“; Zugang im Feuerraum klären.
+  - Keine Messung über Live-Betriebsdaten, sondern wiederkehrende Messungen — als Datenquelle für ein Monitoring einordnen.
+  - Teamgröße und Finanzierung nicht gefunden.

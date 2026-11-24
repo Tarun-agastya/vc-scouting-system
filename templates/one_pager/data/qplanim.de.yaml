@@ -1,0 +1,55 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand on 18 Nov 2026 from the
+# company's own pages (sources below) for CB-tec: document-to-CAD / vectorisation
+# of scanned drawings. Format: FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: KI-Vektorisierung gescannter Zeichnungen zu CAD-Daten
+name: QPlanim
+website: https://www.qplanim.de
+logo: assets/qplanim/logo.png
+location: Darmstadt, Deutschland
+founded: k. A.
+team_size: k. A.
+internal_note: >-
+  Passend für CB-tec: Raster-zu-Vektor für gescannte Vorlagen; bisher Bauzeichnungen, Maschinenbau geplant
+sections:
+  loesung: >-
+    QPlanim wandelt eingescannte oder digitale Bauzeichnungen (PDF, PNG, TIFF) per KI in eine saubere,
+    CAD-kompatible Vektordatei um. Erkannt werden Linien, Räume, Wände, Türen, Fenster und Beschriftungen;
+    Maße und Layer bearbeitet man danach im gewohnten CAD-Programm weiter.
+  mehrwerte: >-
+    Statt Pläne von Hand nachzuzeichnen, entsteht die Vektordatei laut Anbieter in wenigen Sekunden; die
+    3 gängigen Formate PDF, PNG und TIFF werden unterstützt. Analoge Bestandspläne werden so wieder für
+    Planung, Sanierung und Flächenmanagement nutzbar.
+  usp: >-
+    Eigenes, beim Deutschen Patent- und Markenamt angemeldetes Verfahren (Oktober 2025). Entstanden aus
+    dem öffentlich geförderten Forschungsprojekt DOTD mit der Hochschule Darmstadt; die Mutter B&L OCR
+    Systeme bringt langjährige Erfahrung in Dokumentenerkennung ein.
+  zielgruppe: >-
+    Bestandshalter, öffentliche Bauverwaltungen, Wohnungsbaugesellschaften und Planungsbüros; laut
+    Projektpartner perspektivisch auch Maschinenbau, Energiebranche und Automobilindustrie. Namentliche
+    Kunden nennt die Website nicht.
+  geschaeftsmodell: >-
+    Softwarelösung zur Vektorisierung, erste Version über ein Web-Frontend. Preise und
+    Bereitstellungsform (Cloud oder On-Premise) sind öffentlich nicht angegeben.
+  prestige: >-
+    Geschäftsführer Steffen Hörning und Torsten Sonntag; Gesellschafterin B&L OCR Systeme GmbH.
+    Ausgezeichnet mit dem Siegel „KI-Innovator“ des Deutschen Innovationsinstituts (Juni 2026).
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    image: assets/qplanim/web02.png
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    image: assets/qplanim/web01.jpg
+sources:
+- 'Website: https://www.qplanim.de/'
+- 'Impressum: https://www.qplanim.de/impressum/'
+- 'formstar, Von DOTD zu QPlanim (07.04.2025): https://formstar.de/2025/04/07/von-dotd-zu-qplanim-neue-ki-loesung-zur-vektorisierung-technischer-zeichnungen-zeigt-erste-ergebnisse/'
+review:
+  status: draft
+  open_questions:
+  - Bisher Bauzeichnungen, keine Handskizzen und keine Fertigungszeichnungen — Fit für CB-tec im Gespräch prüfen.
+  - Ausgabeformate (DXF/DWG) nicht genannt.
+  - Gründungsjahr und Teamgröße nicht gefunden.

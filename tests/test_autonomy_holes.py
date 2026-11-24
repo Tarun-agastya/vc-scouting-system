@@ -25,6 +25,12 @@ from processing.deduplicator import normalize_company_name
 from processing.review_resolver import resolve_pending
 
 
+
+def _call(result):
+    """Route handlers are plain functions since 11 Nov 2026 (FastAPI runs them
+    in its thread pool); the ones that await something are still coroutines."""
+    return asyncio.run(result) if asyncio.iscoroutine(result) else result
+
 def _keep_high(*a, **k):
     return {"winner": None, "none_fit": False, "confidence": "high",
             "reasoning": "stored value fits", "considered": ["x"], "model": "t"}
@@ -128,7 +134,7 @@ def test_bulk_approving_does_not_earn_the_model_autonomy(make, db, monkeypatch):
             evidence={"field_adjudications": {"funding_stage": {
                 "winner": "Seed", "confidence": "high", "none_fit": False}}}).id))
 
-    asyncio.run(R.bulk_approve_reviews(R.BulkReviewRequest(ids=ids), db=SessionLocal()))
+    _call(R.bulk_approve_reviews(R.BulkReviewRequest(ids=ids), db=SessionLocal()))
 
     db.expire_all()
     assert db.query(DecisionAudit).filter(DecisionAudit.review_id.in_(ids)).count() == 0

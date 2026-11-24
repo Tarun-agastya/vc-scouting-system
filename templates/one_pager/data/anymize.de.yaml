@@ -1,0 +1,61 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand on 18 Nov 2026 from the
+# company's own pages (sources below) for the Sparkasse search field
+# "Challengen von Kreditvorlagen durch die Marktfolge". Format: FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Anonymisierter KI-Arbeitsplatz für Banken und Kreditprozesse
+name: anymize
+website: https://anymize.ai
+logo: assets/anymize/logo_crop.png
+location: Kiel, Deutschland
+founded: '2025'
+team_size: k. A.
+internal_note: >-
+  Passend für Sparkasse: KI-Unterstützung beim Erstellen und Challengen von Kreditvorlagen; On-Premise möglich
+sections:
+  loesung: >-
+    anymize erkennt in Dokumenten und Prompts Namen, IBANs, Kontonummern und Aktenzeichen und ersetzt sie
+    durch Platzhalter, bevor eine Anfrage das Haus verlässt; die Antwort wird wieder re-identifiziert. Für
+    das Firmenkundengeschäft gibt es 20 ausgearbeitete Anleitungen, vom Mittelstandskredit-Antrag bis zum
+    Erstentwurf der Kreditvorlage an Vorstand und KomKred.
+  mehrwerte: >-
+    Laut Anbieter entsteht der Erstentwurf einer Kreditvorlage in rund 120 Minuten statt 3–5 Stunden.
+    Antragsteller, Engagement- und Preisdaten werden mit über 95 % Genauigkeit erkannt (Pflicht-Spot-Check
+    10 %). Plausibilisierung: Selbstauskunft gegen BWA, EBITDA-Tragfähigkeit und Liquiditätsplan.
+  usp: >-
+    Für Banken gebaut: Marktfolge-Votum und Beschlussempfehlung bleiben ausdrücklich beim Menschen. Dazu
+    DORA-Vertragsklauseln, MaRisk-AT-9-Vorlagen und Audit-Log. Daten in ISO-27001-Rechenzentren in
+    Deutschland; Enterprise auch On-Premise mit eigenem kleinen Modell „anymize Spring“. Anbindung an
+    OSPlus, agree21 und Finnova genannt.
+  zielgruppe: >-
+    Sparkassen, Volksbanken, Privat- und Landesbanken: Firmenkunden- und Kreditabteilungen, Marktfolge,
+    Compliance. Namentliche Bankkunden nennt die Website nicht.
+  geschaeftsmodell: >-
+    SaaS für Geschäftskunden mit 14 Tagen kostenlosem Test. Pakete Team Business, Enterprise-Add-ons (SSO,
+    Audit-Logging, Account Manager) und Enterprise mit DORA-Individualvertrag, SLA und On-Premise-Option.
+  prestige: >-
+    Geschäftsführer Nikolai Raitschew und Raitschin Raitschew; laut Website „Automatisierungen für sensible
+    Daten seit 2008, KI-Entwicklung seit 2022“. Mitglied im BITMi und bei Legal Tech Deutschland; Siegel
+    „Software Made in Germany 2026“.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    image: assets/anymize/web02_box.png
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    image: assets/anymize/web01_box.png
+sources:
+- 'Website: https://anymize.ai/'
+- 'Impressum: https://anymize.ai/impressum'
+- 'Finanzdienstleistungen: https://anymize.ai/loesungen/finanzdienstleistungen'
+- 'Firmenkunden & Kredit: https://anymize.ai/loesungen/finanzdienstleistungen/ki-im-alltag/firmenkunden-kredit'
+- 'Kreditvorlage Vorstand / KomKred: https://anymize.ai/loesungen/finanzdienstleistungen/ki-im-alltag/firmenkunden-kredit/kreditvorlage-vorstand-komkred'
+review:
+  status: draft
+  open_questions:
+  - Gründungsjahr 2025 abgeleitet aus „anymize seit 2025“ — bitte bestätigen.
+  - Widerspruch prüfen — Startseite nennt nur Hetzner-Rechenzentren in Deutschland, die Kreditvorlagen-Seite die Verarbeitung über Microsoft Azure OpenAI Frankfurt.
+  - Die Kreditlösung besteht aus Anleitungen mit Prompts plus Anonymisierung, nicht aus einem automatischen Prüfmodul.
+  - Keine Sparkassen-Referenz; die Seite nennt FI S-KIPilot als Alternative.
+  - Teamgröße nicht gefunden.

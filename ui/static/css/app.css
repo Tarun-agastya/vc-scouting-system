@@ -30,13 +30,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 
 /* ── App shell ──────────────────────────────────────────────────────────── */
-/* min-width (4 Aug): the sidebar's mobile collapse below had no toggle to
-   open it back — confirmed .sidebar.is-open was only ever REMOVED
-   (js/router.js) and never added anywhere, so shrinking the window past
-   900px hid the sidebar with no way back. Fixed by keeping the sidebar
-   always visible and letting the shell scroll horizontally instead — a
-   narrow window reveals a scrollbar, never a dead end. */
-.app { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: 100vh; min-width: 1100px; }
+/* Three widths (11 Nov 2026). The shell used to have min-width: 1100px, so
+   any narrower window pushed the right-hand side off screen — Refresh, the
+   theme toggle, Export, "Next →", "Create draft" — behind a page-wide
+   horizontal scrollbar. Now:
+     > 1180px  the full sidebar;
+     900-1180  an icon strip (labels as tooltips) — the page gets the room;
+     < 900px   no sidebar; the ☰ button slides it in over the page
+               (closes on navigation, a click beside it, or Escape). */
+.app { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 100vh; }
 
 .sidebar {
   background: var(--surface);
@@ -44,7 +46,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
   padding: 18px 12px;
   display: flex; flex-direction: column; gap: 4px;
   position: sticky; top: 0; height: 100vh;
+  overflow-y: auto;                 /* a short window still reaches every item */
 }
+.nav__item { position: relative; }
+.nav__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar .menu-btn { display: none; font-size: 16px; }   /* beats .btn's inline-flex */
+.nav-backdrop { display: none; }
 .brand {
   display: flex; align-items: center; gap: 10px;
   padding: 6px 8px 18px;
@@ -72,26 +79,32 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ── Topbar ─────────────────────────────────────────────────────────────── */
 .main { display: flex; flex-direction: column; min-width: 0; }
+/* Solid, not a translucent blur: backdrop-filter re-blurs everything under
+   the bar on every scrolled frame — the costliest paint on long tables, and
+   over a remote desktop every one of those frames is sent. */
 .topbar {
   height: var(--topbar-h); flex: none;
   border-bottom: 1px solid var(--border);
   display: flex; align-items: center; gap: 12px;
   padding: 0 22px;
-  background: color-mix(in srgb, var(--paper) 85%, transparent);
-  backdrop-filter: blur(8px);
+  background: var(--paper);
   position: sticky; top: 0; z-index: 20;
 }
-.topbar__title { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
-.topbar__right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.topbar__title { font-size: 15px; font-weight: 650; letter-spacing: -0.01em;
+                 min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar__right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
 
-.content { padding: 22px; max-width: 1500px; width: 100%; }
+.content { padding: 22px; max-width: 1500px; width: 100%; min-width: 0; }
 
 /* ── Status dot ─────────────────────────────────────────────────────────── */
+/* --live pulses with opacity (compositor-only, no repaint) and only where
+   something is actually running; a healthy backend is a steady --ok. */
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
-.dot--live  { background: var(--brand-lime); box-shadow: 0 0 0 3px var(--brand-lime-glow); animation: pulse 1.6s infinite; }
+.dot--ok    { background: var(--brand-lime); }
+.dot--live  { background: var(--brand-lime); box-shadow: 0 0 0 3px var(--brand-lime-glow); animation: pulse 1.6s ease-in-out infinite; }
 .dot--idle  { background: var(--ink-3); }
 .dot--error { background: var(--danger); }
-@keyframes pulse { 50% { box-shadow: 0 0 0 7px transparent; } }
+@keyframes pulse { 50% { opacity: .35; } }
 
 /* ── Card ───────────────────────────────────────────────────────────────── */
 .card {
@@ -256,13 +269,52 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .palette__empty { padding: 20px; text-align: center; color: var(--ink-3); font-size: 13px; }
 
 /* ── Responsive ─────────────────────────────────────────────────────────── */
-/* The sidebar no longer collapses below 900px (see .app's min-width note
-   above) — it stays put and the shell scrolls horizontally instead, so
-   it's always reachable. .grid-2/.inbox-grid still stack single-column
-   below their own natural min-width, independent of the shell's scroll. */
+/* See the App shell note: full sidebar > 1180px, icon strip 900-1180px,
+   slide-in menu < 900px. Toolbars wrap instead of running off the page. */
+.content .row:not(.nowrap) { flex-wrap: wrap; }
+.content .card__head { flex-wrap: wrap; }
+.content .input, .content .select, .content .textarea { max-width: 100%; }
+
+@media (max-width: 1180px) {
+  .app { grid-template-columns: 64px minmax(0, 1fr); }
+  .sidebar { padding: 14px 8px; align-items: stretch; }
+  .brand { justify-content: center; padding: 6px 0 14px; }
+  .brand__text, .sidebar .nav__label { display: none; }
+  .nav__item { justify-content: center; padding: 10px 0; }
+  .nav__icon { width: 19px; height: 19px; }
+  .nav__badge { position: absolute; top: 1px; right: 2px; margin: 0; padding: 0 5px;
+                font-size: 10px; line-height: 15px; }
+  #nav-ingest-dot { position: absolute; top: 6px; right: 9px; margin: 0; }
+  .sidebar__health { justify-content: center; padding: 8px 0; }
+  .grid-2 { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 900px) {
-  .grid-2, .inbox-grid { grid-template-columns: 1fr; }
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .sidebar {
+    position: fixed; left: 0; top: 0; bottom: 0; z-index: 90;
+    width: min(264px, 82vw); height: auto; padding: 18px 12px;
+    transform: translateX(-100%); visibility: hidden;
+    box-shadow: var(--shadow);
+  }
+  body.nav-open .sidebar { transform: none; visibility: visible; }
+  /* the drawer has room for the labels again */
+  .brand { justify-content: flex-start; padding: 6px 8px 18px; }
+  .brand__text, .sidebar .nav__label { display: block; }
+  .nav__item { justify-content: flex-start; padding: 9px 10px; }
+  .nav__badge { position: static; margin-left: auto; padding: 1px 7px; font-size: 11px; line-height: inherit; }
+  #nav-ingest-dot { position: static; margin-left: auto; }
+  .sidebar__health { justify-content: flex-start; padding: 8px; }
+  .nav-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .45); }
+  body.nav-open .nav-backdrop { display: block; }
+  .topbar .menu-btn { display: inline-flex; }
+  .topbar { padding: 0 12px; gap: 8px; }
+  .content { padding: 14px; }
+  .inbox-grid { grid-template-columns: 1fr; }
   .hidden-mobile { display: none; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .sidebar { transition: transform 160ms ease-out, visibility 160ms; }
 }
 
 /* ── Browse: scanning rows (23 Sep 2026) ──────────────────────────────────
@@ -323,3 +375,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* Search: the typed words inside a matched name (Browse, 27 Oct 2026). */
 mark { background: rgba(211, 232, 91, 0.45); color: inherit; border-radius: 2px; padding: 0 1px; }
+
+/* Row buttons stay in view (11 Nov 2026). A wide table scrolls inside its own
+   box, which used to carry "▶ Run now", "Delete", "PPTX" out of sight — even
+   at full width on Sources. The actions column is pinned to the right edge. */
+.table .col-actions {
+  position: sticky; right: 0; z-index: 1;
+  background: var(--surface);
+  box-shadow: -10px 0 10px -10px rgba(0, 0, 0, .35);
+}
+.table th.col-actions { z-index: 2; }
+.table tbody tr:hover .col-actions,
+.table tbody tr.is-selected .col-actions { background: var(--surface-2); }

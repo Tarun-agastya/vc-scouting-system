@@ -1,0 +1,77 @@
+# GT Hub One-Pager (English) — translated from anymize.de.yaml.
+# Written by templates/one_pager/translate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: Anonymized AI workspace for banks and credit processes
+name: anymize
+website: https://anymize.ai
+logo: assets/anymize/logo_crop.png
+location: Kiel, Germany
+founded: '2025'
+team_size: n/a
+internal_note: >-
+  Suitable for Sparkasse: AI support when creating and challenging loan proposals; on-premise
+  possible
+sections:
+  loesung: >-
+    anymize recognizes names, IBANs, account numbers, and file numbers in documents and prompts
+    and replaces them with placeholders before a request leaves the house; the response is
+    re-identified. For corporate customer business, there are 20 developed instructions, from
+    the SME loan application to the first draft of the loan proposal to the Management Board
+    and KomKred.
+  mehrwerte: >-
+    According to the provider, the first draft of a loan proposal is created in around 120
+    minutes instead of 3–5 hours. Applicants, engagement, and price data are identified with
+    over 95% accuracy (mandatory spot check 10%). Plausibility: Self-disclosure against BWA,
+    EBITDA capacity, and liquidity plan.
+  usp: >-
+    Built for banks: The credit back-office (Marktfolge) vote and recommendation for decision remain explicitly
+    with the human. In addition, DORA contract clauses, MaRisk-AT-9 templates, and audit log.
+    Data in ISO-27001 data centers in Germany; Enterprise also on-premise with own small model
+    "anymize Spring". Connections to OSPlus, agree21, and Finnova mentioned.
+  zielgruppe: >-
+    Savings banks, cooperative banks, private and regional banks: corporate customer and credit
+    departments, credit back office (Marktfolge), compliance. The website does not mention specific bank
+    customers.
+  geschaeftsmodell: >-
+    SaaS for business customers with 14 days free trial. Packages Team Business, Enterprise
+    add-ons (SSO, audit logging, account manager), and Enterprise with DORA individual contract,
+    SLA, and on-premise option.
+  prestige: >-
+    Managing Directors Nikolai Raitschew and Raitschin Raitschew; according to the website
+    "automations for sensitive data since 2008, AI development since 2022". Member of BITMi
+    and Legal Tech Deutschland; seal "Software Made in Germany 2026".
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    image: assets/anymize/web02_box.png
+  visual_how_it_works:
+    label: How the Solution Works
+    image: assets/anymize/web01_box.png
+sources:
+- 'Website: https://anymize.ai/'
+- 'Impressum: https://anymize.ai/impressum'
+- 'Finanzdienstleistungen: https://anymize.ai/loesungen/finanzdienstleistungen'
+- >-
+  Firmenkunden & Kredit: https://anymize.ai/loesungen/finanzdienstleistungen/ki-im-alltag/firmenkunden-kredit
+- >-
+  Kreditvorlage Vorstand / KomKred: https://anymize.ai/loesungen/finanzdienstleistungen/ki-im-alltag/firmenkunden-kredit/kreditvorlage-vorstand-komkred
+review:
+  status: draft
+  open_questions:
+  - >-
+    Translated automatically from the Deutsch version (anymize.de.yaml) — read it through
+    before use.
+  - Gründungsjahr 2025 abgeleitet aus „anymize seit 2025“ — bitte bestätigen.
+  - >-
+    Widerspruch prüfen — Startseite nennt nur Hetzner-Rechenzentren in Deutschland, die Kreditvorlagen-Seite
+    die Verarbeitung über Microsoft Azure OpenAI Frankfurt.
+  - >-
+    Die Kreditlösung besteht aus Anleitungen mit Prompts plus Anonymisierung, nicht aus einem
+    automatischen Prüfmodul.
+  - Keine Sparkassen-Referenz; die Seite nennt FI S-KIPilot als Alternative.
+  - Teamgröße nicht gefunden.

@@ -1,0 +1,59 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand on 18 Nov 2026 from the
+# company's own pages (sources below) for CB-tec: engineering-drawing recognition
+# and structured output. Format: FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: KI liest technische Zeichnungen und liefert strukturierte Daten
+name: Werk24
+website: https://werk24.io
+logo: assets/werk24/logo.png
+location: München, Deutschland
+founded: '2019'
+team_size: k. A.
+internal_note: >-
+  Passend für CB-tec: Strukturierung von PDF-, Scan- und JPEG-Zeichnungen; Handskizzen nicht abgedeckt
+sections:
+  loesung: >-
+    Werk24 liest technische 2D-Zeichnungen aus PDF (Vektor und Scan), TIFF, PNG und JPEG und gibt die
+    Inhalte als typisiertes JSON zurück: Maße, Toleranzen, GD&T, Werkstoffe und Schriftfeld. Nutzung über
+    REST-API, Python-SDK und Webhooks oder in Werk24 Studio (Prüfberichte, Zeichnungsvergleich, Order
+    Desk).
+  mehrwerte: >-
+    Laut Anbieter über 95 % Genauigkeit bei Standardzeichnungen und bis zu 99 % mit eigenen
+    Qualitäts-Gates; im Median rund 13 Sekunden pro A4-Seite. Jeder Wert kommt mit Konfidenz und
+    pixelgenauer Herkunft, sodass ein Mensch gezielt prüfen kann.
+  usp: >-
+    Liest Zeichnungen „wie ein erfahrener Fertigungsingenieur“ nach ISO/DIN und ASME, in sechs Sprachen,
+    inklusive gescannter Altzeichnungen. Die Ausgabe ist direkt maschinenlesbar für ERP, PLM und MES –
+    die Grundlage für den zweiten Schritt, die automatisierte Fertigung.
+  zielgruppe: >-
+    Fertiger (CNC, Blech, Kunststoff, Additiv), Einkauf mit Anfragen, Lohnfertiger und
+    Engineering-Abteilungen mit Zeichnungsarchiven. Referenz: Laserhub stützt seine Kostenkalkulation auf
+    Werk24; Partnerschaft mit 3YOURMIND.
+  geschaeftsmodell: >-
+    Nutzungsbasiert: 1,25 € pro Seite ohne Grundgebühr oder 590 € pro Monat inkl. 500 Seiten, danach 0,95 €
+    pro Seite; kostenlose Browser-Demo. Cloud auf AWS mit Datenhaltung in Frankfurt als Option, kein
+    On-Premise.
+  prestige: >-
+    Münchner KI-Unternehmen (W24 Service GmbH), gegründet 2019 laut Munich-Startup-Profil. Partner von
+    3YOURMIND und Laserhub; eigener MCP-Server für die Anbindung an KI-Agenten.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    image: assets/werk24/web02_box.png
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    image: assets/werk24/web01.jpg
+sources:
+- 'Website: https://werk24.io/'
+- 'Produktbeschreibung: https://werk24.io/llms.txt'
+- 'Munich Startup: https://www.munich-startup.de/en/startups-and-ecosystem/werk24'
+- 'API-Doku: https://v2.docs.werk24.io/'
+- '3YOURMIND-Partnerschaft: https://www.3yourmind.com/news/3yourmind-and-werk24-partner-to-automate-2d-drawing-analysis-for-3d-printability'
+review:
+  status: draft
+  open_questions:
+  - Handschriftliche Zeichnungen werden laut eigener Produktbeschreibung NICHT unterstützt — für CB-tec nur für PDF/DXF/JPEG-Eingänge und die Datenstruktur relevant.
+  - DXF-Ausgabe nur im Werk24-Banner gezeigt, in der Doku nicht bestätigt; belegt sind JSON und Excel.
+  - Teamgröße, Gründer und Finanzierung nicht gefunden.

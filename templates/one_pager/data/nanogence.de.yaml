@@ -1,0 +1,70 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand from the research PDF
+# (Startups_CO2-Beton_Asphalt_Industriebau, 11 Nov 2026) and the sources below.
+# Added 12 Nov 2026 as a DACH replacement for the non-DACH top matches.
+# Format and rules: templates/one_pager/FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Nano-Katalysator für weniger Zement im Beton
+name: Nanogence
+website: https://nanogence.com
+location: Renens (VD), Schweiz
+founded: k. A.
+team_size: k. A.
+sections:
+  loesung: >-
+    Nanogence entwickelt einen Katalysator im Nanomaßstab, der die Hydratation der Zementpartikel
+    steuert: Mehr Zement reagiert vollständig, und es entstehen dichtere Bindungskristalle. Er wird im
+    Zementwerk zur Klinkerreduktion oder im Transportbeton- und Fertigteilwerk eingesetzt, ohne neue
+    Anlagen.
+  mehrwerte: >-
+    Laut Unternehmen 20–30 % weniger Klinker und Energie in der Zementherstellung und bis zu 40 % weniger
+    CO₂; im Beton 10–20 % weniger Zement. Beim Ausbau des Flughafens Noida (Indien) wurden nach eigenen
+    Angaben 158 t Zement und 142 t CO₂ eingespart.
+  usp: >-
+    Drop-in ohne Investitionen: Lieferung im Silo, Anschluss an die bestehende Produktion, mehr
+    Ersatzstoffe (SCM) ohne zusätzlichen Zement. Zwei erteilte Patente, EN-, ASTM- und BIS-Zertifizierung
+    sowie CE-Kennzeichnung; eigene Produktion in den USA und Indien.
+  zielgruppe: >-
+    Zementhersteller, Transportbeton- und Fertigteilwerke sowie Bauunternehmen mit CO₂-Zielen, auch beim
+    Einsatz von Recyclingbeton. Referenzen: Flughafen Noida, Tata Projects (Indien) und Baustellen in der
+    Schweiz; nach eigenen Angaben über 100 Kunden (Stand Februar 2024).
+  geschaeftsmodell: >-
+    B2B-Verkauf des Katalysators als Zusatzstoff; Nanogence produziert selbst und übernimmt Lagerung und
+    Lieferung im Silo. Tochtergesellschaften mit Produktion in den USA und Indien.
+  prestige: >-
+    Ausgründung der EPFL: Gründer Abhishek Kumar forschte dort zur Nanostruktur von Beton und ist heute
+    Chairman, CEO ist seit August 2025 Janne Rauramo. Finanzierungsrunde 2023 unter Führung von CirCap mit
+    Planet First Partners und dem EIC Fund; NRMCA Concrete Innovations Award 2023.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: Bitte zwei Bilder ergänzen (z. B. Silo am Betonwerk, Kristallstruktur) — assets/nanogence/
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: Bitte Bild ergänzen — assets/nanogence/
+sources:
+- Recherche-PDF "Startups CO2-Beton, Asphalt, Industriebau", Stand 11.11.2026
+- 'Website: https://nanogence.com'
+- 'Nanogence, Team: https://nanogence.com/about'
+- 'Nanogence, Technologie und Kennzahlen: https://nanogence.com/science/'
+- 'Nanogence, Lieferung und Geschäftsmodell: https://nanogence.com/impact/'
+- 'Nanogence, Flughafen Noida: https://nanogence.com/2025/09/01/noida-airport-cuts-co2-emissions/'
+- 'Nanogence, EPFL-Herkunft: https://nanogence.com/2025/03/10/from-epfl-research-to-industry-adoption/'
+- >-
+  Startupticker, Finanzierungsrunde 2023: https://startupticker.ch/en/news/nanogence-to-advance-its-nanotech-solution-for-green-concrete-and-cement
+- >-
+  Startupticker, USA und Indien, über 100 Kunden: https://startupticker.ch/en/news/nanogence-launches-commercial-supply-in-us-and-india
+- 'Global Cement: https://www.globalcement.com/news/17108-circap-led-consortium-invests-in-nanogence'
+review:
+  status: draft
+  open_questions:
+  - >-
+    Prestige-Abschnitt am 12.11.2026 aus Websuche ergänzt — Gründerangaben vor Versand prüfen.
+  - Höhe der Finanzierungsrunde 2023 nicht veröffentlicht (vorher laut Global Cement rund 2,7 Mio. US-$).
+  - >-
+    Alle CO₂- und Zementzahlen sind Unternehmensangaben; die genannten Referenzen liegen in Indien, die
+    Schweizer Baustellen sind nicht namentlich genannt — DACH-Referenz erfragen.
+  - Gründungsjahr nicht belegt (HubDrive nennt 2018) — bitte prüfen.
+  - Teamgröße nicht recherchiert — bitte ergänzen.
+  - Zwei Bilder fehlen.

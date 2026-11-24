@@ -35,12 +35,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brand  # noqa: E402
 import i18n  # noqa: E402
 
-# The five sections, in their fixed order. Order is the reading argument: what
+# The six sections, in their fixed order. Order is the reading argument: what
 # it is -> what it's worth -> why not a competitor -> who buys it -> how it
-# earns. Never reorder or extend. The headings come from i18n by the file's
-# `lang:` — the page is either all English or all German, never mixed.
+# earns -> who is behind it. Never reorder or extend. The headings come from
+# i18n by the file's `lang:` — the page is either all English or all German.
 
 REQUIRED_TOP = ["claim", "name", "location", "founded", "team_size"]
+
+
+def has_figure(text: str) -> bool:
+    """A real number, not the subscript in "CO₂" ('₂'.isdigit() is True)."""
+    return any(c in "0123456789" for c in str(text or "").replace("CO2", "CO₂"))
+
+
+def note_text(data: dict, lang: str) -> str:
+    """The optional internal note, with the template's "Interner Hinweis:" label."""
+    note = " ".join(str(data.get("internal_note") or "").split())
+    if not note:
+        return ""
+    label = i18n.labels(lang)["internal_note"]
+    return note if note.lower().startswith(label.lower()) else f"{label}: {note}"
 
 
 def validate(data: dict, path: Path) -> list:
@@ -68,7 +82,7 @@ def validate(data: dict, path: Path) -> list:
 
     # Section 2 without a digit has failed its job — see FORMAT.md rule 2.
     mehrwerte = str(sections.get("mehrwerte") or "")
-    if mehrwerte and not any(c.isdigit() for c in mehrwerte):
+    if mehrwerte and not has_figure(mehrwerte):
         problems.append(f"'{i18n.labels(lang)['sections']['mehrwerte']}' contains no number — spec requires a concrete figure")
 
     # The card clips what does not fit. Refuse rather than print a page with
@@ -79,9 +93,9 @@ def validate(data: dict, path: Path) -> list:
                                  f"{L['founded']}: {data.get('founded') or L['unknown']}",
                                  f"{L['team']}: {data.get('team_size') or L['unknown']}"])
         items = [(h, " ".join(str(sections.get(k) or "").split())) for k, h in i18n.sections(lang)]
-        if brand.sections_overflow(items, top=brand.sections_top(str(data.get("name") or ""), meta_plain,
-                                                                   bool(data.get("website")))):
-            problems.append("the five sections are too long for the template's card even at the smallest "
+        has_web = bool(data.get("website")) and not i18n.is_unknown(data.get("website"))
+        if brand.sections_overflow(items, top=brand.sections_top(str(data.get("name") or ""), meta_plain, has_web)):
+            problems.append("the sections are too long for the template's card even at the smallest "
                             f"type size ({brand.BODY_MIN_PX:g}px) — text would be cut off; shorten them")
 
     # F6 export gate: when sources disagreed on a fact, a person must have
@@ -175,10 +189,11 @@ def render(data: dict, base_dir: Path, *, embed: bool = False, draft_mark: bool 
     ONE-PAGER TEMPLATE (brand.py has every measurement):
       * header: "GT Hub", the page label and number, a rule underneath;
       * the claim, one line of large purple type;
-      * a white card: startup name, "Ort / Gründungsjahr / Teamgröße", website,
-        the logo in the top-right corner, and the five sections;
-      * two equal purple boxes (pictures once chosen).
-    The body type shrinks from the template's 16px until the five sections fit
+      * a white card in a dashed frame: startup name, "Ort / Gründungsjahr /
+        Teamgröße", website, the logo in the top-right corner, the six sections;
+      * two equal purple boxes (pictures once chosen);
+      * optionally, an "Interner Hinweis: …" line under the card.
+    The body type shrinks from the template's 16px until the six sections fit
     the card (brand.fit_sections, measured with the real font).
     """
     B = brand
@@ -192,12 +207,14 @@ def render(data: dict, base_dir: Path, *, embed: bool = False, draft_mark: bool 
     name = html.escape(raw_name)
     claim_text = str(data.get("claim") or "")
     claim = html.escape(claim_text)
-    metaline = " / ".join([
+    metaline = i18n.keep_unknown_together(" / ".join([
         f"{L['location']}: {html.escape(str(data.get('location') or L['unknown']))}",
         f"{L['founded']}: {html.escape(str(data.get('founded') or L['unknown']))}",
         f"{L['team']}: {html.escape(str(data.get('team_size') or L['unknown']))}",
-    ])
+    ]))
     website = data.get("website")
+    if i18n.is_unknown(website):          # "k. A." is not a link
+        website = None
     website_html = (
         # target=_blank: in the dashboard the page sits in an iframe, and most
         # company sites refuse to be framed (X-Frame-Options / frame-ancestors)
@@ -242,6 +259,8 @@ def render(data: dict, base_dir: Path, *, embed: bool = False, draft_mark: bool 
     lines = [str(label) for _, label in i18n.visuals(lang)] + list(i18n.visual_hints(lang).values())
     box_px = B.box_label_px(lines)
     number_html = f"<span>{page_number}</span>" if page_number else ""
+    note = note_text(data, lang)
+    note_html = f'<p class="note">{html.escape(note)}</p>' if note else ""
     claim_px = B.fit_claim(claim_text)
     ink = "#000000"
 
@@ -271,18 +290,22 @@ def render(data: dict, base_dir: Path, *, embed: bool = False, draft_mark: bool 
             letter-spacing: -.01em; color: {B.TEMPLATE_PURPLE}; white-space: nowrap; }}
 
   .card {{ position: absolute; left: {B.CARD_X}px; top: {B.CARD_Y}px; width: {B.CARD_W}px;
-           height: {B.CARD_H}px; background: #fff; padding: {B.CARD_PAD - 1}px {B.CARD_PAD}px; overflow: hidden; }}
+           height: {B.CARD_H}px; background: #fff; padding: {B.CARD_PAD - 1}px {B.CARD_PAD}px; overflow: hidden;
+           border: {B.CARD_BORDER_PX}px dashed {B.CARD_BORDER}; }}
   .id {{ padding-right: {B.LOGO_W + 8}px; }}
   .id h2 {{ margin: 0; font-size: {B.NAME_PX}px; font-weight: 700; line-height: 1.15; }}
   .meta {{ margin: 3px 0 0; font-size: {B.META_PX}px; font-style: italic; line-height: 1.25; }}
   .web {{ display: inline-block; margin-top: 5px; font-size: {B.WEB_PX}px; color: {ink};
           text-decoration: underline; text-underline-offset: 2px; }}
   .logo {{ position: absolute; right: 0; top: 0; width: {B.LOGO_W}px; height: {B.LOGO_H}px;
-           border: {B.BORDER_PX}px solid {B.BOX_BORDER}; background: #fff; padding: 6px;
+           border: {B.BORDER_PX}px solid {B.LOGO_BORDER}; background: #fff; padding: 6px;
            display: flex; align-items: center; justify-content: center; overflow: hidden; }}
   .logo img {{ max-width: 100%; max-height: 100%; object-fit: contain; display: block; }}
-  .logo--text {{ background: {B.TEMPLATE_PURPLE}; color: #fff; text-align: center;
+  .logo--text {{ background: {B.LOGO_EMPTY}; color: #fff; text-align: center;
                  font-size: 18px; font-weight: 600; line-height: 1.15; }}
+  .note {{ position: absolute; left: {B.NOTE_X}px; top: {B.NOTE_Y}px; width: {B.NOTE_W}px; margin: 0;
+           font-size: {B.NOTE_PX}px; font-style: italic; line-height: 1.3; color: {B.NOTE_COLOR};
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
   .secs {{ position: absolute; left: {B.CARD_PAD}px; right: {B.CARD_PAD}px; top: {secs_top:.1f}px;
            font-size: {body_px}px; line-height: {B.LINE_H}; }}
   .sec {{ margin: 0 0 {B.LINE_H}em; }}
@@ -312,6 +335,7 @@ def render(data: dict, base_dir: Path, *, embed: bool = False, draft_mark: bool 
     <div class="secs">{section_html}</div>
   </div>
   {visual_html}
+  {note_html}
 </div>
 </body></html>"""
 

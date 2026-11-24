@@ -5,6 +5,12 @@ from database.models import Startup, DuplicateReview, SuppressedMatch
 from api.routes import reviews as R
 
 
+
+def _call(result):
+    """Route handlers are plain functions since 11 Nov 2026 (FastAPI runs them
+    in its thread pool); the ones that await something are still coroutines."""
+    return asyncio.run(result) if asyncio.iscoroutine(result) else result
+
 def _pending_field_update(db, master_id):
     return db.query(DuplicateReview).filter(
         DuplicateReview.master_id == master_id,
@@ -20,7 +26,7 @@ def test_approve_field_update_applies_to_master(make, db):
          description="solar logistics")  # stages a conflict
     rev = _pending_field_update(db, rid)
     assert rev is not None
-    asyncio.run(R.approve_review(str(rev.id), db=SessionLocal()))
+    _call(R.approve_review(str(rev.id), db=SessionLocal()))
     db.expire_all()
     assert db.query(Startup).filter(Startup.id == rid).first().city == "Hamburg"
     assert db.query(DuplicateReview).filter(DuplicateReview.id == rev.id).first().status == "approved"
@@ -32,7 +38,7 @@ def test_reject_field_update_suppresses_reflag(make, db):
     make("Rev Reject", website="pytest-rev-reject.com", city="Berlin",
          description="solar logistics")
     rev = _pending_field_update(db, rid)
-    asyncio.run(R.reject_review(str(rev.id), db=SessionLocal()))
+    _call(R.reject_review(str(rev.id), db=SessionLocal()))
     # a suppression is recorded...
     sup = db.query(SuppressedMatch).filter(SuppressedMatch.kind == "rejected_value",
                                            SuppressedMatch.master_id == rid).first()
@@ -55,7 +61,7 @@ def test_bulk_resolve_filtered_dry_run_writes_nothing(make, db):
     rev = _pending_field_update(db, rid)
     assert rev is not None
 
-    res = asyncio.run(R.bulk_resolve_filtered(
+    res = _call(R.bulk_resolve_filtered(
         R.BulkResolveFilteredRequest(action="approve", q="Rev BulkDry", dry_run=True),
         db=SessionLocal(),
     ))
@@ -73,7 +79,7 @@ def test_bulk_resolve_filtered_approve_applies_matching_reviews(make, db):
     rev = _pending_field_update(db, rid)
     assert rev is not None
 
-    res = asyncio.run(R.bulk_resolve_filtered(
+    res = _call(R.bulk_resolve_filtered(
         R.BulkResolveFilteredRequest(action="approve", q="Rev BulkApprove", dry_run=False),
         db=SessionLocal(),
     ))
@@ -92,7 +98,7 @@ def test_bulk_resolve_filtered_reject_suppresses(make, db):
     rev = _pending_field_update(db, rid)
     assert rev is not None
 
-    asyncio.run(R.bulk_resolve_filtered(
+    _call(R.bulk_resolve_filtered(
         R.BulkResolveFilteredRequest(action="reject", q="Rev BulkReject", dry_run=False),
         db=SessionLocal(),
     ))
@@ -109,7 +115,7 @@ def test_bulk_resolve_filtered_rejects_invalid_action():
     import pytest
     from fastapi import HTTPException
     with pytest.raises(HTTPException):
-        asyncio.run(R.bulk_resolve_filtered(
+        _call(R.bulk_resolve_filtered(
             R.BulkResolveFilteredRequest(action="delete", dry_run=True),
             db=SessionLocal(),
         ))
@@ -131,7 +137,7 @@ def test_approve_duplicate_merges_rows(make, db):
     if rev is None:
         return  # scoring landed it elsewhere (or D-1 recognized them as the same record); covered by storage tests
     master_id = str(rev.master_id)
-    asyncio.run(R.approve_review(str(rev.id), db=SessionLocal()))
+    _call(R.approve_review(str(rev.id), db=SessionLocal()))
     db.expire_all()
     # keeper survives, the other row is gone
     assert db.query(Startup).filter(Startup.id == master_id).first() is not None
@@ -146,6 +152,6 @@ def test_counts_endpoint_exact_regardless_of_sample_size(make, db):
     make("Rev Counts", website="pytest-rev-counts.com", city="Munich",
          funding_stage="Seed")  # a real conflict -> risk_level="high"
 
-    res = asyncio.run(R.review_counts(status="pending", db=SessionLocal()))
+    res = _call(R.review_counts(status="pending", db=SessionLocal()))
     assert res["total"] == sum(res["by_risk_level"].values())
     assert res["by_risk_level"].get("high", 0) >= 1

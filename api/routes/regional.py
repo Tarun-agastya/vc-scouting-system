@@ -139,7 +139,7 @@ def _filtered(db: Session, *, q=None, tier=None, status=None, branche=None,
 
 
 @router.get("")
-async def list_regional(
+def list_regional(
     q: Optional[str] = None,
     tier: Optional[int] = None,
     status: Optional[str] = None,
@@ -194,7 +194,7 @@ async def list_regional(
 
 
 @router.get("/facets")
-async def facets(db: Session = Depends(get_db)):
+def facets(db: Session = Depends(get_db)):
     """Distinct values actually present, so filter menus never offer a choice
     that returns nothing."""
     def distinct(col, limit=200):
@@ -208,7 +208,7 @@ async def facets(db: Session = Depends(get_db)):
 
 
 @router.get("/stats")
-async def stats(db: Session = Depends(get_db)):
+def stats(db: Session = Depends(get_db)):
     from regional.triage import LABELS
     in_radius = db.query(RegionalCompany).filter(RegionalCompany.in_radius.is_(True))
     by_tier = dict(db.query(RegionalCompany.triage_tier, func.count())
@@ -233,7 +233,7 @@ async def stats(db: Session = Depends(get_db)):
 
 
 @router.get("/enrichment-status")
-async def enrichment_status(db: Session = Depends(get_db)):
+def enrichment_status(db: Session = Depends(get_db)):
     """
     Progress of the background enrichment run, for the dashboard.
 
@@ -331,7 +331,7 @@ async def export_csv(
 
 
 @router.get("/{company_id}")
-async def get_regional(company_id: str, db: Session = Depends(get_db)):
+def get_regional(company_id: str, db: Session = Depends(get_db)):
     c = db.query(RegionalCompany).filter(RegionalCompany.id == company_id).first()
     if not c:
         raise HTTPException(status_code=404, detail="Company not found")
@@ -348,7 +348,7 @@ class RegionalEdit(BaseModel):
 
 
 @router.patch("/{company_id}")
-async def edit_regional(company_id: str, edit: RegionalEdit,
+def edit_regional(company_id: str, edit: RegionalEdit,
                         db: Session = Depends(get_db)):
     """
     Edit the CRM columns. Only the human-owned fields are writable — an attempt
@@ -387,7 +387,7 @@ class RegionalBulkDelete(BaseModel):
 
 
 @router.post("/bulk-edit")
-async def bulk_edit_regional(body: RegionalBulkEdit, db: Session = Depends(get_db)):
+def bulk_edit_regional(body: RegionalBulkEdit, db: Session = Depends(get_db)):
     """Set the same CRM columns (status, prio, …) on every ticked company.
     Same write surface as PATCH /{id}: machine-gathered fields are ignored."""
     if not body.ids or len(body.ids) > MAX_BULK:
@@ -405,7 +405,7 @@ async def bulk_edit_regional(body: RegionalBulkEdit, db: Session = Depends(get_d
 
 
 @router.post("/bulk-delete")
-async def bulk_delete_regional(body: RegionalBulkDelete, db: Session = Depends(get_db)):
+def bulk_delete_regional(body: RegionalBulkDelete, db: Session = Depends(get_db)):
     """Remove ticked companies. Each row is appended to
     backups/deletions/regional_<date>.jsonl first, so a mistake can be undone
     by hand. A later discovery run may find a deleted company again."""

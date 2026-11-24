@@ -1,0 +1,57 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand on 18 Nov 2026 from the
+# company's own pages and the enfinium article (sources below) for MARTIN GmbH:
+# avoid leaks and downtime in waste-to-energy plants. Format: FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Ultraschallkameras orten Gas-, Dampf- und Vakuumlecks
+name: Distran
+website: https://distran.swiss
+logo: assets/distran/logo_navy.png
+location: Zürich, Schweiz
+founded: '2013'
+team_size: über 60
+internal_note: >-
+  Passend für MARTIN: frühe, kontinuierliche Leckerkennung, u. a. im Rauchgassystem (Referenz enfinium, UK)
+sections:
+  loesung: >-
+    Distran macht das Ultraschallgeräusch austretender Druckgase sichtbar – für alle komprimierten Gase
+    inklusive Luft, Dampf und Vakuum. Die Handkamera Ultra Pro Max dient Rundgängen; das fest installierte
+    SonicView überwacht Anlagenbereiche rund um die Uhr und meldet Lecks an das Leitsystem (4–20 mA, OPC-UA)
+    oder per SMS.
+  mehrwerte: >-
+    Ein SonicView deckt einen Radius von 20 m ab und reagiert in 1 Sekunde. Die Handkamera findet Lecks laut
+    Anbieter bis zu 10-mal schneller als punktweise Methoden und erkennt 0,2 L/h auf 1 m; Leckraten werden
+    quantifiziert (Modelle von INERIS validiert).
+  usp: >-
+    Erfinder der ersten Ultraschallkamera (2013): ortet und quantifiziert Lecks aus sicherer Entfernung,
+    auch in lauter Umgebung. Handkamera ATEX-, IECEx- und UL-zertifiziert; Live-Bild und Rückspulen im
+    Web-Interface.
+  zielgruppe: >-
+    Öl und Gas, Chemie, Energieerzeugung. Abfallverbrennung: enfinium (UK) nutzt die Kamera an allen 5
+    Standorten (2,7 Mio. t Abfall pro Jahr), u. a. für Lecks im Rauchgassystem und Falschluft an
+    Saugzuggebläsen. Weitere Logos: TotalEnergies, Shell, BASF, EDF, Engie.
+  geschaeftsmodell: >-
+    Verkauf von Hand- und Festkameras direkt und über ein Händlernetz, Kunden in über 50 Ländern; Software
+    Audalytics für Auswertung, Berichte und Export.
+  prestige: >-
+    Gegründet 2013 in Zürich, über 60 Mitarbeitende in der Schweiz, Deutschland, Frankreich, Dänemark, den
+    USA und Bahrain. Die Kameras sind auch auf der Internationalen Raumstation im Einsatz.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    image: assets/distran/web03.png
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    image: assets/distran/web01.jpg
+sources:
+- 'Website: https://distran.swiss/'
+- 'Ultra Pro Max: https://distran.swiss/en/ultra-pro-max'
+- 'SonicView: https://distran.swiss/en/sonicview'
+- 'hub-4, enfinium (21.02.2026): https://hub-4.com/news/enfinium-employs-leak-detection-technology-used-by-nasa-across-energy-from-waste-facilities'
+review:
+  status: draft
+  open_questions:
+  - Misst keine Wanddicke, sondern erkennt Lecks früh — ergänzt eine Wanddickenmessung (z. B. Voliro), ersetzt sie nicht.
+  - SonicView-Zulassung ATEX/IECEx laut Produktseite noch ausstehend.
+  - Rechtsform und Adresse nicht geprüft (Kontaktseite nicht gelesen); seit 2013 kein junges Startup mehr.

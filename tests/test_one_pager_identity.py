@@ -67,7 +67,7 @@ def _conflicted():
             "team_size": "ca. 28",
             "facts": {"team_size": {"value": "ca. 28", "reason": "outranks", "conflict": True,
                                     "alternatives": [{"value": "6", "kind": "aggregator", "url": "https://p"}]}},
-            "sections": {k: "Text mit 1 Zahl." for k in ("loesung", "mehrwerte", "usp", "zielgruppe", "geschaeftsmodell")},
+            "sections": {k: "Text mit 1 Zahl." for k in ("loesung", "mehrwerte", "usp", "zielgruppe", "geschaeftsmodell", "prestige")},
             "visuals": {"visual_solution": {"placeholder": "x"}, "visual_how_it_works": {"placeholder": "x"}},
             "review": {"status": "draft", "open_questions": ["Team size: sources disagree — …", "Other"]}}
 

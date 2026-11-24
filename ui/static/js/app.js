@@ -31,13 +31,20 @@ document.getElementById("theme-btn").addEventListener("click", () => {
   applyTheme(next);
 });
 
-/* ── Mobile sidebar ─────────────────────────────────────────────────────── */
+/* ── Narrow-window menu ─────────────────────────────────────────────────────
+   Below 900px the sidebar slides in over the page from the ☰ button (CSS
+   shows the button only there). It closes on navigation (router.js), on a
+   click beside it, and on Escape — never a dead end. */
 const menuBtn = document.getElementById("menu-btn");
-const sidebar = document.getElementById("sidebar");
-const syncMenu = () => { menuBtn.style.display = innerWidth <= 900 ? "" : "none"; };
-menuBtn.addEventListener("click", () => sidebar.classList.toggle("is-open"));
-addEventListener("resize", syncMenu);
-syncMenu();
+const setNav = (open) => {
+  document.body.classList.toggle("nav-open", open);
+  menuBtn.setAttribute("aria-expanded", String(open));
+};
+menuBtn.addEventListener("click", () => setNav(!document.body.classList.contains("nav-open")));
+document.getElementById("nav-backdrop").addEventListener("click", () => setNav(false));
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.body.classList.contains("nav-open")) setNav(false);
+});
 
 /* ── Routes ─────────────────────────────────────────────────────────────── */
 register("overview", overview);
@@ -86,11 +93,15 @@ poll(async () => {
   ]);
 
   if (health.status === "fulfilled") {
-    healthDot.className = "dot dot--live";
+    // Steady, not pulsing: this dot is on every page all day, and a
+    // never-ending animation keeps the screen (and a remote session) busy.
+    healthDot.className = "dot dot--ok";
     healthText.textContent = `${health.value.startups_in_db} startups`;
+    healthDot.parentElement.title = healthText.textContent;   // the icon-only sidebar shows just the dot
   } else {
     healthDot.className = "dot dot--error";
     healthText.textContent = "backend offline";
+    healthDot.parentElement.title = healthText.textContent;
     return; // everything below would only render stale chrome
   }
 

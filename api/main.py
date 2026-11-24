@@ -84,7 +84,7 @@ app.include_router(usage.router,       prefix="/usage",        tags=["Usage"])
 
 
 @app.get("/health", tags=["System"])
-async def health():
+def health():
     """Quick health check — startup count, and whether the worker is alive.
     "ok" describes this process; a dead worker shows under "worker" (queued
     work waits for it) rather than failing the check, so a deploy's health
@@ -141,6 +141,6 @@ else:
 
 
 @app.get("/", include_in_schema=False)
-async def root():
+def root():
     """Root previously 404'd — send people to the dashboard."""
     return RedirectResponse(url="/dashboard/")

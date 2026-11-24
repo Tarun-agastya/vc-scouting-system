@@ -1,0 +1,69 @@
+# GT Hub One-Pager (English) — translated from voliro.de.yaml.
+# Written by templates/one_pager/translate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: Contact inspection drone for wall thickness measurement on systems
+name: Voliro
+website: https://voliro.com
+logo: assets/voliro/logo.png
+location: Zurich, Switzerland
+founded: '2019'
+team_size: n/a
+internal_note: >-
+  Suitable for MARTIN: wall thickness measurement (UT, high-temperature UT, EMAT) on boiler
+  walls without scaffolding
+sections:
+  loesung: >-
+    The Voliro T drone flies close to pipelines, boiler walls, washers, silos or tanks and
+    measures the wall thickness with contact sensors – via ultrasound, high-temperature ultrasound
+    or EMAT. It presses stably against the surface with up to 30 N; the live A-scan is visible
+    during measurement, and the result is provided as a test report.
+  mehrwerte: >-
+    Measurement range 4–150 mm (EMAT 2–150 mm) at 0.06 mm resolution, high-temperature UT
+    from 0 to 260 °C, also during ongoing operation. According to the provider, up to 2 weeks
+    less downtime than with conventional methods, without scaffolding and with 1–2 people.
+  usp: >-
+    Contact measurement from the air instead of scaffolding, rope access or aerial lifts –
+    even where measurement is currently only performed during overhaul. Standard-compliant
+    ultrasonic testing according to EN 12668-1 and ISO 16831:2012.
+  zielgruppe: >-
+    Energy and utility companies, oil and gas, cement as well as testing service providers.
+    References: Shell, Petronas and Holcim as early adopters, Mistras, Acuren and Team Inc.
+    in commercial use; active in 17 countries with around 100 inspections per month.
+  geschaeftsmodell: >-
+    Drone platform with interchangeable measurement payloads for plant operators and testing
+    service providers; offer and prices on request.
+  prestige: >-
+    Spin-off from the Autonomous Systems Lab of ETH Zurich (research since 2016), founded
+    in 2019 with support from Wyss Zurich. CEO and co-founder Timo Müller, Chairman of the
+    Board Prof. Roland Siegwart; Fast Company: one of the 10 most innovative robotics companies
+    2023.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    image: assets/voliro/web01.png
+  visual_how_it_works:
+    label: How the Solution Works
+    image: assets/voliro/web02.png
+sources:
+- 'Website: https://voliro.com/'
+- >-
+  Power Plants: https://voliro.com/industry/improve-worker-safety-operational-efficiency-and-data-quality-in-your-power-plant/
+- 'Unternehmen: https://voliro.com/company/'
+review:
+  status: draft
+  open_questions:
+  - >-
+    Translated automatically from the Deutsch version (voliro.de.yaml) — read it through before
+    use.
+  - >-
+    Wärmetauscherrohre im Rauchgas (Innenraum des Kessels) sind nicht ausdrücklich genannt
+    — nur „Boiler Walls“; Zugang im Feuerraum klären.
+  - >-
+    Keine Messung über Live-Betriebsdaten, sondern wiederkehrende Messungen — als Datenquelle
+    für ein Monitoring einordnen.
+  - Teamgröße und Finanzierung nicht gefunden.

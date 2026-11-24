@@ -464,7 +464,7 @@ export default {
     // typing into a filter. Only the progress strip and the KPI counts
     // refresh, every 30s, since an enrichment run takes hours and a static
     // page gave no sign it was working at all.
-    const stop = poll(() => { loadProgress(); loadKpis(); }, 30000);
+    const stop = poll(() => { loadProgress(); loadKpis(); }, 30000, { immediate: false });   // just loaded above
     const stopEsc = clearOnEscape(state.picked, () => { syncBoxes(); renderBulk(); });
     return () => { stop(); stopEsc(); };
   },

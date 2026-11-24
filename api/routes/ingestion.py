@@ -43,7 +43,7 @@ def _queue(kind: str, params: Optional[dict] = None) -> str:
     return jobs.enqueue(kind, params or {}, requested_by="dashboard")
 
 @router.post("/rss")
-async def ingest_rss_feeds(request: RSSIngestionRequest):
+def ingest_rss_feeds(request: RSSIngestionRequest):
     """
     Trigger RSS ingestion through the controller (queues on the GPU mutex).
 
@@ -57,7 +57,7 @@ async def ingest_rss_feeds(request: RSSIngestionRequest):
 
 
 @router.post("/scrape")
-async def scrape_website(request: ScrapeRequest):
+def scrape_website(request: ScrapeRequest):
     """Scrape a single source URL through the controller."""
     # Chained (Phase X-4): name-only stubs this scrape produces are web-verified
     # immediately after it finishes, rather than waiting for the nightly job.
@@ -69,21 +69,21 @@ async def scrape_website(request: ScrapeRequest):
 
 
 @router.post("/scrape-accelerators")
-async def scrape_all_accelerators():
+def scrape_all_accelerators():
     """Scrape all HIGH-priority accelerator/incubator/hub pages, sequentially."""
     job_id = _queue("scrape_accelerators")
     return {"status": "started", "job_id": job_id, "message": "Accelerator/hub sweep queued via controller"}
 
 
 @router.post("/scrape-universities")
-async def scrape_universities():
+def scrape_universities():
     """Scrape all HIGH-priority university hub pages, sequentially."""
     job_id = _queue("scrape_universities")
     return {"status": "started", "job_id": job_id, "message": "University hub sweep queued via controller"}
 
 
 @router.post("/newsletters")
-async def ingest_newsletters(days: int = 90, max_messages: int = 50):
+def ingest_newsletters(days: int = 90, max_messages: int = 50):
     """
     Trigger Gmail newsletter ingestion through the controller.
 
@@ -110,14 +110,14 @@ async def ingest_newsletters(days: int = 90, max_messages: int = 50):
 
 
 @router.post("/run-all")
-async def run_full_ingestion():
+def run_full_ingestion():
     """Run the big sweep: RSS → accelerators → universities → newsletters."""
     job_id = _queue("run_all")
     return {"status": "started", "job_id": job_id, "message": "Full ingestion sweep queued via controller"}
 
 
 @router.post("/targeted")
-async def ingest_targeted(request: TargetedRequest):
+def ingest_targeted(request: TargetedRequest):
     """
     The agent's command lever: run ONE focused ingestion under the mutex and
     return a run_id. Poll GET /ingestion/status?run_id=<id> until it finishes.
@@ -146,7 +146,7 @@ async def ingest_targeted(request: TargetedRequest):
 
 
 @router.post("/stop")
-async def stop_ingestion(run_id: Optional[str] = None):
+def stop_ingestion(run_id: Optional[str] = None):
     """
     Cancel the currently-running ingestion (or a specific run_id). Best-effort
     — see ScoutController.stop_run's docstring for the honest limitation
@@ -166,7 +166,7 @@ async def stop_ingestion(run_id: Optional[str] = None):
 
 
 @router.get("/status")
-async def ingestion_status(run_id: Optional[str] = None):
+def ingestion_status(run_id: Optional[str] = None):
     """
     Controller state: current run, last finished run, recent history, and GPU
     mutex state. Pass ?run_id=<id> to fetch a single run (for polling targeted

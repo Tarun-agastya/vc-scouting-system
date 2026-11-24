@@ -1,0 +1,136 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from Sunventory.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: sunventory.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Digitale Wareneingangskontrolle für Solarpark-Baustellen
+name: Sunventory
+website: https://sunventory.de
+location: Berlin
+founded: k. A.
+team_size: k. A.
+sections:
+  loesung: Sunventory digitalisiert die Wareneingangskontrolle auf Baustellen für Solarparks durch eine
+    mobile App und eine Webplattform. Die App nutzt Texterkennung, um Lieferscheine zu fotografieren und
+    automatisch Lieferdaten wie Lieferant, Artikel und Menge mit dem Soll-Bestellplan abzugleichen. Der
+    Prozess ersetzt papierbasierte Dokumentationen und manuelle Excel-Listen durch eine zentralisierte
+    Datenbank.
+  mehrwerte: Lieferungen werden direkt am Tor per Smartphone erfasst und sofort mit der Stückliste der
+    Baustelle abgeglichen, sodass Fehlmengen sichtbar werden, bevor sie den Bau aufhalten. Die App funktioniert
+    auch ohne Netz und synchronisiert später. Gründer Bastian Maaßen hat als Bauleiter selbst über 670
+    MWp Freiflächen-PV gebaut.
+  usp: Im Gegensatz zu herkömmlichen papierbasierten Prozessen oder unstrukturierten Kommunikationswegen
+    wie WhatsApp bietet Sunventory eine integrierte Lösung mit automatischer Texterkennung direkt auf
+    dem Endgerät. Die Datenverarbeitung erfolgt lokal auf dem Gerät, während die gesamte Plattform in
+    einem deutschen Rechenzentrum gehostet wird.
+  zielgruppe: Die Lösung richtet sich an Unternehmen, die Photovoltaik- und Solarkonstruktionsprojekte
+    umsetzen. Die Plattform ist für die Nutzung durch verschiedene Rollen wie Baustellenleitung, Einkauf,
+    Asset Management und Betrieb ausgelegt und unterstützt mehrsprachige Teams in Deutsch, Englisch, Russisch,
+    Slowakisch und Ukrainisch.
+  geschaeftsmodell: Einmalige Gebühr von 0,25 Euro pro Kilowatt-Peak installierter Leistung, ohne Abonnement
+    und ohne Mindestabnahme. Ein 20-MW-Solarpark kostet damit 5.000 Euro. Kunden sind Unternehmen, die
+    Solarparks bauen.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: No images could be extracted — please add them to assets/sunventory/ by hand
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: No images could be extracted — please add them to assets/sunventory/ by hand
+sources:
+- No pitch deck or database record — built from the company website and web research
+- 'Website: https://sunventory.de  [unreachable — not used]'
+- 'Web search: https://apppage.net/preview/de.sunventory.android'
+- 'pv-magazine.de, 29 Aug 2026: https://www.pv-magazine.de/unternehmensmeldungen/sunventory-digitalisiert-die-wareneingangskontrolle-auf-solarpark-baustellen/'
+manual:
+  location: Berlin
+  notes: 'Source: pv-magazine.de, 29 Aug 2026 (https://www.pv-magazine.de/unternehmensmeldungen/sunventory-digitalisiert-die-wareneingangskontrolle-auf-solarpark-baustellen/).
+    Sunventory UG, Berlin. Co-founder and managing director Bastian Maaßen, previously construction site
+    manager who led the build of over 670 MWp of ground-mounted PV. Smartphone app records deliveries
+    at the gate of solar park construction sites: photograph the delivery note, enter supplier, item and
+    quantity'
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: Berlin
+    reason: manual
+    conflict: false
+    source:
+      kind: manual
+      url: manual:your-input
+      snippet: 'Headquarters: Berlin'
+fact_candidates:
+  location:
+  - value: Berlin
+    raw: 'Headquarters: Berlin'
+    kind: manual
+    url: manual:your-input
+    snippet: 'Headquarters: Berlin'
+sources_rejected:
+- url: https://app.implisense.com/en/companies/sunventory-ug-haftungsbeschraenkt-berlin--DEALV78GD973
+  reason: names the company but none of its identity anchors (domain sunventory.de; cities —; words —)
+    — probably another company with the same name, or a listing
+- url: https://www.pv-magazine.de/unternehmensmeldungen/sunventory-digitalisiert-die-wareneingangskontrolle-auf-solarpark-baustellen/
+  reason: names the company but none of its identity anchors (domain sunventory.de; cities —; words —)
+    — probably another company with the same name, or a listing
+- url: https://www.online-handelsregister.de/handelsregisterauszug/be/Berlin-Charlottenburg/HRB/289934/Sunventory-UG-haftungsbeschraenkt
+  reason: names the company but none of its identity anchors (domain sunventory.de; cities —; words —)
+    — probably another company with the same name, or a listing
+- url: https://www.pv-magazine.com/people-companies/sunventory/
+  reason: names the company but none of its identity anchors (domain sunventory.de; cities —; words —)
+    — probably another company with the same name, or a listing
+- url: https://app.implisense.com/de/companies/sunventory-ug-haftungsbeschraenkt-berlin--DEALV78GD973
+  reason: names the company but none of its identity anchors (domain sunventory.de; cities —; words —)
+    — probably another company with the same name, or a listing
+- url: https://app.implisense.com/en/companies/sunventory-ug-haftungsbeschraenkt-berlin--DEALV78GD973
+  reason: names the company but none of its identity anchors (domain sunventory.de; cities —; words —)
+    — probably another company with the same name, or a listing
+- url: https://www.pv-magazine.com/people-companies/sunventory/
+  reason: names the company but none of its identity anchors (domain sunventory.de; cities —; words —)
+    — probably another company with the same name, or a listing
+- url: https://corporatedir.com/company/sunventory-llp
+  reason: names the company but none of its identity anchors (domain sunventory.de; cities —; words —)
+    — probably another company with the same name, or a listing
+- url: https://app.implisense.com/de/companies/sunventory-ug-haftungsbeschraenkt-berlin--DEALV78GD973
+  reason: names the company but none of its identity anchors (domain sunventory.de; cities —; words —)
+    — probably another company with the same name, or a listing
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - business_model
+  - founded
+  - location
+  missing:
+  - traction
+  - team
+  website_found_via: your input
+  searches:
+    paid: 0
+    cached: 4
+    free: 0
+review:
+  status: draft
+  open_questions:
+  - Team size not found in any source (deck, website, web search) — enter it in the 'Team size' field
+    (an approximate number is fine).
+  - Year founded not found in any source (deck, website, web search) — enter it in the 'Founded' field.
+  - No usable images were found on the website — please add two by hand.
+  - 'Not found anywhere (database, website, web search): Customers, pilots, partners or other traction.
+    Add it in ''Your input'' and regenerate, or the section stays thin.'
+  - The website could not be read (ConnectTimeout).
+  - 'No logo: The website could not be read (ConnectTimeout) and no logo lookup had it. Upload one in
+    the ''Logo'' field, or save it under data/assets/sunventory/ and set ''logo:''.'
+  - Web search added 1 third-party source(s) (no paid credits). Facts from them come from third parties
+    — check them against the links under 'sources'.

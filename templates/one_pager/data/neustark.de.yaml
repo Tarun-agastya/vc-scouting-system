@@ -1,0 +1,68 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand from the research PDF
+# (Startups_CO2-Beton_Asphalt_Industriebau, 11 Nov 2026) and the sources below.
+# Format and rules: templates/one_pager/FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Dauerhafte CO₂-Speicherung in Recyclingbeton
+name: neustark
+website: https://www.neustark.com
+location: Bern, Schweiz
+founded: '2019'
+team_size: k. A.
+sections:
+  loesung: >-
+    neustark bindet biogenes CO₂ dauerhaft in Recyclingbeton-Granulat. Durch beschleunigte
+    Karbonatisierung mineralisiert das CO₂ in wenigen Stunden statt über Jahrzehnte. Die Anlagen
+    werden stationär oder mobil direkt bei Betonrecyclern installiert.
+  mehrwerte: >-
+    Pro Tonne Recyclinggranulat werden laut Unternehmen 5 bis 30 kg CO₂ dauerhaft gespeichert;
+    aus Abbruchbeton wird so eine CO₂-speichernde Gesteinskörnung für neuen Beton. Laborversuche
+    der Empa zeigten je nach Rezeptur eine höhere Druckfestigkeit als bei Primärbeton.
+  usp: >-
+    Setzt direkt beim Betonrecycling an, wo Abbruch- und Recyclingbetriebe ohnehin arbeiten.
+    Nach eigenen Angaben rund 40 Anlagen in Europa, u. a. mit Holcim in Wien und mit Feess
+    bei Stuttgart, dem ersten kommerziellen Standort in Deutschland.
+  zielgruppe: >-
+    Betonrecycler, Abbruch- und Rückbauunternehmen, Transportbeton- und Fertigteilwerke sowie
+    Bauherren, die CO₂-reduzierten Beton einsetzen wollen. Referenz im Hochbau ist das Projekt
+    Burgernziel in Bern mit Losinger Marazzi und rund 7.350 m³ Recyclingbeton.
+  geschaeftsmodell: >-
+    Die CO₂-Entnahme wird zertifiziert (Gold Standard) und als Zertifikat vermarktet; die
+    Anlagen stehen bei Partnern aus dem Betonrecycling. Ziel ist, bis 2030 eine Million Tonnen
+    CO₂ dauerhaft zu entfernen.
+  prestige: >-
+    Ausgründung der ETH Zürich, 2019 gegründet von Johannes Tiefenthaler, der dort zu CO₂-Abscheidung
+    und -Speicherung forschte, und dem Betriebswirt Valentin Gutknecht; beide führen das Unternehmen
+    als Co-CEOs. Finanziert u. a. von Decarbonization Partners und Blume Equity.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: Bitte zwei Bilder ergänzen (z. B. Anlage beim Betonrecycler) — assets/neustark/
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: Bitte Bild ergänzen — assets/neustark/
+sources:
+- Recherche-PDF "Startups CO2-Beton, Asphalt, Industriebau", Stand 11.11.2026
+- 'Website: https://www.neustark.com'
+- >-
+  neustark News (Feess, Stuttgart): https://www.neustark.com/en/news/neustark-and-feess-open-the-first-site-for-permanent-storage-of-co2-in-demolition-concrete-in-the-greater-stuttgart-area
+- >-
+  Baunetz Wissen, Burgernziel Bern: https://www.baunetzwissen.de/beton/tipps/news/wohnen-im-kohlendioxid-speicher-8490898
+- >-
+  EUWID, rund 40 Anlagen: https://www.euwid-recycling.de/news/international/co2-speicherung-in-abbruchbeton-alluvia-und-neustark-nehmen-weitere-anlage-in-der-schweiz-in-betrieb-170925/
+- >-
+  Trending Topics: https://www.trendingtopics.eu/gruenes-bauen-schweizer-startup-neustark-speichert-co2-in-beton/
+- >-
+  moneycab, Interview Valentin Gutknecht: https://www.moneycab.com/interviews/valentin-gutknecht-gruender-und-co-ceo-neustark-im-interview/amp/
+- 'neustark, Team: https://www.neustark.com/en/meet-the-team'
+review:
+  status: draft
+  open_questions:
+  - >-
+    Prestige-Abschnitt am 11.11.2026 aus Websuche ergänzt — Gründerangaben vor Versand prüfen.
+  - Teamgröße nicht recherchiert — bitte ergänzen.
+  - >-
+    Datum und Höhe der Finanzierungsrunde (Decarbonization Partners, Blume Equity) prüfen.
+  - Zahl der Anlagen (rund 40) ist eine Unternehmensangabe — vor Versand prüfen.
+  - Zwei Bilder fehlen.

@@ -25,7 +25,9 @@ DEFAULT_LANG = "en"         # fallback for labels() only
 FINAL_LANG = "de"
 LEGACY_LANG = "de"          # files from before `lang:` existed were all German
 
-SECTION_KEYS = ("loesung", "mehrwerte", "usp", "zielgruppe", "geschaeftsmodell")
+# Six since the owner's template of 11 Nov 2026, which renamed section 4
+# ("…, Kunden & Referenzen") and added "Prestige / Einordnung" at the end.
+SECTION_KEYS = ("loesung", "mehrwerte", "usp", "zielgruppe", "geschaeftsmodell", "prestige")
 VISUAL_KEYS = ("visual_solution", "visual_how_it_works")
 
 LABELS = {
@@ -35,8 +37,9 @@ LABELS = {
             "loesung": "Solution & Functionality",
             "mehrwerte": "Benefits & Performance",
             "usp": "USP & Competitive Differentiation",
-            "zielgruppe": "Target Group & Customers",
+            "zielgruppe": "Target Group, Customers & References",
             "geschaeftsmodell": "Business Model",
+            "prestige": "Prestige / Background",
         },
         "visuals": {
             "visual_solution": "Visualisation of the Solution",
@@ -52,6 +55,7 @@ LABELS = {
             "visual_solution": "(e.g. product overview)",
             "visual_how_it_works": "(e.g. scope of functions / product variants / etc.)",
         },
+        "internal_note": "Internal note",
         "draft": "DRAFT — not approved",
     },
     "de": {
@@ -60,8 +64,9 @@ LABELS = {
             "loesung": "Lösung & Funktionalität",
             "mehrwerte": "Mehrwerte & Leistungen",
             "usp": "USP & Abgrenzung vom Wettbewerb",
-            "zielgruppe": "Zielgruppe & Kunden",
+            "zielgruppe": "Zielgruppe, Kunden & Referenzen",
             "geschaeftsmodell": "Geschäftsmodell",
+            "prestige": "Prestige / Einordnung",
         },
         "visuals": {
             "visual_solution": "Visualisierung der Lösung",
@@ -76,6 +81,7 @@ LABELS = {
             "visual_solution": "(z.B. Produktübersicht)",
             "visual_how_it_works": "(z.B. Funktionsumfang / Produktvarianten / etc.)",
         },
+        "internal_note": "Interner Hinweis",
         "draft": "ENTWURF — nicht freigegeben",
     },
 }
@@ -108,6 +114,15 @@ def visual_hints(lang: str) -> dict:
 def is_unknown(value) -> bool:
     """True for either language's 'not stated' marker."""
     return str(value or "").strip() in {L["unknown"] for L in LABELS.values()}
+
+
+def keep_unknown_together(text: str) -> str:
+    """No line break inside "k. A.": a long location wrapped the meta line as
+    "Teamgröße: k." / "A." (Litherm, 12 Nov 2026)."""
+    for L in LABELS.values():
+        if " " in L["unknown"]:
+            text = text.replace(L["unknown"], L["unknown"].replace(" ", " "))
+    return text
 
 
 def other(lang: str) -> str:

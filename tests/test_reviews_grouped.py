@@ -14,6 +14,12 @@ from database.models import Startup, DuplicateReview, SuppressedMatch
 from api.routes import reviews as R
 
 
+
+def _call(result):
+    """Route handlers are plain functions since 11 Nov 2026 (FastAPI runs them
+    in its thread pool); the ones that await something are still coroutines."""
+    return asyncio.run(result) if asyncio.iscoroutine(result) else result
+
 def _pending_field_updates(db, master_id):
     return db.query(DuplicateReview).filter(
         DuplicateReview.master_id == master_id,
@@ -92,7 +98,7 @@ def test_grouped_endpoint_collapses_to_one_entry(make, db):
     members = _pending_field_updates(db, rid)
     assert len(members) >= 2  # two distinct `city` values -> two rows, both on one master
 
-    result = asyncio.run(R.list_reviews_grouped(status="pending", db=SessionLocal()))
+    result = _call(R.list_reviews_grouped(status="pending", db=SessionLocal()))
     matches = [g for g in result["groups"] if g["master_id"] == str(rid)]
     assert len(matches) == 1
     group = matches[0]
@@ -119,7 +125,7 @@ def test_grouped_candidates_are_deduped_by_exact_value(make, db):
     db.add(dup)
     db.commit()
 
-    result = asyncio.run(R.list_reviews_grouped(status="pending", db=SessionLocal()))
+    result = _call(R.list_reviews_grouped(status="pending", db=SessionLocal()))
     group = next(g for g in result["groups"] if g["master_id"] == str(rid))
     city_candidates = group["fields"]["city"]
     hamburg = [c for c in city_candidates if c["value"] == "Hamburg"]
@@ -141,7 +147,7 @@ def test_grouped_current_reads_live_master_not_stale_old(make, db):
     m.city = "Berlin"
     db.commit()
 
-    result = asyncio.run(R.list_reviews_grouped(status="pending", db=SessionLocal()))
+    result = _call(R.list_reviews_grouped(status="pending", db=SessionLocal()))
     group = next(g for g in result["groups"] if g["master_id"] == str(rid))
     assert group["current"]["city"] == "Berlin"
 
@@ -151,7 +157,7 @@ def test_possible_duplicate_reviews_are_not_grouped(make, db):
     distinct pair and must never be silently folded into a group view."""
     r1, _ = make("Grp Dup A", city="Munich", description="widget maker one")
     r2, s2 = make("Grp Dup A almost", city="Munich", description="widget maker one")
-    result = asyncio.run(R.list_reviews_grouped(status="pending", db=SessionLocal()))
+    result = _call(R.list_reviews_grouped(status="pending", db=SessionLocal()))
     for g in result["groups"]:
         for r in db.query(DuplicateReview).filter(DuplicateReview.id.in_(g["review_ids"])).all():
             assert r.review_type == "field_update"
@@ -170,7 +176,7 @@ def test_resolve_applies_picks_and_reindexes_once(make, db, monkeypatch):
     reindex_calls = []
     monkeypatch.setattr(R, "_reindex", lambda db, master: reindex_calls.append(master.id))
 
-    result = asyncio.run(R.resolve_grouped_reviews(
+    result = _call(R.resolve_grouped_reviews(
         str(rid), R.GroupResolveRequest(selections={"city": "Hamburg"}), db=SessionLocal(),
     ))
     assert result["status"] == "resolved"
@@ -191,7 +197,7 @@ def test_resolve_rejects_unselected_candidates_with_suppression(make, db, monkey
     make("Grp Suppress", website="pytest-grp-suppress.com", city="Berlin", description="Fact one.")
     monkeypatch.setattr(R, "_reindex", lambda db, master: None)
 
-    asyncio.run(R.resolve_grouped_reviews(
+    _call(R.resolve_grouped_reviews(
         str(rid), R.GroupResolveRequest(selections={"city": "Hamburg"}), db=SessionLocal(),
     ))
     sup = db.query(SuppressedMatch).filter(
@@ -207,7 +213,7 @@ def test_resolve_with_no_selection_rejects_all_and_applies_nothing(make, db, mon
     make("Grp NoSelect", website="pytest-grp-noselect.com", city="Hamburg", description="Fact one.")
     monkeypatch.setattr(R, "_reindex", lambda db, master: None)
 
-    asyncio.run(R.resolve_grouped_reviews(
+    _call(R.resolve_grouped_reviews(
         str(rid), R.GroupResolveRequest(selections={}), db=SessionLocal(),
     ))
     db.expire_all()
@@ -223,7 +229,7 @@ def test_grouped_bulk_resolve_dry_run_counts_without_writing(make, db):
     make("Grp BulkTie", website="pytest-grp-bulktie.com", city="Berlin")
     assert len(_pending_field_updates(db, rid)) == 2  # a real 1-1 tie
 
-    res = asyncio.run(R.bulk_resolve_grouped(
+    res = _call(R.bulk_resolve_grouped(
         R.GroupedBulkResolveRequest(q="Grp BulkTie", dry_run=True), db=SessionLocal(),
     ))
     assert res["dry_run"] is True
@@ -254,7 +260,7 @@ def test_grouped_bulk_resolve_applies_clear_majority_winner(make, db, monkeypatc
     db.commit()
     # Hamburg: 2 votes (rows), Berlin: 1 vote -- a clear majority, not a tie.
 
-    res = asyncio.run(R.bulk_resolve_grouped(
+    res = _call(R.bulk_resolve_grouped(
         R.GroupedBulkResolveRequest(q="Grp BulkMajority", dry_run=False), db=SessionLocal(),
     ))
     assert res["groups_resolved"] >= 1
@@ -280,7 +286,7 @@ def test_grouped_bulk_resolve_never_partially_resolves_a_group(make, db, monkeyp
     before = len(_pending_field_updates(db, rid))
     assert before >= 2
 
-    res = asyncio.run(R.bulk_resolve_grouped(
+    res = _call(R.bulk_resolve_grouped(
         R.GroupedBulkResolveRequest(q="Grp BulkPartial", dry_run=False), db=SessionLocal(),
     ))
     assert res["groups_skipped_tie"] >= 1

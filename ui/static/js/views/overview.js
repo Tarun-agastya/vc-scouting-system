@@ -1,13 +1,13 @@
 /* ══════════════════════════════════════════════════════════════════════════
    SCOUT — Overview (home)
-   KPI tiles + charts + recent activity, aggregated client-side from the
-   existing /scout/list, /reviews, /ingestion/status, /sources endpoints.
-   91 records today — pulling up to 1000 and aggregating in the browser is
-   cheap and avoids adding a stats endpoint the backend doesn't need yet.
+   KPI tiles + charts + recent activity. The startup figures come from
+   /scout/overview-stats (SQL aggregates over every record, ~1 KB); until
+   11 Nov 2026 the page pulled the newest 1,000 records (846 KB) every 15 s,
+   counted only those, and rebuilt itself even when nothing had changed.
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { api, fmt, esc } from "../api.js";
-import { navigate, poll } from "../router.js";
+import { navigate, poll, changed, forget } from "../router.js";
 import { hBarChart, donutChart, areaChart } from "../charts.js";
 
 const TIERS = [
@@ -18,18 +18,6 @@ const TIERS = [
   ["WEAK_SIGNAL", "Weak signal", "var(--ink-3)"],
 ];
 
-function toDateKey(iso) {
-  if (!iso) return null;
-  const d = new Date(iso.endsWith?.("Z") ? iso : iso + "Z");
-  if (isNaN(d)) return null;
-  return d.toISOString().slice(0, 10);
-}
-
-function topN(counts, n = 6) {
-  return Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, n);
-}
 
 function kpiTile({ label, value, meta, accent, route }) {
   const div = document.createElement("div");
@@ -126,11 +114,26 @@ export default {
         </div>
       </div>`;
 
+    // Built once and moved into each redraw, so the credits keep their last
+    // answer instead of flashing "checking…" and calling the providers every
+    // 15 seconds. "↻ Check now" asks again.
+    const creditsCard = document.createElement("div");
+    creditsCard.className = "card";
+    creditsCard.id = "credits-card";
+    creditsCard.style.marginTop = "var(--gap)";
+    creditsCard.innerHTML = `<div class="card__head"><span class="card__title">Web-search credits</span>
+      <span class="dim" style="font-size:12px">checking…</span></div>`;
+    api.searchCredits().then((c) => renderCredits(creditsCard, c)).catch((err) => {
+      creditsCard.innerHTML = `<div class="card__head"><span class="card__title">Web-search credits</span>
+        <span class="dim" style="font-size:12px">couldn't check: ${esc(err.message)}</span></div>`;
+    });
+
+    forget("overview");
     const render = async () => {
-      let startups, reviews, status, sources, verification;
+      let stats, reviews, status, sources, verification;
       try {
-        [startups, reviews, status, sources, verification] = await Promise.all([
-          api.listStartups({ limit: 1000, sort: "created_at", order: "desc" }),
+        [stats, reviews, status, sources, verification] = await Promise.all([
+          api.overviewStats(),
           api.listReviews({ status: "pending", limit: 1 }),
           api.ingestionStatus(),
           api.listSources(),
@@ -142,47 +145,35 @@ export default {
         return;
       }
 
-      const rows = startups.startups || [];
       const now = Date.now();
-      const sevenDaysAgo = now - 7 * 86400 * 1000;
-      const new7d = rows.filter((s) => {
-        const d = s.created_at ? new Date(s.created_at.endsWith?.("Z") ? s.created_at : s.created_at + "Z") : null;
-        return d && !isNaN(d) && d.getTime() >= sevenDaysAgo;
-      }).length;
+      const new7d = stats.new_7d || 0;
 
-      // ── Tier distribution ──────────────────────────────────────────────
-      const tierCounts = Object.fromEntries(TIERS.map(([k]) => [k, 0]));
-      let unscored = 0;
-      for (const s of rows) {
-        if (s.score_tier && tierCounts[s.score_tier] !== undefined) tierCounts[s.score_tier]++;
-        else unscored++;
-      }
+      // ── Tier distribution (every record; unknown tiers count as unscored) ──
+      const tierCounts = Object.fromEntries(TIERS.map(([k]) => [k, stats.tiers?.[k] || 0]));
+      const unscored = Math.max(0, (stats.total || 0) - Object.values(tierCounts).reduce((a, b) => a + b, 0));
 
-      // ── Growth over the last 14 days ───────────────────────────────────
+      // ── Growth over the last 14 days (UTC days, as stored) ─────────────────
       const days = [];
       for (let i = 13; i >= 0; i--) {
         const d = new Date(now - i * 86400 * 1000);
         days.push(d.toISOString().slice(0, 10));
       }
-      const byDay = Object.fromEntries(days.map((d) => [d, 0]));
-      for (const s of rows) {
-        const key = toDateKey(s.created_at);
-        if (key && key in byDay) byDay[key]++;
-      }
+      const byDay = Object.fromEntries(days.map((d) => [d, stats.by_day?.[d] || 0]));
 
-      // ── Top industries / countries ─────────────────────────────────────
-      const industryCounts = {}, countryCounts = {};
-      for (const s of rows) {
-        if (s.industry) industryCounts[s.industry] = (industryCounts[s.industry] || 0) + 1;
-        if (s.country) countryCounts[s.country] = (countryCounts[s.country] || 0) + 1;
-      }
-      const topIndustries = topN(industryCounts);
-      const topCountries = topN(countryCounts);
+      const topIndustries = stats.top_industries || [];
+      const topCountries = stats.top_countries || [];
+      const rows = stats.newest || [];
 
       // ── Ingestion / sources KPIs ────────────────────────────────────────
       const running = status.current_run;
       const lastRun = status.last_run;
       const sourceCount = (sources?.rss_feeds?.length || 0) + (sources?.web_sources?.length || 0);
+      const recentRuns = (status.history || []).slice(0, 6);
+
+      // Redraw only when something shown actually changed (router.changed).
+      if (!changed("overview", [stats, days[13], reviews.total, verification, sourceCount,
+        running?.source || null, lastRun ? [lastRun.source, lastRun.status] : null, !!status.gpu_locked,
+        recentRuns.map((r) => [r.source, r.status, r.ended_at || r.started_at])])) return;
 
       el.innerHTML = "";
 
@@ -190,7 +181,7 @@ export default {
       const kpis = document.createElement("div");
       kpis.className = "kpis";
       kpis.append(
-        kpiTile({ label: "Total startups", value: fmt.num(startups.total), accent: true, route: "#/browse" }),
+        kpiTile({ label: "Total startups", value: fmt.num(stats.total), accent: true, route: "#/browse" }),
         kpiTile({ label: "New (7 days)", value: fmt.num(new7d), meta: "since last week", route: "#/browse" }),
         kpiTile({
           label: "Pending reviews", value: fmt.num(reviews.total),
@@ -220,19 +211,9 @@ export default {
       );
       el.appendChild(kpis);
 
-      // Paid search credits — fetched on its own so a provider being
-      // unreachable can never break the rest of the overview.
-      const creditsCard = document.createElement("div");
-      creditsCard.className = "card";
-      creditsCard.id = "credits-card";
-      creditsCard.style.marginTop = "var(--gap)";
-      creditsCard.innerHTML = `<div class="card__head"><span class="card__title">Web-search credits</span>
-        <span class="dim" style="font-size:12px">checking…</span></div>`;
+      // Paid search credits — fetched once on open (above), so a provider
+      // being unreachable can never break the rest of the overview.
       el.appendChild(creditsCard);
-      api.searchCredits().then((c) => renderCredits(creditsCard, c)).catch((err) => {
-        creditsCard.innerHTML = `<div class="card__head"><span class="card__title">Web-search credits</span>
-          <span class="dim" style="font-size:12px">couldn't check: ${esc(err.message)}</span></div>`;
-      });
 
       // Charts row 1: tier donut + growth
       const chartsRow1 = document.createElement("div");
@@ -289,7 +270,6 @@ export default {
 
       const runsCard = document.createElement("div");
       runsCard.className = "card";
-      const recentRuns = (status.history || []).slice(0, 6);
       runsCard.innerHTML = `
         <div class="card__head">
           <span class="card__title">Recent ingestion runs</span>

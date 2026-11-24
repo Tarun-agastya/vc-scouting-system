@@ -1,0 +1,77 @@
+# GT Hub One-Pager (English) — translated from novocarbo.de.yaml.
+# Written by templates/one_pager/translate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: Biochar as a permanent CO₂ storage in asphalt
+name: Novocarbo
+website: https://www.novocarbo.com
+location: Hamburg, Germany
+founded: '2017'
+team_size: n/a
+sections:
+  loesung: >-
+    Novocarbo produces biochar from residual biomass through pyrolysis in its own Carbon Removal
+    Parks and feeds the waste heat into district heating networks. As a fine-grained aggregate
+    in the asphalt surface layer, the biochar binds the carbon permanently in the road.
+  mehrwerte: >-
+    In the pilot with Hansa Asphalt, the surface layer contained 3 % biochar, totaling around
+    7 t; according to the company, this corresponds to approximately 75 kg CO₂e per ton of
+    asphalt or 17.5 t CO₂e on the test track. Durability and rutting behavior are still being
+    tested.
+  usp: >-
+    Combines asphalt with certified CO₂ removal: The stored amount is marketed as a removal
+    certificate and is traceable via the European Biochar Certificate; first released from
+    asphalt in October 2025. Own production and large trading network for biochar.
+  zielgruppe: >-
+    Asphalt mixing plants, road construction companies and public clients in road and surface
+    construction, as well as buyers of CO₂ certificates (including Swiss Re, Watershed) and
+    municipal utilities as heat customers. Reference: Pilot track with Hansa Asphalt at the
+    Carbon Removal Park in Grevesmühlen (June 2025).
+  geschaeftsmodell: >-
+    Three sources of revenue: sale and trade of biochar, heat supply to municipal utilities
+    (Grevesmühlen, from 2028 Dessau) and sale of certified CO₂ removal certificates.
+  prestige: >-
+    Founded in 2017 in Hamburg by Caspar von Ziegner; since August 2025, Dr. Karl Kolmsee
+    has been leading the company as CEO. 2024 financing of over 25 million € from SWEN Capital
+    Partners, shareholder since 2017 is Hevella Capital. German Sustainability Prize 2025
+    in the chemical industry sector.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    placeholder: >-
+      Bitte zwei Bilder ergänzen (z. B. Pilotstrecke, Pflanzenkohle) — assets/novocarbo/
+  visual_how_it_works:
+    label: How the Solution Works
+    placeholder: Bitte Bild ergänzen — assets/novocarbo/
+sources:
+- Recherche-PDF "Startups CO2-Beton, Asphalt, Industriebau", Stand 11.11.2026
+- 'Website: https://www.novocarbo.com'
+- 'Novocarbo, About us: https://www.novocarbo.com/about-us/'
+- 'Novocarbo, Presse-Kit (Management): https://www.novocarbo.com/press-kit/'
+- >-
+  Pressemitteilung Pilot mit Hansa Asphalt (26.06.2025): https://www.mynewsdesk.com/de/novocarbo/pressreleases/turning-asphalt-into-a-climate-solution-3394059
+- >-
+  Biochar Today, erste Zertifikate aus Asphalt (10.10.2025): https://biochartoday.com/news/novocarbo-issues-first-cdr-credits-from-biochar-infused-asphalt-pilot/
+- >-
+  Cleanthinking, Parks, Finanzierung und Kunden (Stand 09/2026): https://www.cleanthinking.de/?p=1059360
+review:
+  status: draft
+  open_questions:
+  - >-
+    Translated automatically from the Deutsch version (novocarbo.de.yaml) — read it through
+    before use.
+  - >-
+    Prestige-Abschnitt am 12.11.2026 aus Websuche ergänzt — Gründerangaben vor Versand prüfen.
+  - >-
+    Kommerzieller Start des Pflanzenkohle-Asphalts war für Herbst 2025 angekündigt — nicht
+    bestätigt.
+  - >-
+    Asphalt ist ein Anwendungsfeld, das Kerngeschäft ist Pflanzenkohle und CO₂-Entnahme. Der
+    geplante Park in Bochum wurde im Januar 2026 wegen der Finanzierung nicht weiterverfolgt.
+  - CO₂- und Leistungsangaben sind Unternehmensangaben.
+  - Teamgröße nicht recherchiert — bitte ergänzen.
+  - Zwei Bilder fehlen.

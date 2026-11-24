@@ -54,11 +54,17 @@ box.
 
 ## 1. Layout — THE GT HUB ONE-PAGER TEMPLATE
 
-> **This is the owner's template (supplied 14 Oct 2026) and it is the format.**
-> Every number below was measured from the template image and lives in
-> `brand.py`; `render.py` (HTML) and `export_pptx.py` (PowerPoint) both read it,
-> so the two cannot drift. It replaced the earlier layout built from the style
-> guide alone (lime identity block, rounded corners, GT Hub logo lockup).
+> **This is the owner's template (supplied 14 Oct 2026, revised 11 Nov 2026) and
+> it is the format.** Every number below was measured from the template image and
+> lives in `brand.py`; `render.py` (HTML) and `export_pptx.py` (PowerPoint) both
+> read it, so the two cannot drift. It replaced the earlier layout built from the
+> style guide alone (lime identity block, rounded corners, GT Hub logo lockup).
+>
+> **The 11 Nov revision** added a sixth section, *Prestige / Einordnung*, renamed
+> section 4 to *Zielgruppe, Kunden & Referenzen*, put a grey dashed frame round
+> the card, made the boxes as wide as the card, and added an optional
+> *Interner Hinweis* line under the card. A page written before it fails
+> `--check` ("missing required section: prestige") until that section is added.
 
 16:9 landscape, 1280 x 720 px (13.333 x 7.5 in), square corners throughout:
 
@@ -66,18 +72,21 @@ box.
 ┌──────────────────────────────────────────────────────────────────┐
 │ GT Hub                                    Matchmaking-Startups  N │  header, 1px rule under it
 │ 1-Satz Value Proposition / Claim              (purple #7258F8, 46px) │  claim, one line
-├────────────────────────────────┬─────────────────────────────────┤
-│ Startup-Name         ┌────────┐│ ┌─────────────────────────────┐ │
-│ Ort: … / Gründungsjahr: … /    ││ │ Visualisierung der Lösung   │ │
-│ Teamgröße: …   (italic)│ Logo   ││ │ (z.B. Produktübersicht)     │ │
-│ website                └────────┘│ └─────────────────────────────┘ │
-│ Lösung & Funktionalität          │ ┌─────────────────────────────┐ │
-│ Mehrwerte & Leistungen           │ │ So funktioniert die Lösung  │ │
-│ USP & Abgrenzung vom Wettbewerb  │ │ (z.B. Funktionsumfang / …)  │ │
-│ Zielgruppe & Kunden              │ └─────────────────────────────┘ │
-│ Geschäftsmodell                  │      two equal boxes            │
-└────────────────────────────────┴─────────────────────────────────┘
-   white card, 608 x 599                  600 x 292 each
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┬─────────────────────────────────┤
+╎ Startup-Name         ┌────────┐╎ ┌─────────────────────────────┐ │
+╎ Ort: … / Gründungsjahr: … /    │╎ │ Visualisierung der Lösung   │ │
+╎ Teamgröße: …  (italic) │ Logo   │╎ │ (z.B. Produktübersicht)     │ │
+╎ website                └────────┘╎ └─────────────────────────────┘ │
+╎ Lösung & Funktionalität          ╎ ┌─────────────────────────────┐ │
+╎ Mehrwerte & Leistungen           ╎ │ So funktioniert die Lösung  │ │
+╎ USP & Abgrenzung vom Wettbewerb  ╎ │ (z.B. Funktionsumfang / …)  │ │
+╎ Zielgruppe, Kunden & Referenzen  ╎ └─────────────────────────────┘ │
+╎ Geschäftsmodell                  ╎      two equal boxes            │
+╎ Prestige / Einordnung            ╎                                 │
+└╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┘                                 │
+│ Interner Hinweis: …  (optional, 9px italic grey)                  │
+└──────────────────────────────────────────────────────────────────┘
+   white card, 608 x 583, dashed frame       608 x 281 each
 ```
 
 - **Page** `#F5F5F5`. **Header**: "GT Hub" left; the page label (and number) right;
@@ -85,20 +94,24 @@ box.
   template carries its "TEMPLATE" tab) marks a page that is not yet approved.
 - **Claim**: one line of large regular type in the template purple, 46px, shrinking
   (never below 26px) so a longer claim stays on one line, all on one baseline.
-- **Left**: a white card, no border. Name (24px bold), then `Ort / Gründungsjahr /
-  Teamgröße` (English: `Location / Founded / Team size`) in italic, then the
-  website as a link. The **logo sits in the card's top-right corner** (110 x 90):
-  the startup's own logo on white, or — without one — a purple plate with its name.
-  Below: the five sections, heading bold and underlined, a paragraph, a blank line.
-- **Right**: two equal purple boxes with a 2px olive (`#5E662B`) border. Until a
-  picture is chosen each shows its title and the template's example line. A picture
-  fills the box, cropped to cover.
+- **Left**: a white card in a 1.5px grey (`#9F9F9F`) dashed frame. Name (24px
+  bold), then `Ort / Gründungsjahr / Teamgröße` (English: `Location / Founded /
+  Team size`) in italic, then the website as a link. The **logo sits in the
+  card's top-right corner** (110 x 90, navy `#172C51` frame): the startup's own
+  logo on white, or — without one — the template's grey plate with its name.
+  Below: the six sections, heading bold and underlined, a paragraph, a blank line.
+- **Right**: two equal purple boxes with a 2px dark green (`#315A22`) border. Until
+  a picture is chosen each shows its title and the template's example line. A
+  picture fills the box, cropped to cover.
+- **Under the card** (optional): `internal_note:` prints as one small italic grey
+  line, `Interner Hinweis: …` (English `Internal note: …`). The template's example
+  is "nicht in der bereitgestellten Pipedrive-Liste enthalten". No note, no line.
 - **Type**: Work Sans (bundled, free). The template's headline face, PP Neue
   Machina, is a paid font and is **not** bundled — drop a licensed file at
   `assets/fonts/PPNeueMachina-Regular.woff2` and both outputs use it.
 - **Text fitting**: the template shows ~3 short lines per section at 16px; real
   one-pagers carry 30–50 words, so the body type shrinks from 16px (never below
-  10px) until all five sections fit the card — measured with the real font
+  10px) until all six sections fit the card — measured with the real font
   (`brand.fit_sections`). Text that cannot fit even at 10px **blocks export**
   (`render.validate`): the card clips overflow, and a page with cut-off text
   must not go out. A wrapped meta line pushes the sections down.
@@ -213,18 +226,24 @@ company's domain, city, or its own distinctive words) or they are rejected
 (`sources_rejected:`). `fact_truth.yaml` + `tools/fact_audit.py` measure
 printed facts against what a person knows: the target is **zero wrong**.
 
-## 2. The five sections — fixed, in this order
+## 2. The six sections — fixed, in this order
 
-Never reorder, never rename, never add a sixth. The order is the reading argument:
-*what it is → what it's worth → why not a competitor → who buys it → how it earns.*
+Never reorder, never rename, never add a seventh. The order is the reading argument:
+*what it is → what it's worth → why not a competitor → who buys it → how it earns
+→ who is behind it.* (Six since the 11 Nov 2026 template; it was five before.)
 
 | # | Heading (verbatim) | Answers | Target length |
 |---|---|---|---|
 | 1 | `Lösung & Funktionalität` | What the product is and how it works | 2–3 sentences |
 | 2 | `Mehrwerte & Leistungen` | KPIs / performance — **must carry numbers** | 1–2 sentences |
 | 3 | `USP & Abgrenzung vom Wettbewerb` | Why not the incumbent or the other startup | 2–3 sentences |
-| 4 | `Zielgruppe & Kunden` | Who buys, **plus traction** | 2–3 sentences |
-| 5 | `Geschäftsmodell` | How money is made | 1–2 sentences |
+| 4 | `Zielgruppe, Kunden & Referenzen` | Who buys, **plus traction and named reference projects** | 2–3 sentences |
+| 5 | `Geschäftsmodell` | How money is made (funding goes in 6) | 1–2 sentences |
+| 6 | `Prestige / Einordnung` | Founders' background, history (spin-off of …), successes: funding with named investors, awards, programmes | 1–2 sentences |
+
+English headings: *Solution & Functionality · Benefits & Performance · USP &
+Competitive Differentiation · Target Group, Customers & References · Business
+Model · Prestige / Background*.
 
 Headings render **bold + underlined**. In the blank template each carries an italic
 `→ Erklärung der …` hint; those hints are authoring guidance and are **dropped**
@@ -283,8 +302,12 @@ title and example line, so an unfinished page is obviously unfinished.
 
 | Token | Value | Use |
 |---|---|---|
-| Template purple | `#7258F8` | Claim, the two boxes, the no-logo plate |
-| Olive | `#5E662B` | 2px border on the boxes and logo box |
+| Template purple | `#7258F8` | Claim, the two boxes |
+| Dark green | `#315A22` | 2px border on the boxes |
+| Navy | `#172C51` | 2px border on the logo box |
+| Grey | `#A5A5A5` | The no-logo plate |
+| Dashed frame | `#9F9F9F` | 1.5px dashed frame round the card |
+| Note grey | `#707070` | The `Interner Hinweis` line |
 | Page ground | `#F5F5F5` | Slide background |
 | Card | `#FFFFFF` | Left card, logo box |
 | Ink | `#000000` | Body text, header, rule |
@@ -313,7 +336,7 @@ What it does, in order:
 2. Extracts **every** embedded image plus a full-page render per slide into
    `data/assets/<slug>/`, named `slide07_img2.jpg`.
 3. Optionally pulls the company website (`--url`) for extra context.
-4. Drafts the claim, the meta line and all five sections on the local 7B model
+4. Drafts the claim, the meta line and all six sections on the local model
    (`llm.py`), constrained to the deck text.
 5. Applies the grounding checks in §8.
 6. Fetches the startup's logo (§1b) unless you uploaded one, and keeps a copy
@@ -385,7 +408,7 @@ not imported): *gate only what is both fabrication-prone and checkable; never
 gate paraphrase, because nulling a correct paraphrase is worse than leaving a
 wrong one.*
 
-- **The five sections are paraphrase → never auto-nulled.** Rewriting the deck's
+- **The six sections are paraphrase → never auto-nulled.** Rewriting the deck's
   message in GT Hub's voice is the entire job.
 - **Numbers inside them are checkable → verified.** Every figure in drafted prose
   must appear in the deck text, compared digits-only so `95.861` and `95861`

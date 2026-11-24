@@ -1,0 +1,63 @@
+# GT Hub One-Pager (English) — translated from articly.de.yaml.
+# Written by templates/one_pager/translate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: AI Audio – Articles and newsletters automatically as podcasts
+name: ARTICLY
+website: https://www.articly.de
+logo: assets/articly/logo.png
+location: Munich, Germany
+founded: n/a
+team_size: n/a
+internal_note: >-
+  Suitable for Sparkasse: internal updates and knowledge as audio briefing instead of intranet
+sections:
+  loesung: >-
+    ARTICLY automatically transforms existing content such as RSS feeds, articles, blog posts,
+    or newsletters into podcasts, audio briefings, and voice messages. For companies, there
+    are audio briefings with the most important internal updates, audio newsletters, and audio
+    as a service – with AI voices or real speakers.
+  mehrwerte: >-
+    According to companies, editorial effort drops to around 5 minutes per day, daily podcasts
+    reach 10 to 20 times the reach. Employees listen to news on the go instead of having to
+    search for them in the intranet.
+  usp: >-
+    Not pure text-to-speech, but an end-to-end workflow: fact-checking and source verification,
+    own tonality and brand sound, natural AI voices, and approval by a human before every
+    publication (Human in the Loop).
+  zielgruppe: >-
+    Internal and external corporate communication as well as media houses. Mentioned on the
+    website including NOZ, Telefónica Deutschland, Aachener Zeitung, Heidenheimer Zeitung
+    and OneFootball; logos of PwC and Audi on the corporate audio page.
+  geschaeftsmodell: >-
+    Service and platform for corporate audio and publishers; entry via a free audio demo,
+    prices on request. Additionally, a proprietary ARTICLY app for iOS and Android.
+  prestige: >-
+    Wolf Innovation GmbH based at Wayra Munich, the innovation hub of Telefónica; Managing
+    Director Wolf Weimer and Co-Founder Lukas Paetzmann. Logo of Media Lab Bayern on the website.
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    image: assets/articly/web02_crop.png
+  visual_how_it_works:
+    label: How the Solution Works
+    image: assets/articly/web01.png
+sources:
+- 'Website: https://www.articly.de/'
+- 'Impressum: https://www.articly.de/impressum'
+- 'Corporate Audio: https://www.articly.de/corporate-audio'
+- HubDrive-Eintrag ARTICLY (Munich Startup Festival)
+review:
+  status: draft
+  open_questions:
+  - >-
+    Translated automatically from the Deutsch version (articly.de.yaml) — read it through
+    before use.
+  - Gründungsjahr nicht angegeben (Footer „© 2020–2026“) — bitte ergänzen.
+  - >-
+    Hosting, eingesetzte KI-Dienste und DSGVO-Angaben nicht gefunden — für KRITIS klären.
+  - Teamgröße nicht gefunden (Teamseite nicht geprüft).

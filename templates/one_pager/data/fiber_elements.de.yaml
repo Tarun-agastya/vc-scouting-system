@@ -1,0 +1,65 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, written by hand from the research PDF
+# (Startups_CO2-Beton_Asphalt_Industriebau, 11 Nov 2026) and the sources below.
+# Format and rules: templates/one_pager/FORMAT.md
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Basaltfaser-Bewehrung statt Stahl im Beton
+name: Fiber Elements
+website: https://www.fiber-elements.com
+location: Leoben, Österreich
+founded: '2023'
+team_size: k. A.
+sections:
+  loesung: >-
+    Fiber Elements entwickelt Verbundbauteile aus Basaltfaser, die den Bewehrungsstahl im
+    Beton ersetzen. Die Bewehrung ist korrosionsfrei, dadurch werden schlankere Betonbauteile
+    möglich.
+  mehrwerte: >-
+    Laut Unternehmen ist die Bewehrung rund dreimal so fest und um zwei Drittel leichter als
+    Stahl, bei bis zu 70 % geringeren CO₂-Emissionen. Weniger Gewicht erleichtert Transport
+    und Einbau, und ohne Korrosion entfällt ein Großteil der Betondeckung.
+  usp: >-
+    Adressiert den Stahlanteil im Stahlbeton, die zweite große CO₂-Quelle neben dem Zement.
+    Basalt ist ein natürlich vorkommendes Gestein; die Faser wird ohne Stahl hergestellt.
+  zielgruppe: >-
+    Bauunternehmen und Betonfertigteilwerke, besonders für korrosionsgefährdete und schlanke
+    Bauteile im Industrie- und Infrastrukturbau.
+  geschaeftsmodell: >-
+    Herstellung und Verkauf von Bewehrungselementen aus Basaltfaser an Bauunternehmen und
+    Fertigteilwerke.
+  prestige: >-
+    2023 von Architekt Wolfgang Fiel am Zentrum für angewandte Technologie (ZAT) in Leoben
+    gegründet, nach rund zehn Jahren Forschung, im Startup-Umfeld der Montanuniversität Leoben.
+    Seed-Finanzierung über 2,6 Mio. € (Juli 2025) unter Führung von LEA Partners und dem Amadeus
+    APEX Technology Fund.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: Bitte zwei Bilder ergänzen (Bewehrungselement, Bauteil) — assets/fiber_elements/
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: Bitte Bild ergänzen — assets/fiber_elements/
+sources:
+- Recherche-PDF "Startups CO2-Beton, Asphalt, Industriebau", Stand 11.11.2026
+- 'Website: https://www.fiber-elements.com'
+- >-
+  Trending Topics: https://www.trendingtopics.eu/fiber-elements-holt-26-millionen-euro-ersetzt-stahl-durch-ultrafeine-fasern/
+- >-
+  greentech.at: https://www.greentech.at/en/startup-fiber-elements-secures-e2-6-million-in-private-investment/
+- >-
+  WKO Steiermark: https://www.wko.at/stmk/news/leobener-start-up-ersetzt-baustahl-durch-basaltfasern
+- >-
+  EIT Manufacturing: https://www.eitmanufacturing.eu/news-events/news/fiber-elements-building-lighter-longer-lasting-and-low-carbon-concrete-with-basalt-fibres
+review:
+  status: draft
+  open_questions:
+  - >-
+    Prestige-Abschnitt am 11.11.2026 aus Websuche ergänzt — Gründerangaben vor Versand prüfen.
+  - Teamgröße nicht recherchiert — bitte ergänzen.
+  - >-
+    Zulassung für tragende Bauteile und bisherige Referenzprojekte nicht recherchiert — im
+    Gespräch klären.
+  - Festigkeits- und CO₂-Angaben sind Unternehmensangaben — vor Versand prüfen.
+  - Geschäftsmodell (Verkauf vs. Lizenz) ist angenommen — bestätigen.
+  - Zwei Bilder fehlen.

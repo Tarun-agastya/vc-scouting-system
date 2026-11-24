@@ -54,7 +54,7 @@ MODEL = os.environ.get("ONEPAGER_MODEL", "gemma4:12b")
 NUM_CTX = int(os.environ.get("ONEPAGER_NUM_CTX", "16384"))
 TIMEOUT_S = float(os.environ.get("ONEPAGER_TIMEOUT", "240"))
 
-SECTION_KEYS = ("loesung", "mehrwerte", "usp", "zielgruppe", "geschaeftsmodell")
+SECTION_KEYS = ("loesung", "mehrwerte", "usp", "zielgruppe", "geschaeftsmodell", "prestige")
 META_KEYS = ("location", "founded", "team_size")
 
 _SCHEMA = {
@@ -64,11 +64,7 @@ _SCHEMA = {
         "location": {"type": "string"},
         "founded": {"type": "string"},
         "team_size": {"type": "string"},
-        "loesung": {"type": "string"},
-        "mehrwerte": {"type": "string"},
-        "usp": {"type": "string"},
-        "zielgruppe": {"type": "string"},
-        "geschaeftsmodell": {"type": "string"},
+        **{k: {"type": "string"} for k in SECTION_KEYS},
     },
     "required": ["claim", "location", "founded", "team_size", *SECTION_KEYS],
 }
@@ -133,8 +129,12 @@ mehrwerte (30-50 words, 2-3 sentences): the measurable benefit for the customer 
 usp (35-55 words, 2-3 sentences): why this instead of the usual way or the competitors.
   Name the concrete alternative if the material does.
 zielgruppe (30-50 words, 2-3 sentences): who buys or uses it, plus evidence of traction —
-  named pilot partners, customers, references, LOIs, milestones.
+  named pilot partners, customers, references (reference projects), LOIs, milestones.
 geschaeftsmodell (20-35 words, 1-2 sentences): how money is made — what is sold to whom.
+  Funding rounds belong in prestige, not here.
+prestige (25-40 words, 1-2 sentences): who is behind it — the founders' background
+  (previous companies, research, university), the company's history (spin-off of …),
+  and its successes: funding rounds with named investors, awards, programmes.
 
 MATERIAL ABOUT "{name}":
 {deck_text}
@@ -188,8 +188,12 @@ mehrwerte (30-50 Wörter, 2-3 Sätze): Der messbare Nutzen für Kunden und Umwel
 usp (35-55 Wörter, 2-3 Sätze): Warum dies statt des üblichen Wegs oder der Wettbewerber.
   Nenne die konkrete Alternative, wenn das Material sie nennt.
 zielgruppe (30-50 Wörter, 2-3 Sätze): Wer kauft oder nutzt es, plus Belege für Traktion –
-  namentliche Pilotpartner, Kunden, Referenzen, LOIs, Meilensteine.
+  namentliche Pilotpartner, Kunden, Referenzen (Referenzprojekte), LOIs, Meilensteine.
 geschaeftsmodell (20-35 Wörter, 1-2 Sätze): Wie Geld verdient wird – was an wen verkauft wird.
+  Finanzierungsrunden gehören in prestige, nicht hierher.
+prestige (25-40 Wörter, 1-2 Sätze): Wer dahintersteht – Werdegang der Gründer (frühere
+  Firmen, Forschung, Hochschule), Historie des Unternehmens (Ausgründung von …) und
+  Erfolge: Finanzierungsrunden mit namentlichen Investoren, Auszeichnungen, Programme.
 
 MATERIAL ZU "{name}":
 {deck_text}
@@ -226,7 +230,17 @@ _SOURCE_RULES = {
 # same startup must say the same thing. generate.py re-checks every number in
 # the translation against the source draft.
 
-TRANSLATE_KEYS = ("claim", "location", "founded", "team_size", *SECTION_KEYS)
+TRANSLATE_KEYS = ("claim", "location", "founded", "team_size", *SECTION_KEYS, "internal_note")
+
+# Its own schema, because translation sends internal_note too. Under the
+# drafting _SCHEMA the model had no key for the note, so it kept writing inside
+# "prestige" ("… Wait, looking at the source:") — junk on the page, or a
+# runaway into num_predict and no twin at all (QPlanim, ARTICLY, 18 Nov 2026).
+_TRANSLATE_SCHEMA = {
+    "type": "object",
+    "properties": {k: {"type": "string"} for k in TRANSLATE_KEYS},
+    "required": list(TRANSLATE_KEYS),
+}
 
 _LANG_NAMES = {"en": "English", "de": "German"}
 
@@ -255,7 +269,7 @@ FIELDS (JSON):
 
 def translate(fields: dict, src: str, dst: str) -> Optional[dict]:
     """
-    Translate claim, meta fields and the five sections from `src` to `dst`.
+    Translate claim, meta fields and the six sections from `src` to `dst`.
     Returns a dict with every TRANSLATE_KEYS key, or None on failure. Never raises.
     """
     source = {k: (str(fields.get(k) or "")) for k in TRANSLATE_KEYS}
@@ -265,7 +279,7 @@ def translate(fields: dict, src: str, dst: str) -> Optional[dict]:
     prompt = _TRANSLATE_PROMPT.format(
         src=_LANG_NAMES[src], dst=_LANG_NAMES[dst], unknown=unknown,
         fields=json.dumps(source, ensure_ascii=False, indent=1))
-    out = _chat(_TRANSLATE_SYSTEM, prompt, num_predict=1600)
+    out = _chat(_TRANSLATE_SYSTEM, prompt, num_predict=1900, schema=_TRANSLATE_SCHEMA)
     if out is None:
         return None
     norm = _normalise(out, dst)
@@ -280,7 +294,7 @@ def draft(name: str, deck_text: str, extra_text: str = "", lang: str = "en",
           web_text: str = "", manual_text: str = "", source_kind: str = "deck",
           identity: str = "") -> Optional[dict]:
     """
-    Draft the claim, meta fields and five sections from deck text, in `lang`.
+    Draft the claim, meta fields and six sections from deck text, in `lang`.
 
     Returns a dict with every key present (unsupported ones as None), or None
     if Ollama could not be reached or returned unusable output. Never raises.
@@ -311,7 +325,7 @@ def draft(name: str, deck_text: str, extra_text: str = "", lang: str = "en",
         who = (f"\nTHIS company: {identity.strip()}" if lang_key == "en"
                else f"\nDIESES Unternehmen: {identity.strip()}")
     out = _chat(system, prompt.format(name=name, deck_text=body, source_rules=rules, identity=who),
-                num_predict=1600)
+                num_predict=1900)       # six sections since Nov 2026 (was 1600 for five)
     return None if out is None else _normalise(out, lang)
 
 
@@ -411,7 +425,7 @@ def _normalise(data: dict, lang: Optional[str] = None) -> dict:
     round-trip, and render.py's validator rejects it outright.
     """
     out = {}
-    for key in ("claim", *META_KEYS, *SECTION_KEYS):
+    for key in ("claim", *META_KEYS, *SECTION_KEYS, "internal_note"):
         val = data.get(key)
         val = val.strip() if isinstance(val, str) else None
         out[key] = val or None

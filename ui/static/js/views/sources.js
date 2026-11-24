@@ -155,7 +155,7 @@ export default {
             ${bulkBar("theme", picked.theme.size)}
             <div class="table-wrap" data-table="theme">
               <table class="table">
-                <thead><tr><th style="width:28px"><input type="checkbox" class="select-all" title="Every deletable theme"></th><th>Name</th><th>Kind</th><th>Summary</th><th></th></tr></thead>
+                <thead><tr><th style="width:28px"><input type="checkbox" class="select-all" title="Every deletable theme"></th><th>Name</th><th>Kind</th><th>Summary</th><th class="col-actions"></th></tr></thead>
                 <tbody>
                   ${themeRows.map((t) => `
                     <tr>
@@ -163,9 +163,9 @@ export default {
                       <td><strong>${esc(t.name)}</strong></td>
                       <td><span class="chip ${t.kind === "stakeholder" ? "chip--brand" : ""}">${esc(t.kind)}</span></td>
                       <td class="dim truncate" style="max-width:420px" title="${esc(t.summary)}">${esc(t.summary)}</td>
-                      <td class="row" style="gap:6px;justify-content:flex-end">
+                      <td class="col-actions"><div class="row nowrap" style="gap:6px;justify-content:flex-end">
                         ${t.kind === "adhoc" ? `<button class="btn btn--sm btn--danger" data-del-theme="${esc(t.id)}">Delete</button>` : `<span class="dim" style="font-size:12px">protected</span>`}
-                      </td>
+                      </div></td>
                     </tr>`).join("")}
                 </tbody>
               </table>
@@ -187,7 +187,7 @@ export default {
                 <thead><tr><th style="width:28px"><input type="checkbox" class="select-all"></th><th>Name</th><th>Type</th><th>Location</th><th>Priority</th><th>Last run</th>
                   <th title="Phase R-2: what the structural inspector detected on this source's entry page">Shape</th>
                   <th title="Extracted vs. structurally-expected, once Phase R-5's recall audit has run">Recall</th>
-                  <th></th></tr></thead>
+                  <th class="col-actions"></th></tr></thead>
                 <tbody>
                   ${webRows.map((s) => {
                     const profile = entryProfileFor(profiles, s.primary_url);
@@ -195,18 +195,18 @@ export default {
                     <tr>
                       <td><input type="checkbox" class="row-select" data-id="${esc(s.source_id)}"></td>
                       <td><strong>${esc(s.source_name)}</strong><br>
-                        <a href="${esc(s.primary_url)}" target="_blank" rel="noopener" class="dim truncate" style="font-size:11px">${esc(s.primary_url)}</a></td>
+                        <a href="${esc(s.primary_url)}" target="_blank" rel="noopener" class="dim truncate" style="font-size:11px;display:block;max-width:260px" title="${esc(s.primary_url)}">${esc(s.primary_url)}</a></td>
                       <td class="dim">${esc(s.source_type.replace(/_/g, " "))}</td>
                       <td class="dim">${esc(s.location)}</td>
                       <td><span class="chip ${s.priority === "HIGH" ? "chip--brand" : ""}">${esc(s.priority)}</span></td>
                       <td>${healthChip(s.source_name)}</td>
                       <td>${shapeChip(profile)}</td>
                       <td>${recallChip(profile)}</td>
-                      <td class="row" style="gap:6px;justify-content:flex-end">
+                      <td class="col-actions"><div class="row nowrap" style="gap:6px;justify-content:flex-end">
                         <button class="btn btn--sm" data-reinspect="${esc(s.source_id)}" title="Force a fresh probe now, bypassing the cache">🔍</button>
                         <button class="btn btn--sm" data-run="${esc(s.source_id)}">▶ Run now</button>
                         <button class="btn btn--sm btn--danger" data-del="${esc(s.source_id)}">Delete</button>
-                      </td>
+                      </div></td>
                     </tr>`;
                   }).join("")}
                 </tbody>
@@ -224,7 +224,7 @@ export default {
             ${bulkBar("rss", picked.rss.size)}
             <div class="table-wrap" data-table="rss">
               <table class="table">
-                <thead><tr><th style="width:28px"><input type="checkbox" class="select-all"></th><th>Name</th><th>URL</th><th>Region</th><th>Type</th><th></th></tr></thead>
+                <thead><tr><th style="width:28px"><input type="checkbox" class="select-all"></th><th>Name</th><th>URL</th><th>Region</th><th>Type</th><th class="col-actions"></th></tr></thead>
                 <tbody>
                   ${rssRows.map((f) => `
                     <tr>
@@ -233,7 +233,7 @@ export default {
                       <td class="dim truncate" style="max-width:280px">${esc(f.url)}</td>
                       <td class="dim">${esc(f.region)}</td>
                       <td class="dim">${esc(f.type)}</td>
-                      <td class="row" style="justify-content:flex-end"><button class="btn btn--sm btn--danger" data-del-rss="${esc(f.url)}">Delete</button></td>
+                      <td class="col-actions"><div class="row nowrap" style="justify-content:flex-end"><button class="btn btn--sm btn--danger" data-del-rss="${esc(f.url)}">Delete</button></div></td>
                     </tr>`).join("")}
                 </tbody>
               </table>

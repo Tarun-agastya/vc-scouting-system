@@ -41,6 +41,9 @@ LIMIT = 5       # deliberately not a divisor of N, so pages cut through ties
 
 
 def _run(coro):
+    import asyncio as _asyncio
+    if not _asyncio.iscoroutine(coro):
+        return coro
     return asyncio.run(coro)
 
 

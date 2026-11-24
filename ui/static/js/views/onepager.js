@@ -231,6 +231,8 @@ export default {
         if (m) m.textContent = res.max_batch;
       }
       const b = res && res.batch;
+      const firstLook = !state.batchSeen;       // the poll's first answer after opening the page
+      state.batchSeen = true;
       const box = dbCard.querySelector("#db-progress");
       const wasRunning = state.batchRunning;
       state.batchRunning = !!(b && !b.finished_at);
@@ -261,10 +263,13 @@ export default {
         </div>`;
       box.querySelectorAll("[data-open]").forEach((btn) => btn.addEventListener("click", () => select(btn.dataset.open, FINAL)));
       // Refresh the list as one-pagers land, and once more when the batch ends.
+      // The first look only notes where the batch stands: the list was loaded
+      // a moment ago on open, and reloading it here fetched it twice.
       if (done && (state.lastDone !== done || (wasRunning && b.finished_at))) {
         state.lastDone = done;
-        loadList();
+        if (!firstLook) loadList();
       }
+      if (firstLook) state.lastDone = done;
     }
 
     async function pollBatch() {
@@ -481,7 +486,7 @@ export default {
         </div>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th style="width:28px"><input type="checkbox" class="select-all" title="Select all shown · Shift+click selects a range · Esc clears"></th><th>Startup</th><th>Claim (Deutsch)</th><th>Versions</th><th>Updated</th><th></th></tr></thead>
+            <thead><tr><th style="width:28px"><input type="checkbox" class="select-all" title="Select all shown · Shift+click selects a range · Esc clears"></th><th>Startup</th><th>Claim (Deutsch)</th><th>Versions</th><th>Updated</th><th class="col-actions"></th></tr></thead>
             <tbody>
               ${shown.map((d) => `
                 <tr data-slug="${esc(d.slug)}" style="cursor:pointer">
@@ -490,7 +495,7 @@ export default {
                   <td class="truncate dim" style="max-width:280px">${esc(d.claim, "—")}</td>
                   <td style="white-space:nowrap">${LANGS.map((l) => versionChip(d, l)).join(" ")}</td>
                   <td class="dim">${fmt.dateTime(new Date(d.updated_at * 1000).toISOString())}</td>
-                  <td style="white-space:nowrap">
+                  <td class="col-actions" style="white-space:nowrap">
                     <button class="btn btn--ghost btn--sm" data-act="preview" data-slug="${esc(d.slug)}">Preview</button>
                     <button class="btn btn--ghost btn--sm" data-act="delete" data-slug="${esc(d.slug)}" data-name="${esc(d.name)}"
                             title="Delete this one-pager and free its disk space">🗑</button>

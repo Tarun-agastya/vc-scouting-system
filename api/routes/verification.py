@@ -52,7 +52,7 @@ def _classify_source(raw) -> str:
 
 
 @router.post("/recheck")
-async def trigger_recheck(limit: int = 20):
+def trigger_recheck(limit: int = 20):
     """Queue a verification recheck batch through the controller (GPU mutex)."""
     from processing import jobs
 
@@ -61,7 +61,7 @@ async def trigger_recheck(limit: int = 20):
 
 
 @router.post("/web-verify")
-async def trigger_web_verify(limit: int = 15):
+def trigger_web_verify(limit: int = 15):
     """
     Queue a Phase W web-search verification batch through the controller
     (GPU mutex). Manual-trigger only — no nightly scheduler job (owner
@@ -74,7 +74,7 @@ async def trigger_web_verify(limit: int = 15):
 
 
 @router.post("/recheck-selected")
-async def trigger_recheck_selected(request: SelectedIdsRequest):
+def trigger_recheck_selected(request: SelectedIdsRequest):
     """
     Phase Q2 (29 Jul): recheck an explicit, human-selected set of startups
     from Browse's bulk-selection toolbar — no status filter (a human can
@@ -93,7 +93,7 @@ async def trigger_recheck_selected(request: SelectedIdsRequest):
 
 
 @router.post("/web-verify-selected")
-async def trigger_web_verify_selected(request: SelectedIdsRequest):
+def trigger_web_verify_selected(request: SelectedIdsRequest):
     """
     Phase Q2 (29 Jul): web-verify an explicit, human-selected set of
     startups — not restricted to the no_source_excerpt backlog. Every
@@ -112,7 +112,7 @@ async def trigger_web_verify_selected(request: SelectedIdsRequest):
 
 
 @router.get("/status")
-async def verification_status(db: Session = Depends(get_db)):
+def verification_status(db: Session = Depends(get_db)):
     """
     Counts by verification_status, overall and by coarse source type, plus
     a `no_source_excerpt` count — the Phase W backlog (flagged records with

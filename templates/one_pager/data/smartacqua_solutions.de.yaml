@@ -1,0 +1,137 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from SmartAcqua Solutions.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: smartacqua_solutions.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: KI-gestützte Plattform zur Reduzierung von Wasserverlusten
+name: SmartAcqua Solutions
+website: https://smartacqua.com
+location: k. A.
+founded: k. A.
+team_size: k. A.
+logo: assets/smartacqua_solutions/logo.png
+sections:
+  loesung: >-
+    SmartAcqua bietet eine Softwareplattform an, die auf künstlicher Intelligenz, Felddaten,
+    Sensoren sowie fortgeschrittenen Algorithmen und Statistiken basiert. Das System analysiert
+    die Wasserverteilungsnetze und die jeweiligen Verbrauchspunkte, um Wasserverluste präzise
+    zu identifizieren. Die Technologie ermöglicht es den Betreibern, Verluste gezielt zu priorisieren
+    und die Effizienz der Wasserverteilung zu steigern.
+  mehrwerte: >-
+    Die Lösung ermöglicht eine messbare Reduzierung von Wasserverlusten in den Versorgungsnetzen.
+    In einem Pilotprojekt in einer brasilianischen Stadt mit über 500.000 Einwohnern konnten
+    damit Verluste von ursprünglich 47 % an behandeltem Wasser aktiv reduziert werden.
+  usp: >-
+    Im Gegensatz zu herkömmlichen Methoden nutzt SmartAcqua eine Kombination aus KI und Echtzeitdaten
+    aus Sensoren und dem Feld. Dies ermöglicht eine präzisere Identifizierung und Priorisierung
+    von Verluststellen, wodurch die Betriebskosten gesenkt und die Kapazität zur Versorgung
+    der Bevölkerung erhöht werden.
+  zielgruppe: >-
+    Die Zielgruppe umfasst Unternehmen im Bereich der Wasserversorgung sowie Regierungsbehörden
+    und Regulierungsbehörden. Die Technologie wird bereits in Pilotprojekten und Proofs of
+    Concept in Brasilien eingesetzt und wird durch die Partnerschaft mit Norte Andina im chilenischen
+    Markt weiter ausgebaut.
+  geschaeftsmodell: >-
+    Das Unternehmen verkauft seine Softwarelösung als Plattform zur Optimierung der Wasserressourcen
+    und zur Senkung der Betriebskosten an Wasserversorgungsunternehmen.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    placeholder: >-
+      No images could be extracted — please add them to assets/smartacqua_solutions/ by hand
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    placeholder: >-
+      No images could be extracted — please add them to assets/smartacqua_solutions/ by hand
+sources:
+- >-
+  No pitch deck or database record — built from the company website and web research
+- 'Website: https://smartacqua.com  [unreachable — not used]'
+- 'Logo: the website''s apple-touch-icon'
+- >-
+  Web search: https://www.segs.com.br/eventos/318574-congresso-chileno-de-engenharia-ambiental-debatera-a-inovacao-tecnologica-no-saneamento
+manual:
+  notes: >-
+    Source segs.com.br: the pilot project runs in a city in southern Brazil with more than
+    500,000 inhabitants ('mais de 500 mil habitantes'), where treated-water losses were about
+    47%. Presented at the XXIV Chilean Congress of Sanitary and Environmental Engineering
+    together with Norte Andina.
+facts:
+  team_size:
+    value: null
+    reason: none
+    conflict: false
+  founded:
+    value: null
+    reason: none
+    conflict: false
+  location:
+    value: null
+    reason: none
+    conflict: false
+fact_candidates: {}
+sources_rejected:
+- url: https://www.sunbizdaily.com/filings/P21000018781/smartacqua-solutions-inc/
+  reason: >-
+    names the company but none of its identity anchors (domain smartacqua.com; cities —; words
+    —) — probably another company with the same name, or a listing
+- url: >-
+    https://tiinside.com.br/en/09/01/2023/performance-contract-with-AI-employment-facilitates-the-reduction-of-water-losses-in-Joinville/
+  reason: >-
+    names the company but none of its identity anchors (domain smartacqua.com; cities —; words
+    —) — probably another company with the same name, or a listing
+- url: >-
+    https://tiinside.com.br/09/01/2023/contrato-de-performance-com-emprego-de-ia-facilita-a-reducao-de-perdas-de-agua-em-joinville/
+  reason: >-
+    names the company but none of its identity anchors (domain smartacqua.com; cities —; words
+    —) — probably another company with the same name, or a listing
+- url: >-
+    https://www.qbe.com/us/newsroom/press-releases/qbe-north-america-announces-finalists-for-main-track-of-the-qbe-accelicity-resilience-challenge
+  reason: >-
+    names the company but none of its identity anchors (domain smartacqua.com; cities —; words
+    —) — probably another company with the same name, or a listing
+- url: https://www.bizprofile.net/fl/coral-springs/smartacqua-solutions-inc
+  reason: >-
+    names the company but none of its identity anchors (domain smartacqua.com; cities —; words
+    —) — probably another company with the same name, or a listing
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - location
+  missing:
+  - founded
+  - team
+  website_found_via: your input
+  searches:
+    paid: 0
+    cached: 8
+    free: 0
+review:
+  status: draft
+  open_questions:
+  - >-
+    Team size not found in any source (deck, website, web search) — enter it in the 'Team
+    size' field (an approximate number is fine).
+  - >-
+    Year founded not found in any source (deck, website, web search) — enter it in the 'Founded'
+    field.
+  - >-
+    Location not found in any source (deck, website, web search) — enter it in the 'Location'
+    field.
+  - No usable images were found on the website — please add two by hand.
+  - >-
+    The website loaded but no readable text was found (it may be built entirely in JavaScript).
+  - >-
+    Logo taken automatically from the website's apple-touch-icon — check it is the startup's
+    current logo before export (upload a better one in the 'Logo' field).
+  - >-
+    Web search added 1 third-party source(s) (no paid credits). Facts from them come from
+    third parties — check them against the links under 'sources'.
