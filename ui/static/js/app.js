@@ -14,6 +14,7 @@ import ingestion from "./views/ingestion.js";
 import sources from "./views/sources.js";
 import regional from "./views/regional.js";
 import onepager from "./views/onepager.js";
+import guide from "./views/guide.js";
 
 /* ── Theme (persisted; falls back to the OS preference) ─────────────────── */
 const THEME_KEY = "scout.theme";
@@ -54,6 +55,7 @@ register("ingestion", ingestion);
 register("sources", sources);
 register("regional", regional);
 register("onepager", onepager);
+register("guide", guide);
 
 /* ── Command palette + manual refresh ─────────────────────────────────────
    Refresh re-navigates to the current hash; router.navigate() force-resolves

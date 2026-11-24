@@ -1,0 +1,110 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   SCOUT — User guide
+   The colleague guide (Desktop/HubDrive_Hosting/HubDrive_Colleague_Guide.pdf,
+   24 Nov 2026) as a page of its own, so nobody needs the PDF. Static text;
+   the only live parts are who is signed in and whether they may delete,
+   from /whoami. Keep the two in step when either changes.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+import { api, esc } from "../api.js";
+
+const PAGES = [
+  ["#/overview", "Overview", "The numbers at a glance: how many startups, what's new this week, and the web-search credits left."],
+  ["#/browse", "Browse & Search", "Search by name, topic or city, or switch to Semantic (AI) and describe what you need — “climate startups in Munich raising seed”. Click a row to open the startup."],
+  ["#/reviews", "Review Inbox", "Changes HubDrive found but won't make on its own — a different city, a possible duplicate, “is this a startup?”. You decide."],
+  ["#/onepager", "One-Pager", "A German and English one-page profile from a pitch deck or a website, in the GT Hub format, ready to send to a partner."],
+  ["#/regional", "Regionale Unternehmen", "Established companies around Memmingen, for membership outreach. Separate from the startups."],
+  ["#/ingestion", "Ingestion", "What HubDrive is collecting right now, and when it runs next. The full sweep runs Monday and Thursday at 05:00."],
+  ["#/sources", "Sources", "The websites and newsletters HubDrive reads."],
+];
+
+const STARTUP_STEPS = [
+  ["Verify now (web)", "Checks the startup on the web and reads its own website and Impressum. Empty fields — website, address, contact email — are filled in with their source. It runs in the background: you can keep working and get a message when it's done."],
+  ["Compare similar", "Other startups in HubDrive doing the same thing, with a short AI view on which fits better."],
+  ["Interested / Not interested", "Your mark, so colleagues see it too."],
+  ["History", "Every change to the record — who, when, and what it was before."],
+];
+
+export default {
+  title: "User guide",
+
+  mount(el) {
+    el.innerHTML = `
+      <div class="stack guide">
+        <div class="card guide__intro">
+          <div class="card__title" style="font-size:15px">What HubDrive is</div>
+          <p>Our own startup database: about 3,700 startups from DACH and Europe, collected from public
+          sources and checked by an AI. Use it to find startups for a partner's use case, read their
+          profiles and prepare one-pagers.</p>
+          <p class="dim" style="margin:0">Everything, including the AI, runs on one Mac in our office.
+          No data goes to ChatGPT or any other cloud AI.</p>
+          <div class="row guide__me" id="guide-me"></div>
+        </div>
+
+        <div class="card">
+          <div class="card__title">Opening HubDrive</div>
+          <ol class="guide__steps">
+            <li><b>In the office, or on VPN.</b> From home, connect the company VPN first.</li>
+            <li><b>Open the HubDrive address</b> in your browser and bookmark it.</li>
+            <li><b>Sign in with Microsoft</b> — your normal work account. Your email then shows at the top right.</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <div class="card__title">The pages</div>
+          <div class="guide__pages">
+            ${PAGES.map(([href, name, what]) => `
+              <a class="guide__page" href="${href}"><b>${esc(name)}</b><span>${esc(what)}</span></a>`).join("")}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card__title">Inside a startup</div>
+          <dl class="guide__dl">
+            ${STARTUP_STEPS.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}
+          </dl>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card__title">Good to know</div>
+            <ul class="guide__list">
+              <li><b>Results are leads, not facts.</b> Check the source before you send anything to a partner.</li>
+              <li><b>Deleting is the owner's job.</b> If something is wrong or not a startup, tell the owner.</li>
+              <li><b>Every change is saved with your name,</b> so others can see who changed what.</li>
+              <li><b>Search words are never stored</b> in log files.</li>
+            </ul>
+          </div>
+          <div class="card guide__dont">
+            <div class="card__title">Please don't</div>
+            <ul class="guide__list">
+              <li>Put private personal data (home addresses, health or salary details) into notes or fields.</li>
+              <li>Copy whole lists out of HubDrive and share them outside the company — send partners the one-pagers.</li>
+              <li>Share your sign-in. Access is personal; IT adds each colleague.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card__title">Shortcuts</div>
+          <div class="guide__keys">
+            <span><kbd>⌘</kbd> <kbd>K</kbd> jump to any page or startup</span>
+            <span><kbd>Esc</kbd> close a panel or clear a selection</span>
+            <span>Review Inbox: <kbd>J</kbd> / <kbd>K</kbd> next and previous, <kbd>A</kbd> / <kbd>R</kbd> approve or reject</span>
+          </div>
+        </div>
+
+        <p class="dim" style="font-size:12px;margin:0">Something wrong or not working? Tell the HubDrive owner.
+        If HubDrive doesn't open at all, the office Mac may be off — the owner can see why.</p>
+      </div>`;
+
+    api.whoami().then((me) => {
+      const box = el.querySelector("#guide-me");
+      if (!box) return;
+      box.innerHTML = me.via === "door"
+        ? `<span class="chip">Signed in as ${esc(me.name)}</span>
+           <span class="chip">${me.can_delete ? "You can delete" : "Deleting: ask the owner"}</span>`
+        : `<span class="chip">On the HubDrive Mac — you are the owner</span>`;
+    }).catch(() => {});
+  },
+};

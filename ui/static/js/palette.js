@@ -21,6 +21,7 @@ function buildCommands(api) {
     { label: "Go to Sources", hint: "page", run: () => navigate("#/sources") },
     { label: "Go to Regionale Unternehmen", hint: "page", run: () => navigate("#/regional") },
     { label: "Go to One-Pager", hint: "page", run: () => navigate("#/onepager") },
+    { label: "User guide — how HubDrive works", hint: "help", run: () => navigate("#/guide") },
     {
       label: "Run full ingestion sweep", hint: "action",
       run: async () => { await api.runAll(); toast("Full sweep started"); navigate("#/ingestion"); },
