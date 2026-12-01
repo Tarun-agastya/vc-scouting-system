@@ -99,6 +99,17 @@ def _purge():
             db.commit()
         except Exception:
             db.rollback()
+        # Ask HubDrive requests from tests/test_use_case.py (titled PYTEST …).
+        try:
+            from database.models import CandidateEvent, UseCase, UseCaseCandidate
+            ids = [i for (i,) in db.query(UseCase.id).filter(UseCase.title.like(f"{PREFIX}%")).all()]
+            if ids:
+                for model in (UseCaseCandidate, CandidateEvent):
+                    db.query(model).filter(model.use_case_id.in_(ids)).delete(synchronize_session=False)
+                db.query(UseCase).filter(UseCase.id.in_(ids)).delete(synchronize_session=False)
+            db.commit()
+        except Exception:
+            db.rollback()
     finally:
         db.close()
 

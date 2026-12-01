@@ -11,6 +11,7 @@ import { api, esc } from "../api.js";
 const PAGES = [
   ["#/overview", "Overview", "The numbers at a glance: how many startups, what's new this week, and the web-search credits left."],
   ["#/browse", "Browse & Search", "Search by name, topic or city, or switch to Semantic (AI) and describe what you need — “climate startups in Munich raising seed”. Click a row to open the startup."],
+  ["#/ask", "Ask HubDrive", "Paste a partner's email or type a short request. HubDrive splits it into needs (you can edit them), searches our startups for each and marks every match Strong, Partial or Weak, quoting what we have stored. DACH only unless you change the rule. Takes a few minutes; you can leave the page. “Copy list” gives name, website and what makes each one special."],
   ["#/reviews", "Review Inbox", "Changes HubDrive found but won't make on its own — a different city, a possible duplicate, “is this a startup?”. You decide."],
   ["#/onepager", "One-Pager", "A German and English one-page profile from a pitch deck or a website, in the GT Hub format, ready to send to a partner."],
   ["#/regional", "Regionale Unternehmen", "Established companies around Memmingen, for membership outreach. Separate from the startups."],

@@ -20,6 +20,7 @@ Kinds and how each comes back:
                     delete and moved back on restore.
   web_source, rss_feed, theme
                     the config entry, re-added through the normal add path.
+  use_case          an Ask HubDrive request with its results and timeline.
 """
 import json
 import logging
@@ -38,7 +39,8 @@ ROOT = Path(__file__).resolve().parent.parent
 FILES_DIR = ROOT / "backups" / "trash"
 
 KIND_LABEL = {"startup": "Startup", "regional_company": "Regional company", "one_pager": "One-pager",
-              "web_source": "Web source", "rss_feed": "RSS feed", "theme": "Theme"}
+              "web_source": "Web source", "rss_feed": "RSS feed", "theme": "Theme",
+              "use_case": "Ask HubDrive request"}
 
 
 def _jsonable(value):
@@ -128,6 +130,9 @@ def _summary(kind: str, data: dict) -> str:
         return data.get("url") or data.get("primary_url") or ""
     if kind == "one_pager":
         return f"{len((data or {}).get('files') or [])} files"
+    if kind == "use_case":
+        areas = ((data or {}).get("breakdown") or {}).get("areas") or []
+        return " · ".join(a.get("title", "") for a in areas)[:300]
     return ""
 
 
@@ -194,6 +199,18 @@ class _Restore:
         shutil.rmtree(src, ignore_errors=True)
 
     @staticmethod
+    def use_case(db, item):
+        from database.models import CandidateEvent, UseCase, UseCaseCandidate
+
+        if db.query(UseCase).filter(UseCase.id == item.item_id).first() is not None:
+            raise RestoreError(f"'{item.name}' is already back")
+        db.add(_revive(UseCase, item.data))
+        for c in (item.extra or {}).get("candidates") or []:
+            db.add(_revive(UseCaseCandidate, c))
+        for e in (item.extra or {}).get("events") or []:
+            db.add(_revive(CandidateEvent, e))
+
+    @staticmethod
     def web_source(db, item):
         from config.source_loader import add_web_source
         try:
@@ -235,6 +252,8 @@ def purge(db, trash_id) -> dict:
 def _purge(item, by: str) -> None:
     if item.kind == "one_pager":
         shutil.rmtree(FILES_DIR / "one_pager" / str(item.id), ignore_errors=True)
+    if item.kind == "use_case":
+        item.extra = None            # its results — the pasted text is in data
     item.status, item.data, item.purged_by, item.purged_at = "purged", None, by, datetime.utcnow()
 
 

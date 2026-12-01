@@ -696,3 +696,85 @@ Names:
 
 Text:
 {text}"""
+
+
+# ── Ask HubDrive (processing/use_case.py) ───────────────────────────────────
+# Both run on the local reasoning model. The breakdown is the only call that
+# ever sees the pasted text; nothing downstream (and nothing sent to the web
+# later) gets it — only the needs written here.
+
+USE_CASE_BREAKDOWN_PROMPT = """A partner of a startup hub sent the request below. It may be a whole
+email with greetings and signatures, notes from a meeting, or a short prompt.
+Work out WHICH KINDS OF STARTUPS the partner is looking for.
+
+Return:
+- areas: 1 to 5 separate needs. Make a separate area only when the request
+  clearly names separate topics (a list, separate paragraphs); otherwise one.
+  For each:
+  - title: 2-5 words, English, a name for the need that keeps its exact
+    subject (a translation, not a generalisation).
+  - summary: 1-2 English sentences describing what a fitting startup DOES or
+    MAKES. This text is compared with startup descriptions, so describe the
+    startups' products, not the partner's situation.
+  - keywords: 8-14 short terms a fitting startup's description would contain,
+    BOTH in English and in German. Include the plain technical terms of the
+    need and of its parts, not only the goal: for "efficient heat pumps for
+    halls" that is heat pump, Wärmepumpe, heating, Heizung, hall, Halle —
+    not just "efficiency". Single words or two-word terms only.
+  - exclude_keywords: 0-5 terms that mark a startup as NOT fitting, only if
+    the request says what it does not want. Otherwise [].
+  - industries: 1-2 from the industries list below.
+  - tech_clusters: 1-4 from the clusters list below.
+- criteria:
+  - region: "DACH" unless the request explicitly asks for Europe ("EU") or
+    worldwide ("any").
+  - countries: only if the request names specific countries (e.g.
+    ["Switzerland"]), in English; otherwise [].
+  - founded_after: a year if the request asks for young companies
+    (e.g. "not older than 5 years" → that year); otherwise 0.
+  - funding_stages: only if the request names stages ("Seed", "Series A");
+    otherwise [].
+- private_terms: every company name of the PARTNER or of other firms that are
+  not startups being searched for, every person's name, email address and
+  phone number in the text. These are kept private. [] if none.
+
+Industries: {industries}
+
+Clusters by industry:
+{clusters}
+
+Request:
+\"\"\"
+{text}
+\"\"\""""
+
+USE_CASE_FIT_PROMPT = """A partner is looking for startups for this need:
+
+Need: {title}
+What a fitting startup does: {summary}
+
+Below are startups from our database, each with what we have stored about it.
+For EACH startup, judge how well it fits THIS need:
+- "strong": its product directly does what the need asks.
+- "partial": related, covers part of the need, or helps only indirectly
+  (e.g. it serves the partner's suppliers).
+- "weak": same broad field, but not what the need asks.
+- "no": does not fit.
+
+For each startup also give:
+- quote: the words from ITS stored text that decided your judgement, copied
+  exactly (a few words up to one sentence). Never write words that are not
+  in its text. "" if nothing in the text fits.
+- reason: one short English sentence on why it fits or not.
+- usp_line: what makes this startup special (its "secret ingredient"), in at
+  most 15 English words, only from its stored text. "" for "no".
+
+Judge only from the stored text. If the text is too thin to tell, say
+"weak" and explain that in the reason.
+
+Startups:
+{startups}"""
+
+SYSTEM_USE_CASE = """You help a startup hub find startups for its partners' needs.
+You work only from the text you are given and never invent facts, names or
+quotes. Return ONLY valid JSON matching the required schema."""

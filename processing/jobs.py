@@ -36,6 +36,8 @@ KINDS = {
     "profile_sources":      "Profile all sources",
     "onepager_batch":       "One-pagers from the database",
     "ai_analysis":          "AI analysis of an added startup",
+    "use_case_breakdown":   "Ask HubDrive: reading the request",
+    "use_case_analyse":     "Ask HubDrive: searching our startups",
     # Started by the schedule only
     "gmail_topup":          "Gmail top-up",
     "nightly_backup":       "Nightly backup",

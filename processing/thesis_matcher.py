@@ -83,7 +83,18 @@ def rank(thesis_id: str, startups: List[dict]) -> List[dict]:
     thesis = get_thesis(thesis_id)
     if thesis is None:
         raise ValueError(f"Unknown thesis id: {thesis_id!r}")
+    return rank_against(thesis, startups)
 
+
+def rank_against(thesis: dict, startups: List[dict]) -> List[dict]:
+    """
+    rank() for a thesis that isn't in theses.yaml — one need of an Ask
+    HubDrive request (processing/use_case.py). Needs "id" (the vector cache
+    key) and "summary"; every list key is optional.
+    """
+    thesis = {"keywords": [], "exclude_keywords": [], "industries": [], "tech_clusters": [],
+              "secondary_industries": [], "secondary_tech_clusters": [], "secondary_keywords": [],
+              **thesis}
     thesis_vec = _thesis_vector(thesis)
 
     industries = set(thesis["industries"])

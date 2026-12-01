@@ -866,3 +866,81 @@ class ActivitySeen(Base):
 
     user_name = Column(String(254), primary_key=True)
     seen_at = Column(DateTime, default=datetime.utcnow)
+
+
+class UseCase(Base):
+    """
+    A partner's request worked in Ask HubDrive (Nov 2026, owner): the pasted
+    email or prompt, what HubDrive understood from it (the needs and the
+    rules), and the startups it found (UseCaseCandidate).
+
+    raw_text is the pasted text itself. It can name the partner and people, so
+    it is only kept for settings.usecase_raw_text_days (the nightly job blanks
+    it); the breakdown and the results stay. `partner` is for us only — it is
+    never sent anywhere (processing/use_case.py).
+
+    breakdown: {"areas": [{title, summary, keywords, exclude_keywords,
+    industries, tech_clusters}], "criteria": {region, countries,
+    founded_after, funding_stages}, "private_terms": [...]}.
+    status: new | understood | searching | done | failed | closed.
+    """
+    __tablename__ = "use_cases"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    title = Column(String(300))
+    partner = Column(String(200), nullable=True)
+    raw_text = Column(Text, nullable=True)
+    raw_text_deleted_at = Column(DateTime, nullable=True)
+    breakdown = Column(JSON, nullable=True)
+    status = Column(String(20), default="new", index=True)
+    error = Column(Text, nullable=True)
+    job_id = Column(String(64), nullable=True)
+    created_by = Column(String(254))
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    searched_at = Column(DateTime, nullable=True)
+
+
+class UseCaseCandidate(Base):
+    """
+    One startup found for one need of a use case. startup_id is the HubDrive
+    record (no foreign key: a deleted startup goes to the Trash and may come
+    back; the candidate keeps its name). fit: strong | partial | weak | no |
+    unjudged (no stored description to judge from). reason quotes the stored
+    text; grounded says whether the quote was really found there.
+    stage is the CRM column (U3); today every candidate starts as "found".
+    """
+    __tablename__ = "use_case_candidates"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    use_case_id = Column(UUID(as_uuid=True), index=True, nullable=False)
+    area = Column(Integer, default=0)
+    area_title = Column(String(300))
+    startup_id = Column(UUID(as_uuid=True), nullable=True, index=True)
+    name = Column(String(255))
+    web_url = Column(String(500), nullable=True)
+    fit = Column(String(12), index=True)
+    reason = Column(Text, nullable=True)
+    quote = Column(Text, nullable=True)
+    grounded = Column(Boolean, default=False)
+    usp_line = Column(Text, nullable=True)
+    score = Column(Float, nullable=True)
+    signals = Column(JSON, nullable=True)
+    stage = Column(String(30), default="found")
+    note = Column(Text, nullable=True)
+    changed_by = Column(String(254))
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class CandidateEvent(Base):
+    """What happened to a use case and its candidates, with who and when — the
+    CRM timeline (U3), and the record of every web query that left the Mac (U2)."""
+    __tablename__ = "candidate_events"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    use_case_id = Column(UUID(as_uuid=True), index=True, nullable=False)
+    candidate_id = Column(UUID(as_uuid=True), nullable=True, index=True)
+    kind = Column(String(30))
+    detail = Column(JSON, nullable=True)
+    by = Column(String(254))
+    at = Column(DateTime, default=datetime.utcnow, index=True)

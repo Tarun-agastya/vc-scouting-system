@@ -176,6 +176,13 @@ class Settings(BaseSettings):
     door_user_header: str = "X-Auth-Request-Email"
     owner_emails: str = ""          # signed-in people who may delete, comma-separated
 
+    # Ask HubDrive (processing/use_case.py). The pasted email can name the
+    # partner and people: it is blanked after this many days; the needs and
+    # the results it found stay.
+    usecase_raw_text_days: int = 90
+    usecase_candidates_per_area: int = 20     # ranked from the database, then judged by the model
+    usecase_judge_batch: int = 5              # startups per judging call
+
     # Worker Queue
     max_qwen_workers: int = 1    # Raise via env MAX_QWEN_WORKERS; keep at 1 on Mac Mini
     page_queue_size: int = 5     # Max pages buffered between crawler and chunker

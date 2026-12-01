@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
-from api.routes import scout, matchmaking, ingestion, sources, reviews, verification, classification, theses, regional, onepager, dedup, usage, trash, activity
+from api.routes import scout, matchmaking, ingestion, sources, reviews, verification, classification, theses, regional, onepager, dedup, usage, trash, activity, usecases
 from api import identity
 from database.connection import init_db
 from processing import actor, log_privacy
@@ -138,6 +138,7 @@ app.include_router(usage.router,       prefix="/usage",        tags=["Usage"])
 # Who changed what, and the trash every delete goes to (24 Nov 2026).
 app.include_router(trash.router,       prefix="/trash",        tags=["Trash"])
 app.include_router(activity.router,    prefix="/activity",     tags=["Activity"])
+app.include_router(usecases.router,    prefix="/usecases",     tags=["Ask HubDrive"])
 
 
 @app.get("/whoami", tags=["System"])

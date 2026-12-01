@@ -139,6 +139,60 @@ _ENTITY_JUDGE_SCHEMA = {
     "required": ["entity_type", "is_startup", "company_name", "confidence", "reason"],
 }
 
+# Ask HubDrive (processing/use_case.py). Every key required, enums only, no
+# nullable types — the same rules as every schema above.
+def _use_case_breakdown_schema() -> dict:
+    from config.thesis_loader import get_taxonomy
+    tax = get_taxonomy()
+    return {
+        "type": "object",
+        "properties": {
+            "areas": {"type": "array", "items": {
+                "type": "object",
+                "properties": {
+                    "title":            {"type": "string"},
+                    "summary":          {"type": "string"},
+                    "keywords":         {"type": "array", "items": {"type": "string"}},
+                    "exclude_keywords": {"type": "array", "items": {"type": "string"}},
+                    "industries":       {"type": "array", "items": {"type": "string", "enum": list(tax["industries"])}},
+                    "tech_clusters":    {"type": "array", "items": {"type": "string", "enum": list(tax["all_clusters"])}},
+                },
+                "required": ["title", "summary", "keywords", "exclude_keywords", "industries", "tech_clusters"],
+            }},
+            "criteria": {
+                "type": "object",
+                "properties": {
+                    "region":         {"type": "string", "enum": ["DACH", "EU", "any"]},
+                    "countries":      {"type": "array", "items": {"type": "string"}},
+                    "founded_after":  {"type": "integer"},
+                    "funding_stages": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["region", "countries", "founded_after", "funding_stages"],
+            },
+            "private_terms": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["areas", "criteria", "private_terms"],
+    }
+
+
+_USE_CASE_FIT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "judgements": {"type": "array", "items": {
+            "type": "object",
+            "properties": {
+                "n":        {"type": "integer"},
+                "fit":      {"type": "string", "enum": ["strong", "partial", "weak", "no"]},
+                "quote":    {"type": "string"},
+                "reason":   {"type": "string"},
+                "usp_line": {"type": "string"},
+            },
+            "required": ["n", "fit", "quote", "reason", "usp_line"],
+        }},
+    },
+    "required": ["judgements"],
+}
+
 # String fields that should be None (not "") when the model returns empty/zero.
 _NULLABLE_STR_FIELDS = (
     "one_liner", "description", "website", "industry", "sub_industry",
@@ -840,6 +894,54 @@ class QwenClient:
                     logger.warning(f"[JudgeEntity] Attempt 1 failed ({exc}), retrying in 2s…")
                     time.sleep(2)
         raise last_exc
+
+    def _structured(self, prompt: str, schema: dict, num_predict: int, tag: str) -> dict:
+        """One reasoning-model call with structured output, one retry — the
+        shape judge_entity uses. Raises on repeated failure."""
+        from reasoning.prompts import SYSTEM_USE_CASE
+
+        messages = [{"role": "system", "content": SYSTEM_USE_CASE}, {"role": "user", "content": prompt}]
+        last_exc: Exception = RuntimeError("no attempts made")
+        for attempt in range(2):
+            try:
+                with self._semaphore:
+                    response = self._verify_client().chat(
+                        model=self.model, messages=messages, format=schema, think=False,
+                        options={"temperature": 0, "num_predict": num_predict, "num_ctx": 8192},
+                    )
+                return json.loads(self._strip_thinking(response["message"]["content"]))
+            except Exception as exc:
+                last_exc = exc
+                if attempt == 0:
+                    logger.warning(f"[{tag}] Attempt 1 failed ({type(exc).__name__}), retrying in 2s…")
+                    time.sleep(2)
+        raise last_exc
+
+    def breakdown_use_case(self, text: str) -> dict:
+        """
+        Ask HubDrive: a pasted request → needs, rules and private terms
+        (processing/use_case.breakdown validates the result). The only model
+        call that ever sees the pasted text.
+        """
+        from config.thesis_loader import get_taxonomy
+        from reasoning.prompts import USE_CASE_BREAKDOWN_PROMPT
+
+        tax = get_taxonomy()
+        clusters = "\n".join(f"- {ind}: {', '.join(cl or [])}" for ind, cl in tax["tech_clusters"].items())
+        prompt = USE_CASE_BREAKDOWN_PROMPT.format(
+            industries=", ".join(tax["industries"]), clusters=clusters, text=(text or "")[:6000])
+        return self._structured(prompt, _use_case_breakdown_schema(), 1800, "UseCaseBreakdown")
+
+    def judge_fit_batch(self, title: str, summary: str, startups: list) -> dict:
+        """
+        Ask HubDrive: how well do these few startups fit one need? `startups`
+        are [{"n", "name", "text"}]; the answer refers back by n.
+        """
+        from reasoning.prompts import USE_CASE_FIT_PROMPT
+
+        listing = "\n\n".join(f"[{s['n']}] {s['name']}\n{s['text']}" for s in startups)
+        prompt = USE_CASE_FIT_PROMPT.format(title=title, summary=summary, startups=listing)
+        return self._structured(prompt, _USE_CASE_FIT_SCHEMA, 350 * max(1, len(startups)), "UseCaseFit")
 
     def web_verify_record(self, prompt: str) -> dict:
         """

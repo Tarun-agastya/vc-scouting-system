@@ -100,6 +100,15 @@ export const api = {
   activityUnseen: () => get("/activity/unseen"),
   activitySeen: () => post("/activity/seen"),
   activityRequests: (params) => get("/activity/requests", params),
+  // Ask HubDrive (processing/use_case.py)
+  useCases: () => get("/usecases"),
+  useCase: (id) => get(`/usecases/${id}`),
+  createUseCase: (body) => post("/usecases", body),
+  editUseCase: (id, body) => patch(`/usecases/${id}`, body),
+  rereadUseCase: (id) => post(`/usecases/${id}/reread`),
+  searchUseCase: (id) => post(`/usecases/${id}/search`),
+  stopUseCase: (id) => post(`/usecases/${id}/stop`),
+  deleteUseCase: (id, reason) => del(`/usecases/${id}`, null, reason),
 
   // ── Startups ──────────────────────────────────────────────────────────
   listStartups: (filters) => get("/scout/list", filters),

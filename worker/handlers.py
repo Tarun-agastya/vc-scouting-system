@@ -146,6 +146,27 @@ async def ai_analysis(p, job):
         await _in_thread(enrich_startup_in_db, p["startup_id"])
 
 
+async def use_case_breakdown(p, job):
+    """Ask HubDrive: the pasted request → needs and rules (processing/use_case.py)."""
+    from processing import actor
+    from processing.use_case import understand
+
+    with actor.acting_as(p.get("by")):
+        return await understand(p["use_case_id"])
+
+
+async def use_case_analyse(p, job):
+    """Ask HubDrive: search our database for each need and judge the fit.
+    Progress is on the job so the page can show "12 of 60 judged"."""
+    from processing import actor, jobs
+    from processing.use_case import analyse
+
+    with actor.acting_as(p.get("by")):
+        return await analyse(p["use_case_id"],
+                             progress=lambda pr: jobs.set_progress(job["id"], pr),
+                             cancelled=lambda: bool(jobs.cancel_requested([job["id"]])))
+
+
 # ── Nightly (queued by worker/schedule.py) ───────────────────────────────────
 
 def _gmail_credentials_present() -> bool:
@@ -209,6 +230,9 @@ async def nightly_backup(p, job):
             # The trash keeps things 30 days (processing/trash.py).
             from processing.trash import purge_expired
             out["trash_purged"] = purge_expired(db)
+            # Ask HubDrive's pasted texts are kept 90 days; the results stay.
+            from processing.use_case import forget_old_texts
+            out["usecase_texts_forgotten"] = forget_old_texts(db)
             # Who-did-what records (api/main.py) are kept two years.
             out["audit_pruned"] = db.query(AuditEvent).filter(
                 AuditEvent.at < datetime.utcnow() - timedelta(days=730)).delete(synchronize_session=False)
@@ -358,6 +382,7 @@ HANDLERS = {
     "recheck_selected": recheck_selected, "web_verify_selected": web_verify_selected,
     "reclassify": reclassify, "profile_sources": profile_sources,
     "onepager_batch": onepager_batch, "ai_analysis": ai_analysis,
+    "use_case_breakdown": use_case_breakdown, "use_case_analyse": use_case_analyse,
     "gmail_topup": gmail_topup, "nightly_backup": nightly_backup,
     "review_resolve": review_resolve, "review_research": review_research,
     "owner_digest": owner_digest, "llm_explain": llm_explain,

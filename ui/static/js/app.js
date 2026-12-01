@@ -17,6 +17,7 @@ import onepager from "./views/onepager.js";
 import guide from "./views/guide.js";
 import activity from "./views/activity.js";
 import trash from "./views/trash.js";
+import ask from "./views/ask.js";
 
 /* ── Theme (persisted; falls back to the OS preference) ─────────────────── */
 const THEME_KEY = "scout.theme";
@@ -60,6 +61,7 @@ register("onepager", onepager);
 register("guide", guide);
 register("activity", activity);
 register("trash", trash);
+register("ask", ask);
 
 /* ── Command palette + manual refresh ─────────────────────────────────────
    Refresh re-navigates to the current hash; router.navigate() force-resolves
