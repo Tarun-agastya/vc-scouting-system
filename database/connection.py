@@ -58,6 +58,25 @@ _LATE_COLUMNS = [
     ("suppressed_matches", "expires_at", "TIMESTAMP"),
     ("decision_audits", "source", "VARCHAR(12) DEFAULT 'live'"),
     ("field_changes", "changed_by", "VARCHAR(254)"),
+    # Ask HubDrive U2-U5 (Dec 2026).
+    ("use_cases", "web", "JSON"),
+    ("use_cases", "outreach", "JSON"),
+    ("use_cases", "partner_sector", "VARCHAR(200)"),
+    ("use_case_candidates", "usp_line_de", "TEXT"),
+    ("use_case_candidates", "origin", "VARCHAR(12) DEFAULT 'search'"),
+    ("use_case_candidates", "source_url", "VARCHAR(1000)"),
+    ("use_case_candidates", "web_data", "JSON"),
+    ("use_case_candidates", "found_at", "TIMESTAMP"),
+    ("use_case_candidates", "pinned", "BOOLEAN DEFAULT FALSE"),
+    ("use_case_candidates", "next_step", "VARCHAR(300)"),
+    ("use_case_candidates", "next_step_at", "TIMESTAMP"),
+    ("startups", "contact_email", "VARCHAR(254)"),
+    ("startups", "contact_source_url", "VARCHAR(1000)"),
+    ("startups", "contact_status", "VARCHAR(12)"),
+    ("startups", "contact_checked_at", "TIMESTAMP"),
+    ("startups", "website_status", "VARCHAR(12)"),
+    ("startups", "website_checked_at", "TIMESTAMP"),
+    ("startups", "website_fail_streak", "INTEGER DEFAULT 0"),
 ]
 
 

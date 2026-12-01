@@ -55,6 +55,7 @@ async function request(method, path, { body, timeout = 30000, reason } = {}) {
 const get = (p, params) => request("GET", p + qs(params));
 const post = (p, body, opts = {}) => request("POST", p, { body, ...opts });
 const patch = (p, body) => request("PATCH", p, { body });
+const put = (p, body) => request("PUT", p, { body });
 const del = (p, params, reason) => request("DELETE", p + qs(params), { reason });
 
 /* multipart/form-data POST for the one-pager uploads — bypasses the JSON
@@ -109,6 +110,21 @@ export const api = {
   searchUseCase: (id) => post(`/usecases/${id}/search`),
   stopUseCase: (id) => post(`/usecases/${id}/stop`),
   deleteUseCase: (id, reason) => del(`/usecases/${id}`, null, reason),
+  // U2 web search, U3 board, U4 contacts and drafts
+  planWeb: (id, n) => post(`/usecases/${id}/web/${n}/plan`),
+  editWebQueries: (id, n, queries) => put(`/usecases/${id}/web/${n}/queries`, { queries }),
+  searchWeb: (id, n, paid = false) => post(`/usecases/${id}/web/${n}/search`, { paid }),
+  addWebFind: (id, cid) => post(`/usecases/${id}/candidates/${cid}/add`),
+  editCandidate: (id, cid, body) => patch(`/usecases/${id}/candidates/${cid}`, body),
+  useCaseEvents: (id) => get(`/usecases/${id}/events`),
+  useCaseCsvUrl: (id) => `${BASE}/usecases/${id}/export.csv`,
+  findContacts: (id, candidateIds = null) => post(`/usecases/${id}/contacts`, { candidate_ids: candidateIds }),
+  outreachDraft: (id, cid, lang, namePartner) =>
+    get(`/usecases/${id}/candidates/${cid}/draft`, { lang, name_partner: namePartner }),
+  saveOutreach: (id, templates) => put(`/usecases/${id}/outreach`, { templates }),
+  startupUseCases: (sid) => get(`/usecases/startups/${sid}`),
+  setContact: (sid, email) => put(`/usecases/startups/${sid}/contact`, { email }),
+  removeContact: (sid, reason) => del(`/usecases/startups/${sid}/contact`, null, reason),
 
   // ── Startups ──────────────────────────────────────────────────────────
   listStartups: (filters) => get("/scout/list", filters),

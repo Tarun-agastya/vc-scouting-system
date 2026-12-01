@@ -139,6 +139,18 @@ class Settings(BaseSettings):
     # here (gitignored) rather than exporting it per shell.
     anthropic_api_key: Optional[str] = None
 
+    # Cloud model (GPT-6 Luna via the company group's GPT service) — OFF until
+    # data protection approves; public tasks only, ever. reasoning/cloud_llm.py
+    # is the only code that may call it and explains every setting. The key
+    # goes in .env like every other secret here.
+    cloud_llm_enabled: bool = False
+    cloud_llm_base_url: str = ""
+    cloud_llm_api_key: Optional[str] = None
+    cloud_llm_model: str = "gpt-6-luna"
+    cloud_llm_tasks: str = ""            # e.g. "judge_fit,judge_entity" — after each wins its benchmark
+    cloud_llm_auth: str = "bearer"       # "bearer" | "api-key" (Azure)
+    cloud_llm_timeout: float = 60.0
+
     # SearXNG (11 Aug 2026) — self-hosted, free web-search fallback used
     # BETWEEN Tavily and the DuckDuckGo scrape. Runs as the `searxng` service
     # in docker-compose.yml; see the comment there and
@@ -182,6 +194,13 @@ class Settings(BaseSettings):
     usecase_raw_text_days: int = 90
     usecase_candidates_per_area: int = 20     # ranked from the database, then judged by the model
     usecase_judge_batch: int = 5              # startups per judging call
+    # U2 web search: pages read per need, and how much of each page.
+    usecase_web_pages: int = 6
+    usecase_web_page_chars: int = 7000
+    # U5 site watch: news searches per week (free search only).
+    site_watch_news_limit: int = 50
+    # Who the outreach drafts are signed by (U4); editable per draft.
+    outreach_signature: str = "GT Hub Team"
 
     # Worker Queue
     max_qwen_workers: int = 1    # Raise via env MAX_QWEN_WORKERS; keep at 1 on Mac Mini

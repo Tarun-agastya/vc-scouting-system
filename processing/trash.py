@@ -204,9 +204,16 @@ class _Restore:
 
         if db.query(UseCase).filter(UseCase.id == item.item_id).first() is not None:
             raise RestoreError(f"'{item.name}' is already back")
-        db.add(_revive(UseCase, item.data))
+        from processing.use_case_board import _set_tag, tag_for
+
+        uc = _revive(UseCase, item.data)
+        db.add(uc)
         for c in (item.extra or {}).get("candidates") or []:
-            db.add(_revive(UseCaseCandidate, c))
+            cand = _revive(UseCaseCandidate, c)
+            db.add(cand)
+            # Its tag came off the startups when it was deleted; put it back.
+            if cand.startup_id and (cand.stage or "found") != "found":
+                _set_tag(db, cand.startup_id, tag_for(uc), True)
         for e in (item.extra or {}).get("events") or []:
             db.add(_revive(CandidateEvent, e))
 

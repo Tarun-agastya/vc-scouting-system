@@ -46,6 +46,13 @@ SCHEDULE = [
     # web-verify. New records are classified inline at ingest; this only
     # catches the rare record whose inline classification failed.
     ("reclassify", "reclassify", {"limit": 20}, {"hour": 4, "minute": 30}),
+    # Ask HubDrive U3: the day's new startups against every open use case,
+    # at 06:30 — after a Mon/Thu sweep has had time to store its finds, and
+    # before the 07:00 digest reports it. Ranking only, no model.
+    ("standing_search", "standing_search", {}, {"hour": 6, "minute": 30}),
+    # Ask HubDrive U5: websites and news of watched startups, Saturday 06:00
+    # (weekly; no sweep, no nightly model job at that hour).
+    ("site_watch", "site_watch", {}, {"day_of_week": "sat", "hour": 6, "minute": 0}),
 ]
 
 
@@ -78,7 +85,8 @@ def start():
     logger.info(
         "Schedule started (backup 00:30, review resolver 01:00 + research 01:30 [off unless "
         "resolver_enabled], explanations 02:00, is-it-a-startup 02:30, recheck 03:00, "
-        "web verification 04:00, reclassify 04:30, full sweep Mon+Thu 05:00, digest 07:00, "
+        "web verification 04:00, reclassify 04:30, full sweep Mon+Thu 05:00, use-case search 06:30, "
+        "digest 07:00, website watch Sat 06:00, "
         "Gmail top-up 13:00). The press monitor is a separate launchd service "
         "(com.gthub.pressmonitor) — not part of this schedule."
     )

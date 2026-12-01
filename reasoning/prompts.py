@@ -768,12 +768,26 @@ For each startup also give:
 - reason: one short English sentence on why it fits or not.
 - usp_line: what makes this startup special (its "secret ingredient"), in at
   most 15 English words, only from its stored text. "" for "no".
+- usp_line_de: the same line in German. "" for "no".
 
 Judge only from the stored text. If the text is too thin to tell, say
 "weak" and explain that in the reason.
 
 Startups:
 {startups}"""
+
+USE_CASE_QUERIES_PROMPT = """Write web search queries that find STARTUPS for this need.
+
+Need: {title}
+What a fitting startup does: {summary}
+Words that describe it: {keywords}
+Region: {region}
+
+Write 3 to 5 short search queries (3 to 8 words each) a person would type
+into a search engine to find lists or articles naming such startups, e.g.
+"Startup CO2-reduzierter Beton Schweiz" or "green concrete startups Germany".
+Mix German and English. Use only the subject and the region — never a
+company name, a person's name, an email address or a web address."""
 
 SYSTEM_USE_CASE = """You help a startup hub find startups for its partners' needs.
 You work only from the text you are given and never invent facts, names or

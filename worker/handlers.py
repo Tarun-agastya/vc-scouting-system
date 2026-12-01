@@ -167,6 +167,37 @@ async def use_case_analyse(p, job):
                              cancelled=lambda: bool(jobs.cancel_requested([job["id"]])))
 
 
+async def use_case_web_plan(p, job):
+    """Ask HubDrive U2: write the web queries for one need (local model) and
+    check them. Nothing is sent here."""
+    from processing import actor
+    from processing.use_case_web import plan
+
+    with actor.acting_as(p.get("by")):
+        return await plan(p["use_case_id"], int(p["area"]))
+
+
+async def use_case_web(p, job):
+    """Ask HubDrive U2: send the checked queries, read the pages, judge the finds."""
+    from processing import actor, jobs
+    from processing.use_case_web import search
+
+    with actor.acting_as(p.get("by")):
+        return await search(p["use_case_id"], int(p["area"]), paid=bool(p.get("paid")),
+                            progress=lambda pr: jobs.set_progress(job["id"], pr),
+                            cancelled=lambda: bool(jobs.cancel_requested([job["id"]])))
+
+
+async def contact_find(p, job):
+    """Ask HubDrive U4: published role addresses for these startups."""
+    from processing import actor, jobs
+    from processing.contact_finder import find_for
+
+    with actor.acting_as(p.get("by")):
+        return await find_for(p["startup_ids"], progress=lambda pr: jobs.set_progress(job["id"], pr),
+                              cancelled=lambda: bool(jobs.cancel_requested([job["id"]])))
+
+
 # ── Nightly (queued by worker/schedule.py) ───────────────────────────────────
 
 def _gmail_credentials_present() -> bool:
@@ -375,6 +406,37 @@ async def legitimacy_check(p, job):
     await check_held(limit=p.get("limit", 40))
 
 
+async def standing_search(p, job):
+    """Ask HubDrive U3: the day's new startups against every open use case.
+    No model — ranking only. Recorded so the morning digest can say so."""
+    from processing.review_actions import record_resolver_run
+    from processing.use_case_board import standing_search as run
+
+    started = datetime.utcnow()
+
+    def _go():
+        from database.connection import SessionLocal
+        db = SessionLocal()
+        try:
+            return run(db)
+        finally:
+            db.close()
+    stats = await _in_thread(_go)
+    record_resolver_run("standing_search", stats, started)
+    return stats
+
+
+async def site_watch(p, job):
+    """Ask HubDrive U5: weekly website check and news for watched startups."""
+    from processing.review_actions import record_resolver_run
+    from processing.site_watch import run
+
+    started = datetime.utcnow()
+    stats = await run(p.get("news_limit"))
+    record_resolver_run("site_watch", stats, started)
+    return stats
+
+
 HANDLERS = {
     "rss": rss, "scrape": scrape, "scrape_accelerators": scrape_accelerators,
     "scrape_universities": scrape_universities, "newsletters": newsletters, "run_all": run_all,
@@ -387,4 +449,6 @@ HANDLERS = {
     "review_resolve": review_resolve, "review_research": review_research,
     "owner_digest": owner_digest, "llm_explain": llm_explain,
     "legitimacy_check": legitimacy_check,
+    "use_case_web_plan": use_case_web_plan, "use_case_web": use_case_web, "contact_find": contact_find,
+    "standing_search": standing_search, "site_watch": site_watch,
 }

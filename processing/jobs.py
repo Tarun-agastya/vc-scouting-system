@@ -38,6 +38,9 @@ KINDS = {
     "ai_analysis":          "AI analysis of an added startup",
     "use_case_breakdown":   "Ask HubDrive: reading the request",
     "use_case_analyse":     "Ask HubDrive: searching our startups",
+    "use_case_web_plan":    "Ask HubDrive: writing web searches",
+    "use_case_web":         "Ask HubDrive: searching the web",
+    "contact_find":         "Finding contact emails",
     # Started by the schedule only
     "gmail_topup":          "Gmail top-up",
     "nightly_backup":       "Nightly backup",
@@ -46,6 +49,8 @@ KINDS = {
     "owner_digest":         "Daily digest",
     "llm_explain":          "Review explanations",
     "legitimacy_check":     "Is-it-a-startup check",
+    "standing_search":      "Ask HubDrive: nightly search for new startups",
+    "site_watch":           "Website and news watch",
 }
 
 UNFINISHED = ("queued", "running")

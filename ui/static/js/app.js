@@ -18,6 +18,7 @@ import guide from "./views/guide.js";
 import activity from "./views/activity.js";
 import trash from "./views/trash.js";
 import ask from "./views/ask.js";
+import usecases from "./views/usecases.js";
 
 /* ── Theme (persisted; falls back to the OS preference) ─────────────────── */
 const THEME_KEY = "scout.theme";
@@ -62,6 +63,7 @@ register("guide", guide);
 register("activity", activity);
 register("trash", trash);
 register("ask", ask);
+register("usecases", usecases);
 
 /* ── Command palette + manual refresh ─────────────────────────────────────
    Refresh re-navigates to the current hash; router.navigate() force-resolves

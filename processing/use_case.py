@@ -227,10 +227,10 @@ def apply_judgement(c: dict, j: Optional[dict]) -> dict:
     """One candidate + the model's judgement → what is stored and shown."""
     if not _stored_text(c).strip():
         return {"fit": "unjudged", "reason": "No description stored — could not be judged.",
-                "quote": "", "grounded": False, "usp_line": ""}
+                "quote": "", "grounded": False, "usp_line": "", "usp_line_de": ""}
     if j is None:
         return {"fit": "unjudged", "reason": "The model gave no judgement for this one.",
-                "quote": "", "grounded": False, "usp_line": ""}
+                "quote": "", "grounded": False, "usp_line": "", "usp_line_de": ""}
     fit = j.get("fit") if j.get("fit") in FITS else "weak"
     quote = " ".join(str(j.get("quote") or "").split())[:400]
     ok = bool(quote) and grounded(quote, _stored_text(c))
@@ -239,7 +239,8 @@ def apply_judgement(c: dict, j: Optional[dict]) -> dict:
         fit = "partial"
         reason = (reason + " " if reason else "") + "(Not backed by the stored text, so not marked strong.)"
     return {"fit": fit, "reason": reason, "quote": quote if ok else "", "grounded": ok,
-            "usp_line": "" if fit == "no" else " ".join(str(j.get("usp_line") or "").split())[:200]}
+            "usp_line": "" if fit == "no" else " ".join(str(j.get("usp_line") or "").split())[:200],
+            "usp_line_de": "" if fit == "no" else " ".join(str(j.get("usp_line_de") or "").split())[:200]}
 
 
 def judge_batch(area: dict, batch: list) -> list:
@@ -350,23 +351,14 @@ async def analyse(use_case_id: str, progress: Callable[[dict], None] = lambda p:
                 except Exception as exc:
                     logger.warning(f"[UseCase] judging failed for one batch: {type(exc).__name__}")
                     verdicts = [{"fit": "unjudged", "reason": "The model could not be reached for this one.",
-                                 "quote": "", "grounded": False, "usp_line": ""} for _ in batch]
+                                 "quote": "", "grounded": False, "usp_line": "", "usp_line_de": ""}
+                                for _ in batch]
                 for c, v in zip(batch, verdicts):
                     judged.append((ai, area, c, v))
                 progress({"step": "judging", "judged": len(judged), "total": total, "area": area["title"],
                           "pool": found["pool"], "left_out": found["left_out"]})
 
-        kept = {(str(c.startup_id), c.area_title): c for c in
-                db.query(UseCaseCandidate).filter(UseCaseCandidate.use_case_id == uc.id).all()}
-        db.query(UseCaseCandidate).filter(UseCaseCandidate.use_case_id == uc.id).delete(synchronize_session=False)
-        who = actor.who_or_automatic()
-        for ai, area, c, v in judged:
-            old = kept.get((c["id"], area["title"]))
-            db.add(UseCaseCandidate(
-                use_case_id=uc.id, area=ai, area_title=area["title"], startup_id=c["id"], name=c["name"],
-                fit=v["fit"], reason=v["reason"], quote=v["quote"], grounded=v["grounded"],
-                usp_line=v["usp_line"], score=c["relevance_score"], signals=c.get("matched_signals") or [],
-                stage=old.stage if old else "found", note=old.note if old else None, changed_by=who))
+        merge_results(db, uc, bd, judged)
         counts = {}
         for _, _, _, v in judged:
             counts[v["fit"]] = counts.get(v["fit"], 0) + 1
@@ -384,6 +376,40 @@ async def analyse(use_case_id: str, progress: Callable[[dict], None] = lambda p:
         raise
     finally:
         db.close()
+
+
+def merge_results(db, uc, bd: dict, judged: list) -> None:
+    """Store a database search's results without losing work: a startup found
+    again keeps its row (stage, note, pin, next step) with the new judgement;
+    one no longer found is dropped only while nobody has touched it. Web finds
+    (U2) and nightly finds (U3) are never removed by a search."""
+    from database.models import UseCaseCandidate
+
+    titles = {a["title"]: i for i, a in enumerate(bd["areas"])}
+    rows = db.query(UseCaseCandidate).filter(UseCaseCandidate.use_case_id == uc.id).all()
+    mine = {(str(c.startup_id), c.area_title): c for c in rows if (c.origin or "search") == "search"}
+    who = actor.who_or_automatic()
+    seen = set()
+    for ai, area, c, v in judged:
+        key = (c["id"], area["title"])
+        seen.add(key)
+        row = mine.get(key)
+        if row is None:
+            row = UseCaseCandidate(use_case_id=uc.id, startup_id=c["id"], origin="search", stage="found",
+                                   found_at=datetime.utcnow())
+            db.add(row)
+        row.area, row.area_title, row.name = ai, area["title"], c["name"]
+        row.fit, row.reason, row.quote, row.grounded = v["fit"], v["reason"], v["quote"], v["grounded"]
+        row.usp_line, row.usp_line_de, row.score = v["usp_line"], v.get("usp_line_de") or "", c["relevance_score"]
+        row.signals, row.changed_by = c.get("matched_signals") or [], who
+    for c in rows:
+        if c.area_title in titles:
+            c.area = titles[c.area_title]
+        untouched = (c.stage or "found") == "found" and not c.pinned and not c.note and not c.next_step
+        if (c.origin or "search") == "search" and (str(c.startup_id), c.area_title) not in seen and untouched:
+            db.delete(c)
+        elif c.area_title not in titles and untouched:
+            db.delete(c)
 
 
 def forget_old_texts(db, now: Optional[datetime] = None) -> int:

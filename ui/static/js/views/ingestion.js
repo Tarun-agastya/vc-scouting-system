@@ -42,6 +42,8 @@ const SCHEDULE = [
   { label: "Gmail top-up", days: null, hour: 13, minute: 0 },   // daily
   { label: "AI review explanations", days: null, hour: 2, minute: 0 }, // daily
   { label: "Verification recheck", days: null, hour: 3, minute: 0 },  // daily
+  { label: "Use-case search for new startups", days: null, hour: 6, minute: 30 }, // daily
+  { label: "Website and news watch", days: [6], hour: 6, minute: 0 }, // Sat 06:00
 ];
 
 function nextOccurrence({ days, hour, minute }) {

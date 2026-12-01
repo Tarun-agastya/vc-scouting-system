@@ -199,6 +199,58 @@ const CHANGE_SOURCE_LABEL = {
   system: "unattributed",
 };
 
+const UC_STAGE = { found: "Found", shortlisted: "Shortlisted", contacted: "Contacted", replied: "Replied",
+                   meeting: "Meeting", presented: "Presented to partner", won: "Won", declined: "Declined" };
+const NEWS_KIND = { funding: "Funding", insolvency: "Insolvency", news: "News" };
+
+/** The drawer's "Use cases & contact" card (Ask HubDrive U3-U5). */
+async function loadUseCases(cell, id) {
+  const box = cell.querySelector("#usecases-body");
+  if (!box) return;
+  let x;
+  try { x = await api.startupUseCases(id); }
+  catch { box.innerHTML = `<div class="dim" style="font-size:12px">Couldn't load.</div>`; return; }
+  const c = x.contact || {};
+  const contact = c.email
+    ? `<span class="board__mail">${esc(c.email)}</span>
+       ${c.source_url ? `<a class="dim" href="${esc(c.source_url)}" target="_blank" rel="noopener">source page ↗</a>` : c.status === "manual" ? `<span class="dim">typed in by hand</span>` : ""}
+       <button class="btn btn--ghost btn--xs" id="uc-contact-remove">Remove</button>`
+    : c.status === "none" ? `<strong>None published</strong> <span class="dim">— never guessed</span>`
+    : c.status === "removed" ? `<span class="dim">Removed — HubDrive won't look it up again</span>`
+    : `<span class="dim">Not looked up</span>`;
+  const w = x.website || {};
+  const site = w.status === "dead" ? `<span class="chip chip--danger chip--xs">Website gone (2 weekly checks failed)</span>`
+    : w.failed_once ? `<span class="chip chip--warning chip--xs">Website failed last check</span>`
+    : w.status === "redirect" ? `<span class="chip chip--xs">Website now redirects elsewhere</span>`
+    : w.status === "ok" ? `<span class="dim">Website up (checked ${fmt.dateTime(w.checked_at)})</span>` : "";
+  box.innerHTML = `
+    <div class="stack" style="gap:10px;font-size:13px">
+      ${x.use_cases.length ? x.use_cases.map((u) => `
+        <a class="row" href="#/ask?id=${u.use_case_id}&tab=board" style="gap:8px;color:inherit;text-decoration:none">
+          <span class="chip chip--xs">${esc(UC_STAGE[u.stage] || u.stage)}</span>
+          <span class="grow">${u.partner ? `<strong>${esc(u.partner)}</strong> · ` : ""}${esc(u.title || "")}
+            <span class="dim">— ${esc(u.need || "")}</span></span>
+          ${u.pinned ? `<span class="chip chip--brand chip--xs">Top 3</span>` : ""}
+        </a>`).join("") : `<div class="dim" style="font-size:12px">Not in any use case yet.</div>`}
+      <div class="row wrap" style="gap:8px;align-items:baseline"><span class="dt-label">Contact</span> ${contact}
+        ${!c.email ? `<button class="btn btn--ghost btn--xs" id="uc-contact-add">Add by hand</button>` : ""}</div>
+      ${site ? `<div class="row wrap" style="gap:8px;align-items:baseline"><span class="dt-label">Website</span> ${site}</div>` : ""}
+      ${x.news.length ? `<div class="stack" style="gap:4px"><span class="dt-label">News</span>
+        ${x.news.map((n) => `<a class="ask__site" href="${esc(n.url)}" target="_blank" rel="noopener">${NEWS_KIND[n.kind] || "News"} · ${esc(n.title)}</a>`).join("")}</div>` : ""}
+    </div>`;
+  box.querySelector("#uc-contact-remove")?.addEventListener("click", async () => {
+    const reason = await askReason("The contact email is removed, and HubDrive won't look it up again.",
+      { title: "Remove the email — why?", action: "Remove", suggestions: ["The startup asked us to", "Wrong address", "Person left the company"] });
+    if (!reason) return;
+    try { await api.removeContact(id, reason); toast("Removed"); loadUseCases(cell, id); } catch (err) { toast(err.message, "error"); }
+  });
+  box.querySelector("#uc-contact-add")?.addEventListener("click", async () => {
+    const email = window.prompt("The startup's general contact email (e.g. info@…):");
+    if (!email) return;
+    try { await api.setContact(id, email); toast("Saved"); loadUseCases(cell, id); } catch (err) { toast(err.message, "error"); }
+  });
+}
+
 async function loadHistory(cell, id) {
   const body = cell.querySelector("#history-body");
   if (!body) return;
@@ -1175,6 +1227,14 @@ export default {
             </div>
           </div>
 
+          <div class="card" id="usecases-card">
+            <div class="card__head">
+              <span class="card__title">Use cases &amp; contact</span>
+              <span class="dim" style="margin-left:auto;font-size:12px">partner requests it is in</span>
+            </div>
+            <div id="usecases-body"><div class="dim" style="font-size:12px">Loading…</div></div>
+          </div>
+
           <div class="card" id="history-card">
             <div class="card__head">
               <span class="card__title">History</span>
@@ -1295,6 +1355,7 @@ export default {
         }
       };
       loadHistory(cell, id);
+      loadUseCases(cell, id);
 
       cell.querySelector("#mark-interested-btn").addEventListener("click", () => markOne("interested"));
       cell.querySelector("#mark-not-interested-btn").addEventListener("click", () => markOne("not_interested"));

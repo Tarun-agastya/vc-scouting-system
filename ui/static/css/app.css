@@ -504,3 +504,70 @@ mark { background: rgba(211, 232, 91, 0.45); color: inherit; border-radius: 2px;
 @media (max-width: 640px) { .ask__cols, .ask__needs { grid-template-columns: 1fr; } }
 .ask__need .ask__need-title-input { flex: 1; width: auto; min-width: 0; }
 .ask__earlier-item { white-space: normal; max-width: 100%; }
+
+/* ── Ask HubDrive: tabs, web panel, board (U2–U4, Dec 2026) ───────────────── */
+.btn--xs { padding: 3px 7px; font-size: 11.5px; }
+.chip--xs { font-size: 11px; padding: 1px 7px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.tab {
+  background: none; border: 0; border-bottom: 2px solid transparent; color: var(--ink-2);
+  font: inherit; font-size: 13.5px; font-weight: 600; padding: 8px 12px; cursor: pointer; white-space: nowrap;
+}
+.tab:hover { color: var(--ink); }
+.tab.is-active { color: var(--ink); border-bottom-color: var(--focus); }
+.tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ask__acts { margin-top: 2px; }
+.ask__web {
+  border: 1px dashed var(--border); border-radius: var(--radius); padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 8px; font-size: 13px;
+}
+.ask__queries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.ask__queries li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.ask__q { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; }
+.ask__queries li.is-blocked .ask__q { text-decoration: line-through; color: var(--ink-3); }
+.ask__error-text { color: var(--danger); font-size: 12.5px; }
+.ask__log { padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.ask__log:last-child { border-bottom: 0; }
+
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.board__col {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 0 8px 8px; display: flex; flex-direction: column; gap: 8px; min-height: 120px;
+  max-height: 72vh; overflow-y: auto; overscroll-behavior: contain;
+}
+.board__col.is-over { border-color: var(--focus); }
+.board__head { position: sticky; top: 0; z-index: 1; background: var(--surface); padding-top: 8px !important; display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); padding: 2px 4px; }
+.board__card {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px);
+  padding: 8px 9px; display: flex; flex-direction: column; gap: 5px; cursor: pointer; font-size: 12.5px;
+}
+.board__card:hover, .board__card:focus-visible { border-color: var(--ink-3); outline: none; }
+.board__card.is-selected { border-color: var(--focus); }
+.board__card.is-dragging { opacity: .5; }
+.board__name { font-size: 13px; line-height: 1.3; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.board__pin { color: var(--focus); }
+.board__need { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
+.board__next { font-size: 12px; color: var(--ink-2); }
+.board__next.is-due { color: var(--warning); font-weight: 600; }
+.board__contact { font-size: 11.5px; overflow-wrap: anywhere; }
+.board__mail { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
+.board__empty { text-align: center; padding: 10px 0; }
+.board__grid { display: grid; grid-template-columns: 1fr 2fr 1fr auto; gap: 10px; }
+.board__contact-box { font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.draft-dialog { width: min(720px, calc(100vw - 32px)); }
+@media (max-width: 640px) {
+  .board__grid { grid-template-columns: 1fr; }
+  .board { grid-auto-columns: minmax(200px, 78vw); }
+}
+
+/* Use cases overview */
+.uc-list { display: flex; flex-direction: column; gap: 8px; }
+.uc-row {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 12px; align-items: center;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+  color: var(--ink); text-decoration: none;
+}
+.uc-row:hover { border-color: var(--ink-3); }
+.uc-row__title { font-weight: 650; font-size: 14px; overflow-wrap: anywhere; }
+.uc-row.is-closed { opacity: .65; }
+@media (max-width: 640px) { .uc-row { grid-template-columns: 1fr; } }

@@ -186,11 +186,18 @@ _USE_CASE_FIT_SCHEMA = {
                 "quote":    {"type": "string"},
                 "reason":   {"type": "string"},
                 "usp_line": {"type": "string"},
+                "usp_line_de": {"type": "string"},
             },
-            "required": ["n", "fit", "quote", "reason", "usp_line"],
+            "required": ["n", "fit", "quote", "reason", "usp_line", "usp_line_de"],
         }},
     },
     "required": ["judgements"],
+}
+
+_USE_CASE_QUERIES_SCHEMA = {
+    "type": "object",
+    "properties": {"queries": {"type": "array", "items": {"type": "string"}}},
+    "required": ["queries"],
 }
 
 # String fields that should be None (not "") when the model returns empty/zero.
@@ -878,6 +885,13 @@ class QwenClient:
         prompt = ENTITY_JUDGE_PROMPT.format(
             name=name, text=(text or "")[:2000], description=description or "—",
             founders=", ".join(founders or []) or "—")
+        from reasoning import cloud_llm
+        if cloud_llm.routed("judge_entity"):
+            try:
+                return cloud_llm.chat_json("judge_entity", SYSTEM_VERIFIER, prompt, _ENTITY_JUDGE_SCHEMA,
+                                           max_tokens=800, ref=name)
+            except cloud_llm.CloudUnavailable:
+                pass
         messages = [{"role": "system", "content": SYSTEM_VERIFIER}, {"role": "user", "content": prompt}]
         last_exc: Exception = RuntimeError("no attempts made")
         for attempt in range(2):
@@ -895,11 +909,22 @@ class QwenClient:
                     time.sleep(2)
         raise last_exc
 
-    def _structured(self, prompt: str, schema: dict, num_predict: int, tag: str) -> dict:
+    def _structured(self, prompt: str, schema: dict, num_predict: int, tag: str,
+                    task: Optional[str] = None, ref: Optional[str] = None) -> dict:
         """One reasoning-model call with structured output, one retry — the
-        shape judge_entity uses. Raises on repeated failure."""
+        shape judge_entity uses. Raises on repeated failure.
+
+        `task` names it for reasoning/cloud_llm.py: when (and only when) that
+        task is approved and switched on for the cloud model, it goes there
+        first; any cloud failure falls back to the local model here."""
+        from reasoning import cloud_llm
         from reasoning.prompts import SYSTEM_USE_CASE
 
+        if task and cloud_llm.routed(task):
+            try:
+                return cloud_llm.chat_json(task, SYSTEM_USE_CASE, prompt, schema, max_tokens=num_predict, ref=ref)
+            except cloud_llm.CloudUnavailable:
+                pass
         messages = [{"role": "system", "content": SYSTEM_USE_CASE}, {"role": "user", "content": prompt}]
         last_exc: Exception = RuntimeError("no attempts made")
         for attempt in range(2):
@@ -930,6 +955,7 @@ class QwenClient:
         clusters = "\n".join(f"- {ind}: {', '.join(cl or [])}" for ind, cl in tax["tech_clusters"].items())
         prompt = USE_CASE_BREAKDOWN_PROMPT.format(
             industries=", ".join(tax["industries"]), clusters=clusters, text=(text or "")[:6000])
+        # Never given a cloud task: the pasted email stays on this Mac.
         return self._structured(prompt, _use_case_breakdown_schema(), 1800, "UseCaseBreakdown")
 
     def judge_fit_batch(self, title: str, summary: str, startups: list) -> dict:
@@ -941,7 +967,23 @@ class QwenClient:
 
         listing = "\n\n".join(f"[{s['n']}] {s['name']}\n{s['text']}" for s in startups)
         prompt = USE_CASE_FIT_PROMPT.format(title=title, summary=summary, startups=listing)
-        return self._structured(prompt, _USE_CASE_FIT_SCHEMA, 350 * max(1, len(startups)), "UseCaseFit")
+        return self._structured(prompt, _USE_CASE_FIT_SCHEMA, 420 * max(1, len(startups)), "UseCaseFit",
+                                task="judge_fit")
+
+    def write_search_queries(self, title: str, summary: str, keywords: list, region: str) -> list:
+        """
+        Ask HubDrive U2: web search queries for one need, written ONLY from
+        the need's title, summary and keywords — never the pasted text.
+        processing/query_guard checks every query before it can be sent.
+        """
+        from reasoning.prompts import USE_CASE_QUERIES_PROMPT
+
+        region_text = {"DACH": "Germany, Austria, Switzerland", "EU": "Europe"}.get(region, "any country")
+        prompt = USE_CASE_QUERIES_PROMPT.format(title=title, summary=summary,
+                                                keywords=", ".join(keywords or []), region=region_text)
+        out = self._structured(prompt, _USE_CASE_QUERIES_SCHEMA, 400, "UseCaseQueries",
+                               task="write_search_queries")
+        return [q for q in (out.get("queries") or []) if isinstance(q, str)][:5]
 
     def web_verify_record(self, prompt: str) -> dict:
         """

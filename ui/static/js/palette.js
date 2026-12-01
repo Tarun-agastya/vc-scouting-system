@@ -17,6 +17,7 @@ function buildCommands(api) {
     { label: "Search credits left (Exa, Tavily, Serper)", hint: "page", run: () => navigate("#/overview") },
     { label: "Go to Browse & Search", hint: "page", run: () => navigate("#/browse") },
     { label: "Ask HubDrive — paste a partner request", hint: "page", run: () => navigate("#/ask") },
+    { label: "Use cases — every partner request and its board", hint: "page", run: () => navigate("#/usecases") },
     { label: "Go to Review Inbox", hint: "page", run: () => navigate("#/reviews") },
     { label: "Go to Ingestion Control", hint: "page", run: () => navigate("#/ingestion") },
     { label: "Go to Sources", hint: "page", run: () => navigate("#/sources") },

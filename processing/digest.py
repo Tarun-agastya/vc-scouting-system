@@ -77,6 +77,20 @@ def build_digest(db, hours: int = 26) -> tuple:
             if line not in problems:
                 problems.append(line)
 
+    # Ask HubDrive: the nightly use-case search and the weekly website watch.
+    for r in by_kind.get("standing_search", []):
+        st = r.stats or {}
+        if st.get("added"):
+            lines.append(f"Use cases: {st['added']} new startup(s) close to an open use case's needs "
+                         f"— marked New on its board.")
+    for r in by_kind.get("site_watch", []):
+        st = r.stats or {}
+        line = (f"Website watch: {st.get('watched', 0)} watched, {st.get('dead', 0)} dead "
+                f"({st.get('newly_dead', 0)} new), {st.get('news_new', 0)} news item(s).")
+        lines.append(line)
+        if st.get("newly_dead"):
+            problems.append("Website went dead: " + ", ".join((st.get("dead_names") or [])[:8]))
+
     merges = by_kind.get("auto_merge", [])
     for r in merges:
         st = r.stats or {}

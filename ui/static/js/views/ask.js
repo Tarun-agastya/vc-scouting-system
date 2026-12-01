@@ -5,12 +5,16 @@
    the fit, quoting what we have stored (processing/use_case.py). Both steps
    are worker jobs, so leaving the page never stops them.
 
-   #/ask          a new request, and earlier ones
-   #/ask?id=…     one request: its needs, the search, the results
+   #/ask                  a new request, and earlier ones
+   #/ask?id=…             one request: its needs, the search, the results,
+                          and "Look further on the web" per need (U2)
+   #/ask?id=…&tab=board   the same request worked like a CRM (U3, U4)
+   #/ask?id=…&tab=log     what happened, and every query that left the Mac
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { api, esc } from "../api.js";
 import { navigate, poll, toast, askReason } from "../router.js";
+import { boardHtml, boardItems, wireBoard, timelineText } from "./ask_board.js";
 
 const FIT = {
   strong:   { label: "Strong fit",  cls: "fit--strong" },
@@ -139,28 +143,114 @@ function rulesRow(c, editable, leftOut) {
     </label>`;
 }
 
+const host = (u) => (u || "").replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "");
+
 function candCard(c) {
   const f = FIT[c.fit] || FIT.weak;
   const why = c.quote
     ? `<span class="dim">Why:</span> <span class="ask__quote">“${esc(c.quote)}”</span>`
     : `<span class="dim">Why:</span> ${esc(c.reason)}`;
+  const name = c.startup_id
+    ? `<a class="ask__cand-name" href="#/browse?q=${encodeURIComponent(c.name)}">${esc(c.name)}</a>`
+    : `<span class="ask__cand-name">${esc(c.name)}</span>`;
+  const worked = c.stage && c.stage !== "found";
   return `
     <div class="ask__cand">
       <div class="row" style="gap:8px;align-items:flex-start">
         <div style="flex:1;min-width:0">
-          <a class="ask__cand-name" href="#/browse?q=${encodeURIComponent(c.name)}">${esc(c.name)}</a>
+          ${name}
           <span class="dim" style="font-size:12px">${esc(place(c))}${c.founded_year ? ` · ${c.founded_year}` : ""}</span>
         </div>
         <span class="fit ${f.cls}">${f.label}</span>
       </div>
+      ${c.origin === "web" || c.is_new ? `
+        <div class="row wrap" style="gap:4px">
+          ${c.is_new ? `<span class="chip chip--brand chip--xs">New since the last search</span>` : ""}
+          ${c.origin === "web" ? `<span class="chip chip--xs">Found on the web</span>` : ""}
+          ${c.origin === "web" && c.startup_id ? `<span class="chip chip--xs">Already in HubDrive</span>` : ""}
+        </div>` : ""}
       ${c.usp_line ? `<div class="ask__usp">${esc(c.usp_line)}</div>` : ""}
       <div class="ask__why">${why}</div>
       ${c.quote && c.reason ? `<div class="ask__why dim">${esc(c.reason)}</div>` : ""}
       ${c.website ? `<a class="ask__site" href="${esc(c.website)}" target="_blank" rel="noopener">${esc(c.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</a>` : ""}
+      ${c.source_url ? `<a class="ask__site" href="${esc(c.source_url)}" target="_blank" rel="noopener">Read on ${esc(host(c.source_url))} ↗</a>` : ""}
+      <div class="row wrap ask__acts" style="gap:6px">
+        <button class="btn btn--ghost btn--xs" data-pin="${c.id}" aria-pressed="${c.pinned}" title="Top 3">${c.pinned ? "★ Top 3" : "☆ Top 3"}</button>
+        ${worked ? `<span class="chip chip--xs">${esc(STAGE[c.stage] || c.stage)}</span>`
+                 : `<button class="btn btn--ghost btn--xs" data-shortlist="${c.id}">+ Shortlist</button>`}
+        ${!c.startup_id ? `<button class="btn btn--ghost btn--xs" data-add="${c.id}" title="Adds it through HubDrive's usual checks">Add to HubDrive</button>` : ""}
+      </div>
     </div>`;
 }
 
-function areaColumn(area) {
+/* ── Look further on the web (U2) ───────────────────────────────────────── */
+
+const BLOCK = {
+  "names the partner or a person from the request": "Blocked · names the partner",
+  "a person's name": "Blocked · a person's name",
+  "an email address": "Blocked · an email address",
+  "a phone number": "Blocked · a phone number",
+  "a web address": "Blocked · a web address",
+};
+
+function webPanel(d, i, strong, st) {
+  const w = d.web[String(i)];
+  const job = w?.job;
+  const busy = job && ["queued", "running"].includes(job.status);
+  if (!w || (!w.queries && !busy)) {
+    return strong < 3 || st.webOpen.has(i) ? `
+      <div class="ask__web">
+        <button class="btn btn--sm" data-web-plan="${i}">Look further on the web</button>
+        <div class="dim" style="font-size:12px">HubDrive writes a few searches first and shows them to you. Nothing is sent until you click.</div>
+      </div>` : `<button class="btn btn--ghost btn--xs" data-web-open="${i}" style="align-self:flex-start">Look further on the web</button>`;
+  }
+  if (busy && (w.status === "planning" || !w.queries)) {
+    return `<div class="ask__web row" style="gap:8px"><span class="spinner"></span> Writing searches on our own computer…</div>`;
+  }
+  if (busy) {
+    const p = job.progress || {};
+    const text = p.step === "reading" ? `Reading page ${p.page} of ${p.pages}`
+      : p.step === "judging" ? `Judging ${p.judged} of ${p.total} finds` : `Searching (${p.queries_sent || 0} sent)`;
+    return `<div class="ask__web row" style="gap:8px"><span class="spinner"></span> ${text}…</div>`;
+  }
+  const editing = st.webEdit.has(i);
+  const allowed = w.queries.filter((q) => q.ok).length;
+  const credit = st.credits;
+  return `
+    <div class="ask__web stack" style="gap:8px">
+      <div class="row" style="justify-content:space-between;gap:8px">
+        <span class="ask__label">Web searches</span>
+        ${w.searched_at ? `<span class="dim" style="font-size:12px">searched ${ago(w.searched_at)} · ${n(w.found)} found on ${n(w.pages)} pages</span>` : ""}
+      </div>
+      ${editing ? `
+        <textarea class="textarea" data-web-text="${i}" style="min-height:110px;font-size:12.5px"
+          aria-label="One search per line">${esc(w.queries.map((q) => q.q).join("\n"))}</textarea>
+        <div class="row" style="gap:6px"><button class="btn btn--sm" data-web-save="${i}">Check and save</button>
+          <button class="btn btn--ghost btn--sm" data-web-cancel="${i}">Cancel</button></div>` : `
+        <ul class="ask__queries">
+          ${w.queries.map((q) => `<li class="${q.ok ? "" : "is-blocked"}">
+            <span class="ask__q">${esc(q.q)}</span>
+            ${q.ok ? "" : q.reasons.map((r) => `<span class="chip chip--danger chip--xs">${esc(BLOCK[r] || `Blocked · ${r}`)}</span>`).join(" ")}
+          </li>`).join("")}
+        </ul>
+        <div class="dim" style="font-size:12px">Only these searches leave our computer — never the email, the partner's name or anything from our database.
+          Free search goes through our own SearXNG (to Bing and DuckDuckGo, no account, no cookies).</div>
+        ${w.error ? `<div class="ask__error-text">${esc(w.error)}</div>` : ""}
+        <div class="row wrap" style="gap:6px">
+          <button class="btn btn--primary btn--sm" data-web-search="${i}" ${allowed ? "" : "disabled"}>Search (free) · ${allowed}</button>
+          <button class="btn btn--sm" data-web-paid="${i}" ${allowed ? "" : "disabled"}
+            title="Exa, Tavily or Serper — US services; uses the same searches">Deeper paid search · asks first</button>
+          <button class="btn btn--ghost btn--sm" data-web-edit="${i}">Edit searches</button>
+          <button class="btn btn--ghost btn--sm" data-web-plan="${i}">Write new ones</button>
+        </div>
+        ${credit ? `<div class="dim" style="font-size:11.5px">${esc(credit)}</div>` : ""}`}
+    </div>`;
+}
+
+const STAGE = { found: "Found", shortlisted: "Shortlisted", contacted: "Contacted", replied: "Replied",
+                meeting: "Meeting", presented: "Presented to partner", won: "Won", declined: "Declined" };
+
+function areaColumn(area, i, d, st) {
   const by = (fits) => area.candidates.filter((c) => fits.includes(c.fit));
   const shown = by(["strong", "partial"]);
   const weak = by(["weak", "unjudged"]);
@@ -173,7 +263,8 @@ function areaColumn(area) {
         <span class="dim" style="font-size:12px;white-space:nowrap">${shown.length} found</span>
       </div>
       ${shown.map(candCard).join("") || `<div class="ask__cand dim">No strong or partial fit in our database.</div>`}
-      ${strong < 3 ? `<div class="ask__thin">Only ${strong} strong ${strong === 1 ? "match" : "matches"} for this need in our database.</div>` : ""}
+      ${strong < 3 ? `<div class="ask__thin">Only ${strong} strong ${strong === 1 ? "match" : "matches"} for this need${area.candidates.some((c) => c.origin === "web") ? "" : " in our database"}.</div>` : ""}
+      ${webPanel(d, i, strong, st)}
       ${weak.length ? `
         <details class="ask__more">
           <summary><span>+ ${weak.length} more</span><span class="fit fit--weak">Weak fit</span></summary>
@@ -202,9 +293,22 @@ function listText(d) {
   return out.join("\n").trim();
 }
 
-async function mountOne(el, id) {
+async function mountOne(el, id, tab = "results") {
   let d = null;
   let editing = null;      // a working copy of the breakdown while the needs are editable
+  let events = null;
+  const st = { need: "all", open: null, webOpen: new Set(), webEdit: new Set(), credits: "" };
+  api.searchCredits().then((c) => {
+    const left = Object.entries(c.providers || {}).filter(([, v]) => v && v.configured && v.ok !== false)
+      .map(([k, v]) => `${k} ${v.left_searches ?? v.left ?? "?"} searches left`);
+    st.credits = left.length ? `Paid credit: ${left.join(" · ")}` : "";
+  }).catch(() => {});
+
+  const setTab = (t) => { tab = t; history.replaceState(null, "", `#/ask?id=${id}${t === "results" ? "" : `&tab=${t}`}`); render(); };
+  const busyAny = () => d && (d.status === "searching"
+    || (d.status === "new" && d.job && ["queued", "running"].includes(d.job.status))
+    || Object.values(d.web || {}).some((w) => w.job && ["queued", "running"].includes(w.job.status))
+    || (d.contact_job && ["queued", "running"].includes(d.contact_job.status)));
 
   async function load() {
     d = await api.useCase(id);
@@ -240,6 +344,8 @@ async function mountOne(el, id) {
     const left = d.last_search?.left_out || {};
     const leftText = Object.entries(left).filter(([, v]) => v).map(([k, v]) => `${n(v)} ${LEFT_OUT[k] || k}`).join(", ");
     const hasResults = d.results.some((a) => a.candidates.length);
+    const onBoard = boardItems(d).length;
+    if (!hasResults && tab !== "results") tab = "results";
 
     el.innerHTML = `
       <div class="stack" style="gap:16px">
@@ -253,6 +359,14 @@ async function mountOne(el, id) {
           ${hasResults ? `<button class="btn btn--sm" id="ask-copy">Copy list</button>` : ""}
           <button class="btn btn--danger btn--sm" id="ask-delete">Delete</button>
         </div>
+        ${hasResults ? `
+          <div class="tabs" role="tablist">
+            ${[["results", "Results"], ["board", `Board · ${onBoard}`], ["log", "History"]].map(([k, label]) =>
+              `<button class="tab ${tab === k ? "is-active" : ""}" role="tab" aria-selected="${tab === k}" data-tab="${k}">${label}</button>`).join("")}
+          </div>` : ""}
+        ${tab === "board" ? `<div id="ask-board">${boardHtml(d, st)}</div>` : ""}
+        ${tab === "log" ? `<div class="card stack" style="gap:6px" id="ask-log">${events ? logHtml(events) : `<span class="dim">Loading…</span>`}</div>` : ""}
+        ${tab !== "results" ? "" : `
 
         ${d.error ? `<div class="card ask__error">${esc(d.error)}
             ${d.text ? `<button class="btn btn--sm" id="ask-reread" style="margin-left:8px">Read it again</button>` : ""}</div>` : ""}
@@ -291,7 +405,7 @@ async function mountOne(el, id) {
           </div>` : ""}
 
         ${hasResults && !searching ? `
-          <div class="ask__cols">${d.results.map(areaColumn).join("")}</div>
+          <div class="ask__cols">${d.results.map((a, i) => areaColumn(a, i, d, st)).join("")}</div>
           <div class="card ask__foot">
             <span class="ask__label">Every “Why”</span>
             quotes what HubDrive has stored about the startup. If it can't back a match up, it isn't marked strong.
@@ -303,11 +417,67 @@ async function mountOne(el, id) {
             <pre>${esc(d.text)}</pre>
             ${!busy ? `<button class="btn btn--sm" id="ask-reread2">Read it again</button>` : ""}
           </details>` : d.text_forgotten ? `<div class="dim" style="font-size:12px">The pasted text was deleted after 90 days.</div>` : ""}
+        `}
       </div>`;
     wire();
   }
 
+  function logHtml(list) {
+    const label = (k) => STAGE[k] || k;
+    return list.length ? list.map((e) => `
+      <div class="row ask__log" style="gap:10px;align-items:baseline">
+        <span class="dim mono" style="font-size:11.5px;flex:none">${new Date(e.at + "Z").toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+        <span style="flex:1;min-width:0">${esc(timelineText(e, label))}</span>
+        <span class="dim" style="font-size:12px;flex:none">${esc(e.by || "")}</span>
+      </div>`).join("") : `<span class="dim">Nothing yet.</span>`;
+  }
+
   function wire() {
+    el.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", async () => {
+      setTab(b.dataset.tab);
+      if (b.dataset.tab === "log") {
+        try { events = (await api.useCaseEvents(id)).events; } catch (err) { events = []; toast(err.message, "error"); }
+        if (tab === "log") render();
+      }
+    }));
+    if (tab === "board") {
+      wireBoard(el, d, st, { set: (x) => { d = x; render(); }, render });
+    }
+    const act = async (fn, okMsg) => {
+      try { d = await fn(); if (okMsg) toast(okMsg); render(); } catch (err) { toast(err.message, "error"); }
+    };
+    el.querySelectorAll("[data-pin]").forEach((b) => b.addEventListener("click", () =>
+      act(() => api.editCandidate(id, b.dataset.pin, { pinned: b.getAttribute("aria-pressed") !== "true" }))));
+    el.querySelectorAll("[data-shortlist]").forEach((b) => b.addEventListener("click", () =>
+      act(() => api.editCandidate(id, b.dataset.shortlist, { stage: "shortlisted" }), "Shortlisted — see the Board")));
+    el.querySelectorAll(".ask__cols [data-add]").forEach((b) => b.addEventListener("click", () => {
+      b.disabled = true;
+      act(() => api.addWebFind(id, b.dataset.add), "Added to HubDrive");
+    }));
+    el.querySelectorAll("[data-web-open]").forEach((b) => b.addEventListener("click", () => { st.webOpen.add(Number(b.dataset.webOpen)); render(); }));
+    el.querySelectorAll("[data-web-plan]").forEach((b) => b.addEventListener("click", () => {
+      b.disabled = true;
+      act(() => api.planWeb(id, b.dataset.webPlan));
+    }));
+    el.querySelectorAll("[data-web-edit]").forEach((b) => b.addEventListener("click", () => { st.webEdit.add(Number(b.dataset.webEdit)); render(); }));
+    el.querySelectorAll("[data-web-cancel]").forEach((b) => b.addEventListener("click", () => { st.webEdit.delete(Number(b.dataset.webCancel)); render(); }));
+    el.querySelectorAll("[data-web-save]").forEach((b) => b.addEventListener("click", () => {
+      const i = Number(b.dataset.webSave);
+      const qs = el.querySelector(`[data-web-text="${i}"]`).value.split("\n").map((x) => x.trim()).filter(Boolean);
+      st.webEdit.delete(i);
+      act(() => api.editWebQueries(id, i, qs), "Checked and saved");
+    }));
+    el.querySelectorAll("[data-web-search]").forEach((b) => b.addEventListener("click", () => {
+      b.disabled = true;
+      act(() => api.searchWeb(id, b.dataset.webSearch, false), "Searching the web — runs on its own");
+    }));
+    el.querySelectorAll("[data-web-paid]").forEach((b) => b.addEventListener("click", () => {
+      const w = d.web[b.dataset.webPaid];
+      const qs = w.queries.filter((q) => q.ok).map((q) => `• ${q.q}`).join("\n");
+      if (!window.confirm(`Send these ${w.queries.filter((q) => q.ok).length} searches to paid US services (Exa, Tavily or Serper)?\n\n${qs}\n\n${st.credits || ""}`)) return;
+      b.disabled = true;
+      act(() => api.searchWeb(id, b.dataset.webPaid, true), "Paid search started");
+    }));
     el.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => {
       readEdits();
       if (editing.areas.length <= 1) return toast("Keep at least one need", "error");
@@ -350,24 +520,25 @@ async function mountOne(el, id) {
   }
 
   await load();
-  // Poll only while HubDrive is working on it; typing in the needs is never overwritten.
+  // Poll only while HubDrive is working on it; typing in the needs or a
+  // board note is never overwritten — the page re-renders only on a change.
   return poll(async () => {
-    const wasBusy = d && (d.status === "searching" || (d.status === "new" && d.job && ["queued", "running"].includes(d.job.status)));
-    if (!wasBusy) return;
+    if (!busyAny()) return;
     const before = d.status;
     d = await api.useCase(id);
     if (before !== d.status) {
       editing = d.status === "searching" || d.status === "new" ? null : structuredClone(d.breakdown);
       if (d.status === "done") toast("Search finished");
     }
-    render();
+    const typing = el.querySelector("[data-edit] textarea:focus, [data-edit] input:focus, [data-web-text]:focus");
+    if (!typing) render();
   }, 3000, { immediate: false });
 }
 
 export default {
   title: "Ask HubDrive",
   async mount(el, params = {}) {
-    if (params.id) return mountOne(el, params.id);
+    if (params.id) return mountOne(el, params.id, params.tab || "results");
     return mountNew(el);
   },
 };

@@ -106,6 +106,20 @@ class Startup(Base):
     # are NEVER hidden from Browse by default — only badged/filterable, same
     # never-hide-data philosophy as everything else in this pipeline.
     interest_status = Column(String(20), nullable=True, index=True)  # interested | not_interested | NULL
+    # Contact email (U4, processing/contact_finder.py): a role address
+    # (info@, kontakt@ …) the startup publishes on its own site, with the page
+    # it was read from. Never guessed. contact_status: found | none (nothing
+    # published) | manual (typed by a person) | removed (a person removed it —
+    # the finder never fills it again).
+    contact_email = Column(String(254), nullable=True)
+    contact_source_url = Column(String(1000), nullable=True)
+    contact_status = Column(String(12), nullable=True)
+    contact_checked_at = Column(DateTime, nullable=True)
+    # Website watch (U5, processing/site_watch.py): ok | redirect | dead.
+    # "dead" only after two failed weekly checks in a row.
+    website_status = Column(String(12), nullable=True)
+    website_checked_at = Column(DateTime, nullable=True)
+    website_fail_streak = Column(Integer, default=0)
 
     # AI-generated insights
     ai_summary = Column(Text)
@@ -883,6 +897,10 @@ class UseCase(Base):
     industries, tech_clusters}], "criteria": {region, countries,
     founded_after, funding_stages}, "private_terms": [...]}.
     status: new | understood | searching | done | failed | closed.
+    web: per need (by index, as a string key) the web queries HubDrive wrote,
+    each with the guard's verdict, and when they were sent (U2).
+    outreach: the email template for this use case (U4) — language, wording,
+    and whether the partner may be named (off by default).
     """
     __tablename__ = "use_cases"
 
@@ -899,6 +917,11 @@ class UseCase(Base):
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     searched_at = Column(DateTime, nullable=True)
+    web = Column(JSON, nullable=True)
+    outreach = Column(JSON, nullable=True)
+    # What the partner does, for the outreach email when the partner is not
+    # named ("a partner from the logistics sector").
+    partner_sector = Column(String(200), nullable=True)
 
 
 class UseCaseCandidate(Base):
@@ -924,12 +947,24 @@ class UseCaseCandidate(Base):
     quote = Column(Text, nullable=True)
     grounded = Column(Boolean, default=False)
     usp_line = Column(Text, nullable=True)
+    usp_line_de = Column(Text, nullable=True)
     score = Column(Float, nullable=True)
     signals = Column(JSON, nullable=True)
     stage = Column(String(30), default="found")
     note = Column(Text, nullable=True)
     changed_by = Column(String(254))
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # origin: "search" (U1, our database) | "web" (U2) | "nightly" (U3's
+    # standing search). A web find not yet in HubDrive has startup_id NULL and
+    # keeps what was read about it in web_data until someone adds it.
+    origin = Column(String(12), default="search")
+    source_url = Column(String(1000), nullable=True)
+    web_data = Column(JSON, nullable=True)
+    found_at = Column(DateTime, default=datetime.utcnow)
+    # The board (U3): Top 3 pins and the next step with its date.
+    pinned = Column(Boolean, default=False)
+    next_step = Column(String(300), nullable=True)
+    next_step_at = Column(DateTime, nullable=True)
 
 
 class CandidateEvent(Base):
@@ -943,4 +978,42 @@ class CandidateEvent(Base):
     kind = Column(String(30))
     detail = Column(JSON, nullable=True)
     by = Column(String(254))
+    at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class StartupNews(Base):
+    """A news hit about a watched startup (processing/site_watch.py, U5): a
+    free web search for the company's name with funding/insolvency words,
+    kept only when the title or snippet names the company. Company names only
+    — founders' names are never searched."""
+    __tablename__ = "startup_news"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    startup_id = Column(UUID(as_uuid=True), index=True, nullable=False)
+    title = Column(String(500))
+    url = Column(String(1000))
+    snippet = Column(Text, nullable=True)
+    kind = Column(String(20), default="news")   # funding | insolvency | news
+    found_at = Column(DateTime, default=datetime.utcnow, index=True)
+    __table_args__ = (UniqueConstraint("startup_id", "url", name="uq_startup_news_url"),)
+
+
+class CloudLLMCall(Base):
+    """
+    One call to the cloud model (reasoning/cloud_llm.py): which task, which
+    record, who started it, when, how many characters went out, and whether it
+    worked. Never the text sent or received — this is the record of WHAT left
+    the Mac and how often, for data protection, without becoming a copy of it.
+    """
+    __tablename__ = "cloud_llm_calls"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    task = Column(String(40), index=True)
+    ref = Column(String(120), nullable=True)
+    by = Column(String(254))
+    model = Column(String(80))
+    chars_sent = Column(Integer)
+    ok = Column(Boolean)
+    ms = Column(Integer)
+    error = Column(String(80), nullable=True)
     at = Column(DateTime, default=datetime.utcnow, index=True)
