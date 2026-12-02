@@ -3,6 +3,7 @@
    Wires the shell (theme, health, nav badges) and registers the views.
    ══════════════════════════════════════════════════════════════════════════ */
 
+import { startTranslating, mountLangSwitch } from "./i18n.js";
 import { api } from "./api.js";
 import { register, startRouter, poll, navigate } from "./router.js";
 import { initPalette } from "./palette.js";
@@ -19,6 +20,11 @@ import activity from "./views/activity.js";
 import trash from "./views/trash.js";
 import ask from "./views/ask.js";
 import usecases from "./views/usecases.js";
+import people from "./views/people.js";
+
+/* ── Language: German or English, before any view draws (i18n.js) ──────── */
+startTranslating();
+mountLangSwitch();
 
 /* ── Theme (persisted; falls back to the OS preference) ─────────────────── */
 const THEME_KEY = "scout.theme";
@@ -64,6 +70,7 @@ register("activity", activity);
 register("trash", trash);
 register("ask", ask);
 register("usecases", usecases);
+register("people", people);
 
 /* ── Command palette + manual refresh ─────────────────────────────────────
    Refresh re-navigates to the current hash; router.navigate() force-resolves
@@ -76,13 +83,18 @@ document.getElementById("refresh-btn").addEventListener("click", () => {
 startRouter();
 
 /* ── Who is signed in ─────────────────────────────────────────────────────
-   Through the door (deploy/door/) a colleague sees their email and no
-   delete buttons ([data-owner-only]); the API refuses those for them anyway
-   (api/identity.py). At the Mac itself nothing changes. */
+   Everyone signs in (Dec 2026, api/identity.py); a 401 from any call sends
+   the browser to signin.html (api.js). Members don't see admin-only buttons
+   and pages ([data-admin-only]); the API refuses those for them anyway. */
 api.whoami().then((me) => {
   document.body.dataset.role = me.role;
-  if (me.via === "door") document.getElementById("topbar-user").textContent = me.name;
+  document.getElementById("topbar-user").textContent = me.name;
 }).catch(() => {});
+
+document.getElementById("signout-btn").addEventListener("click", async () => {
+  try { await api.signOut(); } catch { /* signed out already */ }
+  location.replace("signin.html");
+});
 
 /* ── Shell-wide status: health, pending-review badge, ingestion dot ──────
    One poll drives the whole chrome, so every page shows a live pending count

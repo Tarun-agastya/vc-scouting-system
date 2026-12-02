@@ -3,13 +3,13 @@ The trash (processing/trash.py): what was deleted, by whom and why.
 
   GET    /trash                 items in the trash (status=trashed|restored|purged|all)
   POST   /trash/{id}/restore    put one back — anyone
-  DELETE /trash/{id}            remove one for good — the owner only
-  POST   /trash/empty           remove everything for good — the owner only
+  DELETE /trash/{id}            remove one for good — admins only
+  POST   /trash/empty           remove everything for good — admins only
 """
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from api.identity import require_owner
+from api.identity import require_admin
 from database.connection import get_db
 from processing import trash
 
@@ -34,7 +34,7 @@ def restore_item(trash_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail=str(exc))
 
 
-@router.delete("/{trash_id}", dependencies=[Depends(require_owner)])
+@router.delete("/{trash_id}", dependencies=[Depends(require_admin)])
 def purge_item(trash_id: str, db: Session = Depends(get_db)):
     try:
         return {"status": "purged", "item": trash.purge(db, trash_id)}
@@ -42,6 +42,6 @@ def purge_item(trash_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Not in the trash any more")
 
 
-@router.post("/empty", dependencies=[Depends(require_owner)])
+@router.post("/empty", dependencies=[Depends(require_admin)])
 def empty_trash(db: Session = Depends(get_db)):
     return {"status": "emptied", "purged": trash.purge_all(db)}

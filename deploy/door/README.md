@@ -24,7 +24,7 @@ colleagues in, and nothing else:
   database, the AI and the files never leave it.
 - **Who did what.** HubDrive records every change with the signed-in email
   (Activity page). Anyone may delete, with a reason; it goes to the Trash for
-  30 days and anyone can restore it. Only the owner removes things for good
+  30 days and anyone can restore it. Only an admin removes things for good
   (`api/identity.py`, `processing/trash.py`).
 
 ## What IT provides
@@ -50,11 +50,15 @@ test certificate and a stand-in for Microsoft — every check below passed.
    cp door.env.example door.local.env
    cp oauth2-proxy.cfg.example oauth2-proxy.local.cfg
    ```
-3. Tell HubDrive the name and who may delete. Add these to the repo's `.env`:
+3. Tell HubDrive the name and the door's secret. Make the secret once
+   (`python3 -c "import secrets;print(secrets.token_urlsafe(32))"`), put it in
+   `door.local.env` as `DOOR_SECRET=…`, and add these to the repo's `.env`:
    ```
    DOOR_HOSTNAMES=hubdrive.<company domain>
-   OWNER_EMAILS=<your company email>
+   DOOR_SECRET=<the same value>
    ```
+   Who may come in is HubDrive's People page (admins add colleagues there);
+   a Microsoft sign-in for an email that is not on it is refused.
    Then restart it: `launchctl kickstart -k gui/$(id -u)/com.vcscouting.api`.
 4. Check the Caddy config: `set -a; source door.local.env; caddy validate --config Caddyfile`.
 5. Start the door:
@@ -71,7 +75,8 @@ From **another computer** on the office network or VPN:
 
 - **Sign-in and identity.** `https://<name>/whoami` asks you to sign in with
   Microsoft, then shows your email with `"via": "door"`. A colleague's shows
-  `"role": "member"`.
+  `"role": "member"`. Someone signed in to Microsoft but not on HubDrive's
+  People list gets "Sign in to HubDrive first".
 - **Forged headers are thrown away.**
   `curl -sk https://<name>/whoami -H "X-HubDrive-Door: 1" -H "X-Auth-Request-Email: boss@x.de"`
   must send you to the sign-in, not answer as boss@x.de.
@@ -81,8 +86,9 @@ From **another computer** on the office network or VPN:
   test record: it asks why, then shows under Trash with your email; "Delete
   forever" and "Empty Trash" are not offered, and the API refuses them.
 
-On the Mac itself nothing changes: `http://127.0.0.1:8000/dashboard/` is
-the owner, as before.
+On the Mac itself, too, everyone signs in (since Dec 2026): email and
+password (plus a phone code, if `signin_phone_code` is on) at
+`http://127.0.0.1:8000/dashboard/`.
 
 ## Switching it off
 
@@ -91,18 +97,18 @@ launchctl unload ~/Library/LaunchAgents/com.vcscouting.door.plist
 launchctl unload ~/Library/LaunchAgents/com.vcscouting.door-auth.plist
 ```
 
-Colleagues are out at once; HubDrive keeps running for the owner.
+Colleagues are out at once; HubDrive keeps running on the Mac.
 
 ## Safety built into HubDrive, not the door
 
 These hold even if the door is set up wrong (`api/identity.py`,
 `tests/test_team_access.py`):
 
-- **Refused without the door's marker.** A request under the colleagues' name
-  that lacks the marker is refused, so a broken door never makes everyone the
-  owner.
-- **Refused without a sign-in.** A request with the marker but no email is
-  refused.
+- **Everyone signs in.** Coming from the Mac decides nothing: without a
+  HubDrive sign-in or the door's secret, a request gets nothing.
+- **The door must prove itself.** Its marker must carry `DOOR_SECRET`; a
+  forged marker counts as no marker. The email it passes on must be on the
+  People list, or the request is refused.
 - **No other host names.** HubDrive answers only `127.0.0.1`, `localhost`
   and `DOOR_HOSTNAMES`.
 - **No changes from other websites.** A change sent from another website open

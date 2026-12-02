@@ -1,91 +1,152 @@
 /* ══════════════════════════════════════════════════════════════════════════
-   SCOUT — Brand theme tokens (GreenTech Hub)
+   SCOUT — Brand theme tokens (GT Hub Styleguide, 23 Oct 2024)
    ══════════════════════════════════════════════════════════════════════════
-   The ONLY place brand values live. Change --brand-lime here and the whole
-   dashboard recolours. Supports light + dark; dark is the default product
-   look (the logo's black/lime pairing), light is available via the toggle.
+   The ONLY place brand values live. app.css reads these tokens and nothing
+   else. Light and dark both follow the styleguide (p.5–6):
+
+     Limegreen #D7F159   fields and the primary action, black text on it
+     Black     #000000   the dark ground; lime text is allowed on black
+     Purple    #7C57FC   second accent; as text only on white (light theme),
+                         as a field with white text in both
+     Grey      #BBBBBB   neutral; secondary text on black
+     White     #FFFFFF   the light ground
+
+   Type (p.7): headlines PP Neue Machina Plain Regular, sublines Work Sans
+   SemiBold, body Work Sans Regular. Work Sans ships in vendor/fonts. PP Neue
+   Machina is a paid font: a Mac that has it installed uses it; everyone else
+   gets Space Grotesk (vendor/fonts), the closest open font. To make it the
+   same for everyone, put the licensed PPNeueMachina-PlainRegular.woff2 in
+   vendor/fonts and add it as the first url() of "GT Headline" below.
+
+   Corners (p.9): the styleguide rounds every field at short side / 24. For
+   screen-sized cards that lands at 12–16px, so the scale below sits there.
+
+   Fonts are served from this Mac, never Google Fonts: the dashboard must
+   work offline, and a font request to Google sends the visitor's address
+   to the US (LG München I, 20 Jan 2022).
    ══════════════════════════════════════════════════════════════════════════ */
 
+@font-face { font-family: "Work Sans"; font-style: normal; font-weight: 400; font-display: swap;
+             src: url("../vendor/fonts/WorkSans-400.woff2") format("woff2"); }
+@font-face { font-family: "Work Sans"; font-style: normal; font-weight: 500; font-display: swap;
+             src: url("../vendor/fonts/WorkSans-500.woff2") format("woff2"); }
+@font-face { font-family: "Work Sans"; font-style: normal; font-weight: 600 800; font-display: swap;
+             src: url("../vendor/fonts/WorkSans-600.woff2") format("woff2"); }
+@font-face { font-family: "GT Headline"; font-style: normal; font-weight: 400 800; font-display: swap;
+             src: local("PP Neue Machina Plain Regular"), local("PPNeueMachina-PlainRegular"),
+                  url("../vendor/fonts/SpaceGrotesk-400.woff2") format("woff2"); }
+
+/* ── Light (the bare root: also what "system" shows on a light Mac) ────── */
 :root {
-  /* ── Brand ─────────────────────────────────────────────────────────────
-     --brand-lime is sampled from the logo. Swap for the official hex when
-     confirmed; nothing else needs to change. */
-  --brand-lime:      #D3E85B;
-  --brand-lime-dim:  #b9cc4a;
-  --brand-lime-glow: rgba(211, 232, 91, 0.16);
-  --brand-black:     #0B0B0C;
+  --brand-lime:      #D7F159;
+  --brand-lime-dim:  #C9E541;   /* hover on lime                          */
+  --brand-lime-edge: #BBD63A;   /* lime's outline on white, so it holds   */
+  --brand-lime-glow: rgba(215, 241, 89, 0.35);
+  --brand-purple:    #7C57FC;
+  --brand-purple-dim:#6A44F0;
+  --brand-black:     #000000;
+  --brand-grey:      #BBBBBB;
+  --on-brand:        #000000;   /* text ON lime                           */
+  --on-purple:       #FFFFFF;   /* text ON purple                         */
 
-  /* ── Semantic (risk markers must stay distinguishable from brand lime) ── */
-  --danger:   #FF5C5C;   /* 🔴 conflict */
-  --warning:  #FFB020;   /* ⚠️ anomaly  */
-  --info:     #5BC0EB;
-  --success:  var(--brand-lime);
+  --paper:      #F4F5EF;   /* app ground: white with a breath of lime     */
+  --surface:    #FFFFFF;   /* cards / panels                              */
+  --surface-2:  #ECEEE4;   /* raised / hover                              */
+  --border:     #E0E2D7;
+  --border-2:   #C6C8BC;
 
-  /* ── Type ──────────────────────────────────────────────────────────────
-     System stack: zero network requests, must work offline on the Mac mini. */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto,
-               "Helvetica Neue", Arial, sans-serif;
+  --ink:        #000000;   /* primary text                                */
+  --ink-2:      #45463F;   /* secondary text                              */
+  --ink-3:      #6B6C63;   /* muted — still 4.5:1 on white and on paper   */
+  --text-dim:   var(--ink-3);
+
+  /* Lime is for fields (active nav, primary button, the lead KPI tile) in
+     both themes. Thin marks and coloured text can't be lime on white — it
+     all but vanishes — so on the light ground they are purple, which the
+     styleguide allows as text on white; on black they are lime. */
+  --accent-ink: var(--brand-purple);   /* coloured text and accent lines  */
+  --meter:      var(--brand-purple);   /* bars, chart marks               */
+  --meter-2:    #B5A2FF;
+  --focus:      var(--brand-purple);
+
+  /* Semantic. Kept apart from the brand pair so risk never reads as brand. */
+  --danger:   #C8281E;
+  --warning:  #A35A00;
+  --success:  #4C7A00;
+  --info:     var(--brand-purple);
+
+  --shadow:    0 1px 2px rgba(0,0,0,.05), 0 10px 28px rgba(30,32,20,.07);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+  --scrim:     rgba(0,0,0,.40);
+
+  --font-head: "GT Headline", "Work Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Work Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
 
-  /* ── Scale ─────────────────────────────────────────────────────────────── */
-  --radius:    10px;
-  --radius-sm: 6px;
-  --radius-lg: 16px;
+  --radius-xs: 6px;
+  --radius-sm: 9px;
+  --radius:    14px;
+  --radius-lg: 22px;
   --gap:       16px;
-  --sidebar-w: 232px;
-  --topbar-h:  60px;
-
-  --shadow:    0 1px 2px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.18);
-  --shadow-sm: 0 1px 2px rgba(0,0,0,.22);
+  --sidebar-w: 236px;
+  --topbar-h:  62px;
 
   --speed: 140ms;
+  color-scheme: light;
 }
 
-/* ── Dark (default) ─────────────────────────────────────────────────────── */
-:root, :root[data-theme="dark"] {
-  --paper:      #0B0B0C;   /* app background      */
-  --surface:    #141416;   /* cards / panels      */
-  --surface-2:  #1C1C1F;   /* raised / hover      */
-  --border:     #2A2A2E;
-  --border-2:   #3A3A40;
-
-  --ink:        #F4F4F5;   /* primary text        */
-  --ink-2:      #A9A9B2;   /* secondary text      */
-  --ink-3:      #6E6E78;   /* muted / hints       */
-
-  --on-brand:   #0B0B0C;   /* text ON lime        */
-  --focus:      var(--brand-lime);
-}
-
-/* ── Light ──────────────────────────────────────────────────────────────── */
-:root[data-theme="light"] {
-  --paper:      #FFFFFF;
-  --surface:    #FFFFFF;
-  --surface-2:  #F5F6F4;
-  --border:     #E3E5E0;
-  --border-2:   #CDD0C8;
-
-  --ink:        #0B0B0C;
-  --ink-2:      #55575B;
-  --ink-3:      #85878C;
-
-  --on-brand:   #0B0B0C;
-  --focus:      #6E8B00;
-
-  --shadow:    0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06);
-  --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
-}
-
-/* Respect the OS preference when the user hasn't chosen explicitly. */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) {
-    --paper: #FFFFFF; --surface: #FFFFFF; --surface-2: #F5F6F4;
-    --border: #E3E5E0; --border-2: #CDD0C8;
-    --ink: #0B0B0C; --ink-2: #55575B; --ink-3: #85878C;
-    --focus: #6E8B00;
-    --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06);
-    --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+/* ── Dark ──────────────────────────────────────────────────────────────────
+   Twice on purpose: once for "system" on a dark Mac (no data-theme), once for
+   the toggle. Tokens only — components never style a theme directly. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper:      #000000;
+    --surface:    #0E0E0E;
+    --surface-2:  #191919;
+    --border:     #262626;
+    --border-2:   #3A3A3A;
+    --ink:        #FFFFFF;
+    --ink-2:      #BBBBBB;
+    --ink-3:      #8C8C8C;
+    --brand-lime-edge: #D7F159;
+    --brand-lime-glow: rgba(215, 241, 89, 0.16);
+    --accent-ink: var(--brand-lime);
+    --focus:      var(--brand-lime);
+    --meter:      var(--brand-lime);
+    --meter-2:    #8FA33A;
+    --danger:   #FF6B5E;
+    --warning:  #FFB547;
+    --success:  var(--brand-lime);
+    --info:     #A68DFF;
+    --shadow:    0 1px 2px rgba(0,0,0,.5), 0 10px 28px rgba(0,0,0,.5);
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+    --scrim:     rgba(0,0,0,.62);
+    color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --paper:      #000000;
+  --surface:    #0E0E0E;
+  --surface-2:  #191919;
+  --border:     #262626;
+  --border-2:   #3A3A3A;
+  --ink:        #FFFFFF;
+  --ink-2:      #BBBBBB;
+  --ink-3:      #8C8C8C;
+  --brand-lime-edge: #D7F159;
+  --brand-lime-glow: rgba(215, 241, 89, 0.16);
+  --accent-ink: var(--brand-lime);
+  --focus:      var(--brand-lime);
+  --meter:      var(--brand-lime);
+  --meter-2:    #8FA33A;
+  --danger:   #FF6B5E;
+  --warning:  #FFB547;
+  --success:  var(--brand-lime);
+  --info:     #A68DFF;
+  --shadow:    0 1px 2px rgba(0,0,0,.5), 0 10px 28px rgba(0,0,0,.5);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+  --scrim:     rgba(0,0,0,.62);
+  color-scheme: dark;
 }
 
 @media (prefers-reduced-motion: reduce) {

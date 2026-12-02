@@ -151,7 +151,7 @@ export default {
           <div style="background:var(--surface-2);border-radius:4px;height:8px;
                       overflow:hidden;margin-top:8px">
             <span style="display:block;height:100%;width:${donePct}%;
-                         background:var(--brand-lime)"></span>
+                         background:var(--meter)"></span>
           </div>
           ${s.active ? "" : `<div class="dim" style="font-size:11px;margin-top:6px">
             Kein Fortschritt seit ${mins} min — der Lauf ist beendet oder gestoppt.

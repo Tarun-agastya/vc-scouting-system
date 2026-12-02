@@ -347,8 +347,9 @@ class FieldChange(Base):
     source = Column(String(40), index=True)
     detail = Column(Text, nullable=True)        # source url, review id, run id
 
-    # The person who made it (their sign-in email, "owner" at the Mac); empty
-    # for HubDrive's own changes (processing/actor.py, 24 Nov 2026).
+    # The person who made it (their sign-in email; "owner" on rows from before
+    # Dec 2026, when the Mac needed no sign-in); empty for HubDrive's own
+    # changes (processing/actor.py, 24 Nov 2026).
     changed_by = Column(String(254), nullable=True, index=True)
     changed_at = Column(DateTime, default=datetime.utcnow, index=True)
 
@@ -821,8 +822,9 @@ class AuditEvent(Base):
 
     Added 24 Nov 2026 before colleagues were given access: until then every
     change was the owner's, and nothing recorded a name. user_name is the
-    signed-in email when the request came through the door (deploy/door/),
-    "owner" when it came from this Mac. path is the URL path only — never
+    signed-in email (since Dec 2026 everyone signs in; older rows say
+    "owner" for the Mac). Sign-ins are recorded here too, failed ones as
+    "(not on the list)" when the email is unknown. path is the URL path only — never
     the query string or the body, which can hold search words or a partner's
     text. Rows older than two years are pruned by the nightly housekeeping.
     """
@@ -832,7 +834,7 @@ class AuditEvent(Base):
     at = Column(DateTime, default=datetime.utcnow, index=True)
     user_name = Column(String(254), index=True)
     role = Column(String(12))
-    via = Column(String(8))           # "mac" | "door"
+    via = Column(String(8))           # "password" | "door" (Microsoft); "mac" before Dec 2026
     method = Column(String(8))
     path = Column(String(500))
     status = Column(Integer)
@@ -1017,3 +1019,49 @@ class CloudLLMCall(Base):
     ms = Column(Integer)
     error = Column(String(80), nullable=True)
     at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class Person(Base):
+    """
+    Someone who may sign in to HubDrive (processing/accounts.py, Dec 2026).
+
+    Until then anyone at the Mac was the owner without signing in, and
+    colleagues could only come in through Microsoft sign-in, which needs IT.
+    Now everyone signs in — at the Mac too — with a password and a 6-digit
+    code from a phone app, and only people on this list get in. Admins add
+    people, change roles and remove people for good from the Trash.
+
+    A person starts as "invited": the admin sends them a one-time link, and
+    they choose a password and connect their phone there. Only hashes of the
+    password and of the invite link are kept. totp_secret is the shared key
+    of the phone code; it never leaves HubDrive after setup.
+    """
+    __tablename__ = "people"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email = Column(String(254), nullable=False, unique=True, index=True)   # lower-case
+    name = Column(String(120))
+    role = Column(String(12), nullable=False, default="member")            # "admin" | "member"
+    password_hash = Column(String(200), nullable=True)
+    totp_secret = Column(String(64), nullable=True)
+    totp_last_step = Column(Integer, nullable=True)       # a code works once
+    invite_hash = Column(String(64), nullable=True, index=True)
+    invite_expires_at = Column(DateTime, nullable=True)
+    failed_signins = Column(Integer, nullable=False, default=0)
+    locked_until = Column(DateTime, nullable=True)
+    created_by = Column(String(254))
+    created_at = Column(DateTime, default=datetime.utcnow)
+    last_signin_at = Column(DateTime, nullable=True)
+
+
+class SignInSession(Base):
+    """One signed-in browser. The cookie holds a random token; only its hash
+    is stored, so a copy of the database signs no one in. Ends at sign-out,
+    after settings.session_days, or when the person is reset or removed."""
+    __tablename__ = "signin_sessions"
+
+    token_hash = Column(String(64), primary_key=True)
+    person_id = Column(UUID(as_uuid=True), ForeignKey("people.id", ondelete="CASCADE"), index=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    last_seen_at = Column(DateTime, default=datetime.utcnow)
+    expires_at = Column(DateTime, nullable=False, index=True)

@@ -18,13 +18,17 @@ so this loads the pages.
 Skipped when the API is not running — it is a smoke test against the live
 dashboard, not a unit test, and a missing server is not a test failure.
 """
+import os
 import urllib.error
 import urllib.request
 
 import pytest
 
-BASE = "http://localhost:8000"
-VIEWS = ["browse", "reviews", "overview", "ingestion", "sources", "regional", "guide", "activity", "trash", "ask", "usecases"]
+# HUBDRIVE_SMOKE_BASE points the test at a second copy of the API (e.g. one
+# started from a working tree on :8765) instead of the live one.
+BASE = os.environ.get("HUBDRIVE_SMOKE_BASE", "http://localhost:8000")
+VIEWS = ["browse", "reviews", "overview", "ingestion", "sources", "regional", "guide", "activity", "trash", "ask", "usecases",
+         "people"]
 
 
 def _api_up() -> bool:
@@ -38,13 +42,130 @@ def _api_up() -> bool:
 pytestmark = pytest.mark.skipif(not _api_up(), reason="dashboard API not running")
 
 
+# Everyone signs in (Dec 2026). The pages are loaded as a throwaway admin,
+# made directly in the database for this module and removed after it. Not
+# "pytest…": tests/conftest.py removes those after every single test.
+SMOKE = "smoke-test@example.invalid"
+SMOKE_SIGNIN = "smoke-signin@example.invalid"
+SMOKE_PASSWORD = "smoke test long password"
+
+
+def _remove_smoke_people():
+    from database.connection import SessionLocal
+    from database.models import AuditEvent, Person
+    db = SessionLocal()
+    try:
+        db.query(Person).filter(Person.email.like("smoke-%@example.invalid")).delete(synchronize_session=False)
+        db.query(AuditEvent).filter(AuditEvent.user_name.like("smoke-%@example.invalid")).delete(
+            synchronize_session=False)
+        db.commit()
+    finally:
+        db.close()
+
+
+def _set_up(email, role="admin"):
+    """A person who has finished setup → (Person, session token)."""
+    import time
+    from database.connection import SessionLocal
+    from processing import accounts
+    db = SessionLocal()
+    try:
+        person, invite = accounts.add_person(db, email, "", role, by="smoke test")
+        code = accounts.code_at(person.totp_secret, int(time.time() // accounts.STEP))
+        person, token = accounts.accept_invite(db, invite, SMOKE_PASSWORD, code)
+        db.refresh(person)          # the commit expired it; read it before letting go
+        db.expunge(person)
+        return person, token
+    finally:
+        db.close()
+
+
+class _SignedIn:
+    """The browser, with every new context already signed in."""
+
+    def __init__(self, browser, state):
+        self.browser, self.state, self._contexts = browser, state, []
+
+    def new_context(self, **kw):
+        ctx = self.browser.new_context(storage_state=self.state, **kw)
+        self._contexts.append(ctx)
+        return ctx
+
+    def new_page(self, **kw):
+        return self.new_context(**kw).new_page()
+
+    def close(self):
+        for ctx in self._contexts:
+            try:
+                ctx.close()
+            except Exception:
+                pass
+
+
 @pytest.fixture(scope="module")
 def browser():
+    import time
     pw = pytest.importorskip("playwright.sync_api")
-    with pw.sync_playwright() as p:
-        b = p.chromium.launch(headless=True)
-        yield b
-        b.close()
+    _remove_smoke_people()
+    _, token = _set_up(SMOKE)
+    state = {"cookies": [{"name": "hubdrive_session", "value": token, "domain": "localhost", "path": "/",
+                          "httpOnly": True, "secure": False, "sameSite": "Lax", "expires": time.time() + 3600}],
+             "origins": []}
+    try:
+        with pw.sync_playwright() as p:
+            b = p.chromium.launch(headless=True)
+            signed_in = _SignedIn(b, state)
+            yield signed_in
+            signed_in.close()
+            b.close()
+    finally:
+        _remove_smoke_people()
+
+
+def test_signing_in_on_the_page_opens_the_dashboard(browser):
+    from processing import accounts
+    person, _ = _set_up(SMOKE_SIGNIN, "member")
+    ctx = browser.browser.new_context()            # signed out
+    page = ctx.new_page()
+    page.goto(f"{BASE}/dashboard/#/browse", wait_until="networkidle", timeout=45000)
+    page.wait_for_url("**/signin.html**", timeout=10000)
+    page.fill("input[name=email]", SMOKE_SIGNIN)
+    page.fill("input[name=password]", SMOKE_PASSWORD)
+    if page.locator("input[name=code]").is_visible():      # only while settings.signin_phone_code is on
+        page.fill("input[name=code]", accounts.code_at(person.totp_secret, person.totp_last_step + 1))
+    page.click("button[type=submit]")
+    page.wait_for_url("**/index.html#/browse", timeout=15000)
+    page.wait_for_timeout(1500)
+    shown = page.inner_text("#topbar-user")
+    people_link = page.locator('a[data-route="people"]').is_visible()
+    ctx.close()
+    assert shown == SMOKE_SIGNIN
+    assert not people_link, "members don't see the People page"
+
+
+def test_the_setup_page_asks_for_a_password(browser):
+    from database.connection import SessionLocal
+    from processing import accounts
+    db = SessionLocal()
+    try:
+        _, invite = accounts.add_person(db, "smoke-invite@example.invalid", "", "member", by="smoke test")
+    finally:
+        db.close()
+    ctx = browser.browser.new_context()
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{BASE}/dashboard/setup.html#{invite}", wait_until="networkidle", timeout=45000)
+    page.wait_for_selector("#setup-form:not([hidden])", timeout=10000)
+    email = page.inner_text("#setup-email")
+    address = page.url
+    phone_asked = page.locator("#setup-phone").is_visible()
+    qr_shown = page.locator("#setup-qr svg").count() > 0
+    ctx.close()
+    from config import settings
+    assert not errors and email == "smoke-invite@example.invalid"
+    assert invite not in address, "the one-time token leaves the address bar at once"
+    assert phone_asked == qr_shown == settings.signin_phone_code, "the phone step only while codes are on"
 
 
 def _fresh_page(browser):
@@ -437,3 +558,58 @@ def test_the_menu_button_only_appears_in_a_narrow_window(browser):
         shown[width] = page.locator("#menu-btn").is_visible()
         ctx.close()
     assert shown == {1280: False, 1024: False, 800: True}, shown
+
+
+# ── Deutsch / English and the GT Hub look (Dec 2026) ─────────────────────────
+
+def test_the_language_switch_turns_the_page_german_and_back(browser):
+    ctx = browser.new_context(locale="en-US")
+    page = ctx.new_page()
+    page.goto(f"{BASE}/dashboard/#/overview", wait_until="networkidle", timeout=45000)
+    assert page.locator("#topbar-title").inner_text() == "Overview"
+    with page.expect_navigation():
+        page.click(".lang button:text-is('DE')")
+    page.wait_for_load_state("networkidle")
+    german = (page.locator("#topbar-title").inner_text(),
+              page.locator('.nav__item[data-route="trash"] .nav__label').inner_text(),
+              page.evaluate("document.documentElement.lang"))
+    page.reload(wait_until="networkidle")
+    kept = page.locator("#topbar-title").inner_text()
+    with page.expect_navigation():
+        page.click(".lang button:text-is('EN')")
+    page.wait_for_load_state("networkidle")
+    back = page.locator("#topbar-title").inner_text()
+    ctx.close()
+    assert german == ("Übersicht", "Papierkorb", "de")
+    assert kept == "Übersicht", "the choice is remembered"
+    assert back == "Overview"
+
+
+def test_a_german_browser_gets_the_sign_in_page_in_german(browser):
+    ctx = browser.browser.new_context(locale="de-DE")      # not signed in
+    page = ctx.new_page()
+    page.goto(f"{BASE}/dashboard/signin.html", wait_until="networkidle", timeout=45000)
+    title = page.locator("#signin-form .gate__title").inner_text()
+    setup_shown = page.locator("#setup-needed").is_visible()
+    ctx.close()
+    assert title == "Anmelden"
+    assert not setup_shown, "a hidden box stays hidden ([hidden] beats .stack)"
+
+
+def test_the_gt_hub_colours_hold_in_both_themes(browser):
+    seen = {}
+    for scheme in ("light", "dark"):
+        ctx = browser.new_context(color_scheme=scheme)
+        page = ctx.new_page()
+        page.goto(f"{BASE}/dashboard/#/overview", wait_until="networkidle", timeout=45000)
+        seen[scheme] = page.evaluate("""() => ({
+            ground: getComputedStyle(document.body).backgroundColor,
+            active: getComputedStyle(document.querySelector('.nav__item.is-active')).backgroundColor,
+            text: getComputedStyle(document.querySelector('.nav__item.is-active')).color,
+            font: getComputedStyle(document.body).fontFamily })""")
+        ctx.close()
+    lime, black = "rgb(215, 241, 89)", "rgb(0, 0, 0)"
+    assert seen["dark"]["ground"] == black and seen["light"]["ground"] != black
+    for scheme in seen:
+        assert seen[scheme]["active"] == lime and seen[scheme]["text"] == black, scheme
+        assert seen[scheme]["font"].startswith('"Work Sans"'), scheme

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up your sign-in — HubDrive</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="alternate icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="gate">
+  <div class="gate__wrap">
+    <aside class="gate__panel">
+      <svg class="gate__logo" viewBox="0 0 211.02 232.58" role="img" aria-label="GT Hub"><defs><mask id="gt-letters"><rect width="211.02" height="232.58" fill="#fff"/><path fill="#000" d="M13.05 31.41C13.05 19.99 19.86 12.58 30.83 12.58C39.96 12.58 46.62 17.86 47.83 26.03L40.57 26.03C39.86 21.46 36.26 18.67 31.18 18.67C24.22 18.67 20.31 23.65 20.31 31.41C20.31 38.37 23.46 43.50 31.38 43.50C37.93 43.50 41.69 40.20 41.69 34.66L30.57 34.66L30.57 29.28L44.79 29.28C47.38 29.28 48.85 30.65 48.85 33.24L48.85 49.03L41.79 49.03L41.79 42.89C40.47 45.78 37.22 49.64 29.71 49.64C18.94 49.64 13.05 42.12 13.05 31.41L13.05 31.41M81.69 13.24L81.69 19.39L69.81 19.39L69.81 49.04L62.75 49.04L62.75 19.39L50.87 19.39L50.87 13.24L81.69 13.24M106.16 13.24L106.16 28.47L124.08 28.47L124.08 13.24L131.19 13.24L131.19 49.03L124.08 49.03L124.08 34.61L106.16 34.61L106.16 49.03L99.10 49.03L99.10 13.24L106.16 13.24M136.15 37.91L136.15 23.55L142.91 23.55L142.91 36.95C142.91 41.82 144.48 43.65 148.59 43.65C153.41 43.65 156.51 40.55 156.51 33.50L156.51 23.54L163.21 23.54L163.21 49.03L156.51 49.03L156.51 42.58C155.19 46.75 151.74 49.54 146.15 49.54C139.91 49.54 136.15 45.37 136.15 37.91L136.15 37.91M169.02 13.24L175.73 13.24L175.73 28.98C177.25 25.83 180.35 23.04 185.98 23.04C193.80 23.04 197.81 28.83 197.81 36.24C197.81 43.65 193.80 49.54 185.98 49.54C180.55 49.54 177.40 46.90 175.73 43.50L175.73 49.04L169.02 49.04L169.02 13.24M183.49 43.65C188.11 43.65 191.11 41.37 191.11 36.24C191.11 31.11 188.11 28.93 183.49 28.93C178.87 28.93 175.78 31.26 175.78 36.24C175.78 41.22 178.92 43.65 183.49 43.65"/></mask></defs><path fill="currentColor" mask="url(#gt-letters)" d="M0.10 5.57L0.10 77.92C0.10 81.00 2.60 83.49 5.67 83.49L98.79 83.49C102.78 83.49 105.51 87.58 103.93 91.24C100.12 100.10 94.73 108.16 87.75 115.43C78.78 124.77 68.04 132.06 55.53 137.28C43.01 142.52 29.10 145.13 13.78 145.13C11.14 145.13 8.54 145.04 5.96 144.88C2.74 144.67 0.00 147.19 0.00 150.43L0.00 226.86C0.00 229.88 2.40 232.35 5.42 232.44C7.63 232.51 9.86 232.54 12.10 232.54C40.86 232.54 67.38 227.50 91.67 217.41C101.12 213.49 110.06 208.91 118.51 203.71C122.21 201.43 126.97 204.11 126.97 208.46L126.97 227.01C126.97 230.08 129.46 232.58 132.54 232.58L205.45 232.58C208.52 232.58 211.02 230.08 211.02 227.01L211.02 5.57C211.02 2.50 208.52 0.00 205.45 0.00L5.68 0.00C2.60 0.00 0.10 2.50 0.10 5.57"/></svg>
+      <div>
+        <p class="gate__product">HubDrive</p>
+        <p class="gate__claim">Find startups, check them, and bring them together with our partners.</p>
+      </div>
+    </aside>
+    <main class="gate__box">
+      <div class="gate__top"><div class="lang" data-lang-switch></div></div>
+
+      <form class="card stack" id="setup-form" hidden>
+        <h1 class="gate__title">Set up your sign-in</h1>
+        <p class="muted">For <strong id="setup-email"></strong>. You'll sign in with this email and the password you choose here.</p>
+
+        <h2 class="gate__step" id="step-password">Choose a password</h2>
+        <label class="field"><span class="field__label" id="pw-label">Password</span>
+          <input class="input" name="password" type="password" autocomplete="new-password" required></label>
+        <label class="field"><span class="field__label">The same password again</span>
+          <input class="input" name="password2" type="password" autocomplete="new-password" required></label>
+
+        <!-- Only while phone codes are on (settings.signin_phone_code); signin.js shows it. -->
+        <div class="stack" id="setup-phone" style="gap:14px" hidden>
+        <h2 class="gate__step">2 · Connect your phone</h2>
+        <p class="muted">Open an authenticator app — Microsoft Authenticator, Google Authenticator or 1Password — add an account, and scan this code.</p>
+        <div class="gate__qr" id="setup-qr"></div>
+        <p class="dim gate__hint">Can't scan? Choose “enter a key” in the app and type: <span class="mono" id="setup-secret"></span></p>
+
+        <h2 class="gate__step">3 · Type the code the app shows</h2>
+        <label class="field"><span class="field__label">6-digit code</span>
+          <input class="input gate__code" name="code" inputmode="numeric" autocomplete="one-time-code"
+                 pattern="[0-9 ]*" maxlength="7" disabled></label>
+        </div>
+        <p class="gate__error" id="setup-error" role="alert" hidden></p>
+        <button class="btn btn--primary" type="submit">Finish and sign in</button>
+      </form>
+
+      <section class="card stack" id="setup-gone" hidden>
+        <h1 class="gate__title">This link doesn't work any more</h1>
+        <p class="muted" id="setup-gone-text"></p>
+        <a class="btn" href="signin.html">Go to sign-in</a>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="js/signin.js"></script>
+</body>
+</html>

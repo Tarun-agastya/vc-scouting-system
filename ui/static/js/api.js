@@ -2,8 +2,11 @@
    SCOUT — API client
    Thin wrapper over the existing FastAPI endpoints. The dashboard is served
    BY that same API (/dashboard), so requests are same-origin: no CORS, no
-   base URL config, no auth headers.
+   base URL config, no auth headers: the sign-in is an HttpOnly cookie the
+   browser sends by itself; a 401 sends the person to signin.html.
    ══════════════════════════════════════════════════════════════════════════ */
+
+import { locale } from "./i18n.js";
 
 const BASE = ""; // same origin
 
@@ -16,6 +19,16 @@ function qs(params = {}) {
   }
   const s = p.toString();
   return s ? `?${s}` : "";
+}
+
+/* Not signed in, or the sign-in ended (sign-out, reset, removed from the
+   People list, settings.session_days passed): to the sign-in page, and back
+   to this page afterwards. */
+let leaving = false;
+function toSignIn() {
+  if (leaving) return;
+  leaving = true;
+  location.replace(`signin.html?next=${encodeURIComponent(location.hash || "#/overview")}`);
 }
 
 async function request(method, path, { body, timeout = 30000, reason } = {}) {
@@ -33,6 +46,7 @@ async function request(method, path, { body, timeout = 30000, reason } = {}) {
       headers,
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (res.status === 401) toSignIn();
     if (!res.ok) {
       // FastAPI puts the reason in {detail: ...}
       let detail = `${res.status} ${res.statusText}`;
@@ -72,6 +86,7 @@ async function postForm(path, form) {
   const t = setTimeout(() => ctrl.abort(), 620000);
   try {
     const res = await fetch(path, { method: "POST", body: form, signal: ctrl.signal });
+    if (res.status === 401) toSignIn();
     if (!res.ok) {
       let detail = `${res.status} ${res.statusText}`;
       try {
@@ -92,6 +107,13 @@ async function postForm(path, form) {
 export const api = {
   health: () => get("/health"),
   whoami: () => get("/whoami"),
+  signOut: () => post("/auth/signout"),
+  // People list (admins; api/routes/auth.py)
+  people: () => get("/auth/people"),
+  addPerson: (email, name, role) => post("/auth/people", { email, name, role }),
+  setRole: (id, role) => patch(`/auth/people/${encodeURIComponent(id)}`, { role }),
+  resetPerson: (id) => post(`/auth/people/${encodeURIComponent(id)}/reset`),
+  removePerson: (id, reason) => del(`/auth/people/${encodeURIComponent(id)}`, undefined, reason),
   // Trash and Activity (24 Nov 2026)
   listTrash: (status = "trashed") => get("/trash", { status }),
   restoreTrash: (id) => post(`/trash/${id}/restore`),
@@ -410,14 +432,14 @@ export const fmt = {
     if (!v) return "—";
     const d = new Date(v.endsWith?.("Z") ? v : v + "Z");
     if (isNaN(d)) return "—";
-    return d.toLocaleString(undefined, {
+    return d.toLocaleString(locale, {
       day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
     });
   },
   date(v) {
     if (!v) return "—";
     const d = new Date(v.endsWith?.("Z") ? v : v + "Z");
-    return isNaN(d) ? "—" : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    return isNaN(d) ? "—" : d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
   },
   /** Seconds since an ISO timestamp -> "1m 12s" (for live elapsed). */
   elapsed(since) {
@@ -426,7 +448,7 @@ export const fmt = {
     const s = Math.max(0, Math.floor((Date.now() - start.getTime()) / 1000));
     return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
   },
-  num: (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString()),
+  num: (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString(locale)),
   text: (v, fallback = "—") => (v === null || v === undefined || v === "" ? fallback : String(v)),
 };
 

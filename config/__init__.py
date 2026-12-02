@@ -177,16 +177,32 @@ class Settings(BaseSettings):
     api_port: int = 8000
     log_level: str = "INFO"
 
+    # Signing in (processing/accounts.py, Dec 2026). Everyone signs in — at
+    # the Mac too — with a password and a 6-digit phone code, and only people
+    # on the People list get in (api/identity.py).
+    session_days: int = 7               # a sign-in lasts this long on one browser
+    invite_days: int = 7                # an invite or reset link works this long
+    password_min_length: int = 8
+    # The 6-digit code from an authenticator app, on top of the password. Off
+    # for now (1 Dec 2026, owner: everyone uses their company email). Turning
+    # it on: set True, restart the API, then "Reset sign-in" each person on the
+    # People page — their new link shows the QR code to scan. Until then a
+    # person without a connected phone can't sign in.
+    signin_phone_code: bool = False
+    signin_max_failures: int = 5        # wrong tries before the account waits…
+    signin_lock_minutes: int = 15       # …this long
+
     # Team access (hosting groundwork, 24 Nov 2026 — deploy/door/README.md).
-    # HubDrive itself only ever answers this Mac (127.0.0.1). Colleagues
-    # reach it through "the door": a proxy on the Mac that does HTTPS and
-    # Microsoft sign-in, then passes the request on with two headers — the
-    # marker below, and the signed-in person's email. A request without the
-    # marker can only have come from this Mac, and is the owner.
+    # Optional, for when IT sets up Microsoft sign-in: "the door", a proxy on
+    # the Mac that does HTTPS and Microsoft sign-in, then passes the request
+    # on with the marker below set to door_secret and the signed-in person's
+    # email. Only a request carrying the secret is believed, and the email
+    # must still be on the People list. Empty door_secret = the door is off
+    # and Microsoft sign-in is ignored.
     door_hostnames: str = ""        # comma-separated names colleagues type, e.g. "hubdrive.example.de"
     door_marker_header: str = "X-HubDrive-Door"
     door_user_header: str = "X-Auth-Request-Email"
-    owner_emails: str = ""          # signed-in people who may delete, comma-separated
+    door_secret: Optional[str] = None   # .env only (DOOR_SECRET); the same value as in deploy/door/door.local.env
 
     # Ask HubDrive (processing/use_case.py). The pasted email can name the
     # partner and people: it is blanked after this many days; the needs and

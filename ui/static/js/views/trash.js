@@ -2,7 +2,7 @@
    SCOUT — Trash
    Everything deleted in HubDrive, for 30 days (processing/trash.py,
    24 Nov 2026): who deleted it, why, and a Restore button for anyone.
-   Removing something for good is the owner's ([data-owner-only]; the API
+   Removing something for good is an admin's ([data-admin-only]; the API
    refuses it for others too). The nightly job empties items past 30 days.
    ══════════════════════════════════════════════════════════════════════════ */
 
@@ -63,11 +63,11 @@ export default {
                 ${kinds.map(([k, l]) => `<option value="${esc(k)}" ${state.kind === k ? "selected" : ""}>${esc(l)}</option>`).join("")}
               </select>
               <input class="input grow" id="t-q" placeholder="Search name, reason or person" value="${esc(state.q)}" style="min-width:200px">
-              ${inTrash ? `<button data-owner-only class="btn btn--danger btn--sm" id="t-empty" ${state.items?.length ? "" : "disabled"}>Empty Trash</button>` : ""}
+              ${inTrash ? `<button data-admin-only class="btn btn--danger btn--sm" id="t-empty" ${state.items?.length ? "" : "disabled"}>Empty Trash</button>` : ""}
             </div>
             <div class="dim" style="font-size:12px;margin-top:10px">
               ${inTrash
-                ? `Deleted things stay here ${state.keepDays} days, then go for good. Anyone can restore; only the owner can remove something for good.`
+                ? `Deleted things stay here ${state.keepDays} days, then go for good. Anyone can restore; only an admin can remove something for good.`
                 : state.status === "restored" ? "Put back from the Trash, and by whom." : "Gone for good — the record of who deleted it, and why, stays."}
             </div>
           </div>
@@ -94,7 +94,7 @@ export default {
                       <td style="white-space:nowrap;text-align:right">
                         ${it.status === "trashed" ? `
                           <button class="btn btn--sm" data-restore="${esc(it.id)}">↩ Restore</button>
-                          <button data-owner-only class="btn btn--ghost btn--sm" data-purge="${esc(it.id)}" title="Remove for good — cannot be undone">Delete forever</button>`
+                          <button data-admin-only class="btn btn--ghost btn--sm" data-purge="${esc(it.id)}" title="Remove for good — cannot be undone">Delete forever</button>`
                         : it.status === "restored" && OPEN_IN[it.kind] ? `<button class="btn btn--ghost btn--sm" data-open="${esc(it.id)}">Open</button>` : ""}
                       </td>
                     </tr>`).join("")}

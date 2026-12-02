@@ -99,6 +99,13 @@ def _purge():
             db.commit()
         except Exception:
             db.rollback()
+        # People and sign-ins from tests/test_sign_in.py (pytest-…@example.invalid).
+        try:
+            from database.models import Person
+            db.query(Person).filter(Person.email.like("pytest%")).delete(synchronize_session=False)
+            db.commit()
+        except Exception:
+            db.rollback()
         # Ask HubDrive requests from tests/test_use_case.py (titled PYTEST …).
         try:
             from database.models import CandidateEvent, UseCase, UseCaseCandidate
@@ -157,3 +164,48 @@ def _deletions_never_hit_the_real_backup_folder(tmp_path, monkeypatch):
     that copy to a temp dir, never into the real folder."""
     from processing import exclusions
     monkeypatch.setattr(exclusions, "EXPORT_DIR", tmp_path / "deletions")
+
+
+# Everyone signs in since Dec 2026 (api/identity.py). Tests that drive the
+# app act as a signed-in admin named "owner" unless they are marked
+# real_sign_in — tests/test_sign_in.py and tests/test_team_access.py, which
+# test signing in itself. Only here, never in the app: the app has no way
+# in without a sign-in.
+TEST_USER_NAME = "owner"
+
+
+@pytest.fixture(autouse=True)
+def _signed_in(request, monkeypatch):
+    if request.node.get_closest_marker("real_sign_in"):
+        yield
+        return
+    from api import identity
+    admin = identity.User(TEST_USER_NAME, "admin", "password")
+
+    def as_tested(req):
+        # A test speaks as a colleague with the header X-Pytest-User:
+        # "email" (a member) or "email|admin".
+        who = req.headers.get("X-Pytest-User")
+        if not who:
+            return admin
+        email, _, role = who.partition("|")
+        return identity.User(email, role or "member", "password")
+    monkeypatch.setattr(identity, "resolve", as_tested)
+    yield
+
+
+@pytest.fixture
+def person(db):
+    """Factory: a pytest person who has finished setup — returns
+    (Person, session token, password). The setup used the current phone
+    code, so sign in with the NEXT one: accounts.code_at(p.totp_secret,
+    p.totp_last_step + 1)."""
+    import time
+    from processing import accounts
+
+    def _make(email="pytest-member@example.invalid", role="member", password="pytest correct horse battery"):
+        p, invite = accounts.add_person(db, email, "", role, by="pytest")
+        code = accounts.code_at(p.totp_secret, int(time.time() // accounts.STEP))
+        p, token = accounts.accept_invite(db, invite, password, code)
+        return p, token, password
+    return _make

@@ -59,7 +59,9 @@
 			}
 
 			reverse_proxy 127.0.0.1:8000 {
-				header_up X-HubDrive-Door 1
+				# The door's secret (door.local.env = HubDrive's DOOR_SECRET): HubDrive
+				# believes the Microsoft sign-in only from a request carrying it.
+				header_up X-HubDrive-Door {$DOOR_SECRET}
 			}
 		}
 	}

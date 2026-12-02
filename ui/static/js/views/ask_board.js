@@ -8,13 +8,14 @@
 
 import { api, esc } from "../api.js";
 import { toast, askReason } from "../router.js";
+import { t, locale } from "../i18n.js";
 
 const FIT_LABEL = { strong: "Strong fit", partial: "Partial fit", weak: "Weak fit", no: "No fit", unjudged: "Not judged" };
 const FIT_CLS = { strong: "fit--strong", partial: "fit--partial" };
 const NEWS = { funding: "Funding", insolvency: "Insolvency", news: "News" };
 
 const today = () => new Date().toISOString().slice(0, 10);
-const short = (iso) => (iso ? new Date(iso + (iso.length === 10 ? "T00:00:00" : "")).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "");
+const short = (iso) => (iso ? new Date(iso + (iso.length === 10 ? "T00:00:00" : "")).toLocaleDateString(locale, { day: "numeric", month: "short" }) : "");
 
 /** Every candidate that belongs on the board, with its need. */
 export function boardItems(d) {
@@ -294,7 +295,7 @@ async function openDraft(d, c, ctx) {
   async function markContacted() {
     if (asked || !["found", "shortlisted"].includes(c.stage)) return;
     asked = true;
-    if (!window.confirm(`Mark ${c.name} as contacted?`)) return;
+    if (!window.confirm(t(`Mark ${c.name} as contacted?`))) return;
     try { ctx.set(await api.editCandidate(d.id, c.id, { stage: "contacted" })); toast(`${c.name} marked contacted`); }
     catch (err) { toast(err.message, "error"); }
   }

@@ -14,6 +14,7 @@
 
 import { api, esc } from "../api.js";
 import { navigate, poll, toast, askReason } from "../router.js";
+import { t, locale } from "../i18n.js";
 import { boardHtml, boardItems, wireBoard, timelineText } from "./ask_board.js";
 
 const FIT = {
@@ -29,13 +30,13 @@ const LEFT_OUT = {
   "other country": "in other countries", "too old": "founded too early", "other funding stage": "at other funding stages",
 };
 
-const n = (x) => Number(x || 0).toLocaleString();
+const n = (x) => Number(x || 0).toLocaleString(locale);
 const place = (c) => [c.city, c.country].filter(Boolean).join(", ");
 
 function ago(iso) {
   if (!iso) return "";
   const d = new Date(iso.endsWith("Z") ? iso : iso + "Z");
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return d.toLocaleDateString(locale, { day: "numeric", month: "short" });
 }
 
 /* ── New request + earlier ones ─────────────────────────────────────────── */
@@ -426,7 +427,7 @@ async function mountOne(el, id, tab = "results") {
     const label = (k) => STAGE[k] || k;
     return list.length ? list.map((e) => `
       <div class="row ask__log" style="gap:10px;align-items:baseline">
-        <span class="dim mono" style="font-size:11.5px;flex:none">${new Date(e.at + "Z").toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+        <span class="dim mono" style="font-size:11.5px;flex:none">${new Date(e.at + "Z").toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
         <span style="flex:1;min-width:0">${esc(timelineText(e, label))}</span>
         <span class="dim" style="font-size:12px;flex:none">${esc(e.by || "")}</span>
       </div>`).join("") : `<span class="dim">Nothing yet.</span>`;
@@ -474,7 +475,7 @@ async function mountOne(el, id, tab = "results") {
     el.querySelectorAll("[data-web-paid]").forEach((b) => b.addEventListener("click", () => {
       const w = d.web[b.dataset.webPaid];
       const qs = w.queries.filter((q) => q.ok).map((q) => `• ${q.q}`).join("\n");
-      if (!window.confirm(`Send these ${w.queries.filter((q) => q.ok).length} searches to paid US services (Exa, Tavily or Serper)?\n\n${qs}\n\n${st.credits || ""}`)) return;
+      if (!window.confirm(t(`Send these ${w.queries.filter((q) => q.ok).length} searches to paid US services (Exa, Tavily or Serper)?\n\n${qs}\n\n${st.credits || ""}`))) return;
       b.disabled = true;
       act(() => api.searchWeb(id, b.dataset.webPaid, true), "Paid search started");
     }));

@@ -417,7 +417,7 @@ export default {
         return `
           <div class="row" data-entry-id="${esc(entry.entryId)}"
                style="padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border);gap:8px;
-                      ${active ? "background:var(--brand-lime-glow);border-left:3px solid var(--brand-lime)" : "border-left:3px solid transparent"}">
+                      ${active ? "background:var(--brand-lime-glow);border-left:3px solid var(--accent-ink)" : "border-left:3px solid transparent"}">
             ${bulkEnabled ? `<input type="checkbox" class="row-select" data-id="${esc(entry.entryId)}" style="flex:none">` : ""}
             <span style="flex:none">${risk.mark}</span>
             <div class="grow" style="min-width:0">
@@ -583,7 +583,7 @@ export default {
       const bar = document.createElement("div");
       bar.className = "row";
       bar.style.cssText = "gap:10px;align-items:center;padding:10px 12px;margin-bottom:12px;" +
-        "border:1px solid var(--border);border-left:3px solid var(--brand-lime);" +
+        "border:1px solid var(--border);border-left:3px solid var(--accent-ink);" +
         "background:var(--surface-2);border-radius:var(--radius-sm)";
       bar.innerHTML = `<span style="font-size:12.5px">Merged <strong>${esc(pv.incoming.name)}</strong> into <strong>${esc(pv.keeper.name)}</strong></span>
         <span class="grow"></span>
@@ -1452,7 +1452,7 @@ export default {
               <div class="row" style="font-size:12px"><span class="dim">${esc(k.replace(/_/g, " "))}</span>
                 <span class="mono" style="margin-left:auto">${(v * 100).toFixed(0)}%</span></div>
               <div style="background:var(--surface-2);border-radius:4px;height:6px;overflow:hidden;margin-top:3px">
-                <span style="display:block;height:100%;width:${Math.max(0, Math.min(100, v * 100))}%;background:var(--brand-lime)"></span>
+                <span style="display:block;height:100%;width:${Math.max(0, Math.min(100, v * 100))}%;background:var(--meter)"></span>
               </div>
             </div>`).join("");
 

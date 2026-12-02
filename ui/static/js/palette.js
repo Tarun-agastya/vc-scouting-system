@@ -26,6 +26,7 @@ function buildCommands(api) {
     { label: "User guide — how HubDrive works", hint: "help", run: () => navigate("#/guide") },
     { label: "Go to Activity — who changed what", hint: "page", run: () => navigate("#/activity") },
     { label: "Go to Trash — restore something deleted", hint: "page", run: () => navigate("#/trash") },
+    { label: "Go to People — who may sign in (admins)", hint: "page", run: () => navigate("#/people") },
     {
       label: "Run full ingestion sweep", hint: "action",
       run: async () => { await api.runAll(); toast("Full sweep started"); navigate("#/ingestion"); },

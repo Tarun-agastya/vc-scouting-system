@@ -19,7 +19,7 @@ const PAGES = [
   ["#/ingestion", "Ingestion", "What HubDrive is collecting right now, and when it runs next. The full sweep runs Monday and Thursday at 05:00."],
   ["#/sources", "Sources", "The websites and newsletters HubDrive reads."],
   ["#/activity", "Activity", "Who changed or deleted what, with old and new values and the reason. What others did since you last looked is marked New."],
-  ["#/trash", "Trash", "Everything deleted, for 30 days. Anyone can restore; only the owner can remove something for good."],
+  ["#/trash", "Trash", "Everything deleted, for 30 days. Anyone can restore; only an admin can remove something for good."],
 ];
 
 const STARTUP_STEPS = [
@@ -50,7 +50,7 @@ export default {
           <ol class="guide__steps">
             <li><b>In the office, or on VPN.</b> From home, connect the company VPN first.</li>
             <li><b>Open the HubDrive address</b> in your browser and bookmark it.</li>
-            <li><b>Sign in with Microsoft</b> — your normal work account. Your email then shows at the top right.</li>
+            <li><b>Sign in</b> with your company email and your password. Your email then shows at the top right.</li>
           </ol>
         </div>
 
@@ -77,6 +77,8 @@ export default {
               <li><b>Deleting needs a reason.</b> It goes to the Trash for 30 days, and anyone can restore it from there.</li>
               <li><b>Every change is saved with your name,</b> so others can see who changed what.</li>
               <li><b>Search words are never stored</b> in log files.</li>
+              <li><b>Forgot your password?</b> Ask an admin to reset your sign-in; you get a new link to choose a new one.</li>
+              <li><b>Deutsch or English:</b> the DE | EN switch at the top right. The moon button next to it switches light and dark. Both are remembered on your browser.</li>
             </ul>
           </div>
           <div class="card guide__dont">
@@ -84,7 +86,7 @@ export default {
             <ul class="guide__list">
               <li>Put private personal data (home addresses, health or salary details) into notes or fields.</li>
               <li>Copy whole lists out of HubDrive and share them outside the company — send partners the one-pagers.</li>
-              <li>Share your sign-in. Access is personal; IT adds each colleague.</li>
+              <li>Share your sign-in. Access is personal: a HubDrive admin adds each colleague on the People page.</li>
             </ul>
           </div>
         </div>
@@ -98,17 +100,15 @@ export default {
           </div>
         </div>
 
-        <p class="dim" style="font-size:12px;margin:0">Something wrong or not working? Tell the HubDrive owner.
-        If HubDrive doesn't open at all, the office Mac may be off — the owner can see why.</p>
+        <p class="dim" style="font-size:12px;margin:0">Something wrong or not working? Tell a HubDrive admin.
+        If HubDrive doesn't open at all, the office Mac may be off — an admin can see why.</p>
       </div>`;
 
     api.whoami().then((me) => {
       const box = el.querySelector("#guide-me");
       if (!box) return;
-      box.innerHTML = me.via === "door"
-        ? `<span class="chip">Signed in as ${esc(me.name)}</span>
-           <span class="chip">${me.can_delete ? "Owner" : "Colleague"}</span>`
-        : `<span class="chip">On the HubDrive Mac — you are the owner</span>`;
+      box.innerHTML = `<span class="chip">Signed in as ${esc(me.name)}</span>
+           <span class="chip">${me.role === "admin" ? "Admin" : "Member"}</span>`;
     }).catch(() => {});
   },
 };

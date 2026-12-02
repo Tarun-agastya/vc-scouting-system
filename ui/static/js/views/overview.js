@@ -11,8 +11,8 @@ import { navigate, poll, changed, forget } from "../router.js";
 import { hBarChart, donutChart, areaChart } from "../charts.js";
 
 const TIERS = [
-  ["PRIORITY", "Priority", "var(--brand-lime)"],
-  ["HIGH_QUALITY_LEAD", "High-quality lead", "var(--brand-lime-dim)"],
+  ["PRIORITY", "Priority", "var(--meter)"],
+  ["HIGH_QUALITY_LEAD", "High-quality lead", "var(--meter-2)"],
   ["INTERESTING", "Interesting", "var(--info)"],
   ["EARLY_DISCOVERY", "Early discovery", "var(--warning)"],
   ["WEAK_SIGNAL", "Weak signal", "var(--ink-3)"],

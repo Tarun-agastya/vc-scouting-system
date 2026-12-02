@@ -6,6 +6,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { api, esc } from "../api.js";
+import { locale } from "../i18n.js";
 
 const ORDER = ["shortlisted", "contacted", "replied", "meeting", "presented", "won", "declined"];
 
@@ -16,7 +17,7 @@ function row(u, labels) {
     <a class="uc-row ${u.closed ? "is-closed" : ""}" href="#/ask?id=${u.id}&tab=board">
       <div>
         <div class="uc-row__title">${esc(u.title || "Request")}</div>
-        <div class="dim" style="font-size:12px">${esc(u.created_by || "")} · ${new Date(u.created_at + "Z").toLocaleDateString()}
+        <div class="dim" style="font-size:12px">${esc(u.created_by || "")} · ${new Date(u.created_at + "Z").toLocaleDateString(locale)}
           ${u.closed ? " · closed" : ""}</div>
       </div>
       <div class="row wrap" style="gap:4px">

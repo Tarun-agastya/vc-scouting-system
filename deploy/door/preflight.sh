@@ -20,6 +20,7 @@ if [ -f door.local.env ]; then
   [ -r "$DOOR_KEY" ] && pass "certificate key" || fail "key file at $DOOR_KEY"
   [ -n "$OAUTH2_PROXY_CLIENT_SECRET" ] && pass "client secret" || fail "OAUTH2_PROXY_CLIENT_SECRET in door.local.env — from IT's app registration"
   [ ${#OAUTH2_PROXY_COOKIE_SECRET} -eq 32 ] && pass "cookie secret" || fail "OAUTH2_PROXY_COOKIE_SECRET (32 characters)"
+  [ ${#DOOR_SECRET} -ge 32 ] && pass "door secret" || fail "DOOR_SECRET in door.local.env — see door.env.example"
 else
   fail "door.local.env — cp door.env.example door.local.env"
 fi
@@ -33,7 +34,10 @@ fi
 
 echo "HubDrive"
 grep -qE "^DOOR_HOSTNAMES=.+" "$REPO/.env" 2>/dev/null && pass "DOOR_HOSTNAMES set in .env" || fail "DOOR_HOSTNAMES=<name> in the repo's .env, then restart HubDrive"
-grep -qE "^OWNER_EMAILS=.+" "$REPO/.env" 2>/dev/null && pass "OWNER_EMAILS set in .env" || fail "OWNER_EMAILS=<your work email> in the repo's .env"
+[ -n "$DOOR_SECRET" ] && grep -qxF "DOOR_SECRET=$DOOR_SECRET" "$REPO/.env" 2>/dev/null \
+  && pass "DOOR_SECRET in .env matches the door's" || fail "DOOR_SECRET=<the same value as door.local.env> in the repo's .env, then restart HubDrive"
+(cd "$REPO" && python3 scripts/hubdrive_people.py list 2>/dev/null | grep -q "^admin   active") \
+  && pass "an admin can sign in" || fail "no admin has finished setting up — python3 scripts/hubdrive_people.py add <email> --admin"
 curl -sf http://127.0.0.1:8000/health >/dev/null && pass "HubDrive is running" || fail "HubDrive is not answering on 127.0.0.1:8000"
 
 echo "This Mac"

@@ -20,6 +20,7 @@
 import { api, fmt, esc } from "../api.js";
 import { poll, toast, confirmAction } from "../router.js";
 import { downloadCsv } from "../selection.js";
+import { locale } from "../i18n.js";
 
 const METRIC_LABELS = [
   ["pages_crawled", "Pages crawled"],
@@ -255,7 +256,7 @@ export default {
             <div class="row" style="gap:10px;margin-bottom:12px">
               <span class="dim" style="font-size:12px;white-space:nowrap">Source ${running.batch_index} of ${running.batch_total}</span>
               <span style="flex:1;background:var(--surface-2);border-radius:4px;height:8px;overflow:hidden">
-                <span style="display:block;height:100%;width:${pct}%;background:var(--brand-lime);transition:width .4s"></span>
+                <span style="display:block;height:100%;width:${pct}%;background:var(--meter);transition:width .4s"></span>
               </span>
               <span class="dim mono" style="font-size:12px">${pct}%</span>
             </div>` : ""}
@@ -264,7 +265,7 @@ export default {
               <div class="row" style="gap:10px">
                 <span class="dim" style="font-size:12px;white-space:nowrap">${fmt.num(m.processed ?? 0)} of ${fmt.num(m.total ?? 0)} processed</span>
                 <span style="flex:1;background:var(--surface-2);border-radius:4px;height:8px;overflow:hidden">
-                  <span style="display:block;height:100%;width:${recordPct ?? 0}%;background:var(--brand-lime);transition:width .4s"></span>
+                  <span style="display:block;height:100%;width:${recordPct ?? 0}%;background:var(--meter);transition:width .4s"></span>
                 </span>
                 <span class="dim mono" style="font-size:12px">${recordPct ?? 0}%</span>
               </div>
@@ -342,7 +343,7 @@ export default {
           <div><div class="dim" style="font-size:12px">Unverified</div>
                <strong style="font-size:22px">${fmt.num(v.unverified)}</strong></div>
           <div><div class="dim" style="font-size:12px">Verified</div>
-               <strong style="font-size:22px;color:var(--brand-lime)">${fmt.num(v.verified)}</strong></div>
+               <strong style="font-size:22px;color:var(--accent-ink)">${fmt.num(v.verified)}</strong></div>
           <div><div class="dim" style="font-size:12px">Flagged</div>
                <strong style="font-size:22px;color:var(--danger)">${fmt.num(v.flagged)}</strong></div>
           <span class="grow"></span>
@@ -386,7 +387,7 @@ export default {
             const next = nextOccurrence(s);
             return `<div class="row" style="font-size:13px">
               <span class="truncate grow">${esc(s.label)}</span>
-              <span class="dim">${next ? next.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</span>
+              <span class="dim">${next ? next.toLocaleString(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</span>
               <span class="chip">${untilText(next)}</span>
             </div>`;
           }).join("")}

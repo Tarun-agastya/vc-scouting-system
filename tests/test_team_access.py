@@ -3,7 +3,7 @@ Hosting groundwork (24 Nov 2026): what has to hold before colleagues can
 open HubDrive through the door (deploy/door/).
 
   - no search words in the logs (processing/log_privacy.py)
-  - who is asking: the owner at the Mac, or a signed-in colleague (api/identity.py)
+  - who is asking: only a signed-in person, at the Mac too (api/identity.py)
   - deleting: anyone, to the trash, with a reason — every delete route, checked by scanning the app
   - no changes from other websites, no other host names
   - every change recorded with a name (AuditEvent)
@@ -84,29 +84,50 @@ def test_rotate_archives_big_logs_and_keeps_a_few(tmp_path):
         assert len(g.read()) == 1024 * 1024 + 1
 
 
-# ── Who is asking ────────────────────────────────────────────────────────────
+# ── Who is asking: everyone signs in (Dec 2026) ──────────────────────────────
 
-def test_resolve_owner_at_mac_member_through_door(monkeypatch):
-    assert identity.resolve(_request()) == identity.OWNER_AT_MAC
-    assert identity.resolve(_request(_door())) == identity.User(MEMBER, "member", "door")
-    assert identity.resolve(_request(_door(email=None))) is None, "door without a name is refused"
-    monkeypatch.setattr(identity.settings, "owner_emails", f"someone@else.de, {OWNER.upper()}")
-    assert identity.resolve(_request(_door(OWNER))).role == "owner"
+pytestmark = pytest.mark.real_sign_in
+SECRET = "pytest-door-secret-0123456789-abcdefghij"
 
 
-def test_a_door_that_forgets_its_marker_makes_no_one_the_owner(monkeypatch):
-    monkeypatch.setattr(identity.settings, "door_hostnames", "hubdrive.example.de")
-    assert identity.resolve(_request({"Host": "hubdrive.example.de"})) is None
-    assert identity.resolve(_request({"Host": "hubdrive.example.de:443",
-                                      "X-Auth-Request-Email": MEMBER})) is None
-    assert identity.resolve(_request({"Host": "127.0.0.1:8000"})) == identity.OWNER_AT_MAC
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    from database.connection import init_db
+    init_db()                       # the People tables, as the API makes them at start
+    identity.forget()
+    yield
+    identity.forget()
 
 
-def test_require_owner_refuses_members():
+def test_coming_from_the_mac_is_nobody():
+    assert identity.resolve(_request()) is None
+    assert identity.resolve(_request({"Host": "127.0.0.1:8000"})) is None
+    assert identity.resolve(_request({"Host": "localhost:8000"})) is None
+
+
+def test_the_door_must_carry_its_secret_and_a_listed_email(monkeypatch, person):
+    person(OWNER, "admin")
+    monkeypatch.setattr(identity.settings, "door_secret", None)
+    assert identity.resolve(_request(_door(OWNER))) is None, "no secret set: the door is off"
+    monkeypatch.setattr(identity.settings, "door_secret", SECRET)
+    assert identity.resolve(_request(_door(OWNER))) is None, "a marker without the secret is forged"
+    with_secret = lambda email: _request(_door(email, **{"X-HubDrive-Door": SECRET}))
+    assert identity.resolve(with_secret(OWNER)) == identity.User(OWNER, "admin", "door")
+    assert identity.resolve(with_secret(MEMBER)) is None, "not on the People list"
+    assert identity.resolve(with_secret(None)) is None, "no email"
+
+
+def test_require_admin_refuses_members():
+    req = _request()
+    req.state.user = identity.User(MEMBER, "member", "password")
     with pytest.raises(HTTPException) as e:
-        identity.require_owner(_request(_door()))
+        identity.require_admin(req)
     assert e.value.status_code == 403
-    assert identity.require_owner(_request()).name == "owner"
+    req.state.user = identity.User(OWNER, "admin", "password")
+    assert identity.require_admin(req).name == OWNER
+    with pytest.raises(HTTPException) as e:
+        identity.require_admin(_request())
+    assert e.value.status_code == 401
 
 
 def test_require_reason():
@@ -132,8 +153,8 @@ def test_origin_check():
 
 def test_every_delete_route_requires_a_reason():
     """A new delete endpoint without dependencies=[Depends(require_reason)]
-    fails here; removing things for good (the trash's own deletes) is the
-    owner's. Endpoints that delete only for one `action` value, or only when
+    fails here; removing things for good (the trash's own deletes) and the
+    People list are admins'. Endpoints that delete only for one `action` value, or only when
     a body lists copies to delete, check inside; they are listed with the
     test that proves it."""
     from fastapi.routing import APIRoute
@@ -141,20 +162,21 @@ def test_every_delete_route_requires_a_reason():
 
     checked_inside = {"/reviews/entries/bulk", "/reviews/rejected-candidates/bulk",
                       "/reviews/duplicate-groups/{group_id}/merge"}
-    owner_only = {"/trash/{trash_id}", "/trash/empty"}
+    admin_only = {"/trash/{trash_id}", "/trash/empty"}        # removing for good: no reason asked
     missing = []
     for route in app.routes:
         if not isinstance(route, APIRoute):
             continue
         deps = {d.call for d in route.dependant.dependencies}
-        if route.path in owner_only:
-            if identity.require_owner not in deps:
-                missing.append(f"{route.path} must be owner-only")
-            continue
+        if route.path in admin_only or route.path.startswith("/auth/people"):
+            if identity.require_admin not in deps:
+                missing.append(f"{route.path} must be admin-only")
+            if route.path in admin_only:
+                continue
         deletes = "DELETE" in route.methods or "delete" in route.path.lower()
         if deletes and route.path not in checked_inside and identity.require_reason not in deps:
             missing.append(f"{sorted(route.methods)} {route.path}")
-    assert not missing, f"delete routes without a reason or the owner check: {missing}"
+    assert not missing, f"delete routes without a reason or the admin check: {missing}"
 
 
 def test_bulk_actions_need_a_reason_to_delete(db):
@@ -186,12 +208,14 @@ def client():
     return TestClient(app, base_url="http://127.0.0.1:8000")
 
 
-def test_whoami(client):
-    assert client.get("/whoami").json() == {"name": "owner", "role": "owner", "via": "mac",
-                                            "can_delete": True}
-    me = client.get("/whoami", headers=_door()).json()
-    assert me["name"] == MEMBER and me["can_delete"] is False
-    assert client.get("/whoami", headers=_door(email=None)).status_code == 401
+def test_whoami(client, person):
+    assert client.get("/whoami").status_code == 401, "at the Mac, too, nobody without signing in"
+    _, token, _ = person(MEMBER)
+    client.cookies.set(identity.COOKIE, token)
+    assert client.get("/whoami").json() == {"name": MEMBER, "role": "member", "via": "password",
+                                            "can_delete": False}
+    client.cookies.clear()
+    assert client.get("/whoami", headers=_door()).status_code == 401, "a forged door is nobody"
 
 
 def test_other_hosts_and_other_websites_are_refused(client):
@@ -200,10 +224,12 @@ def test_other_hosts_and_other_websites_are_refused(client):
     assert r.status_code == 403
 
 
-def test_a_delete_without_a_reason_is_refused_and_recorded(client, db):
+def test_a_delete_without_a_reason_is_refused_and_recorded(client, db, person):
     from database.models import AuditEvent
-    r = client.delete("/theses/pytest-theme", headers=_door())
+    _, token, _ = person(MEMBER)
+    client.cookies.set(identity.COOKIE, token)
+    r = client.delete("/theses/pytest-theme")
     assert r.status_code == 422 and "reason" in r.json()["detail"]
-    row = (db.query(AuditEvent).filter(AuditEvent.user_name == MEMBER)
+    row = (db.query(AuditEvent).filter(AuditEvent.user_name == MEMBER, AuditEvent.method == "DELETE")
            .order_by(AuditEvent.at.desc()).first())
-    assert row and (row.method, row.path, row.status, row.via) == ("DELETE", "/theses/pytest-theme", 422, "door")
+    assert row and (row.method, row.path, row.status, row.via) == ("DELETE", "/theses/pytest-theme", 422, "password")

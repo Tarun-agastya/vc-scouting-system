@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
-from api.routes import scout, matchmaking, ingestion, sources, reviews, verification, classification, theses, regional, onepager, dedup, usage, trash, activity, usecases
+from api.routes import scout, matchmaking, ingestion, sources, reviews, verification, classification, theses, regional, onepager, dedup, usage, trash, activity, usecases, auth
 from api import identity
 from database.connection import init_db
 from processing import actor, log_privacy
@@ -90,16 +90,28 @@ def _record_change(user, method, path, status):
         db.close()
 
 
+# Open without signing in (Dec 2026): how one signs in, the dashboard's own
+# code (HTML/JS/CSS — no data: every number on its pages comes from the API,
+# which asks for a sign-in), and the health check (status and a count only).
+PUBLIC_PATHS = {"/", "/health", "/auth/status", "/auth/signin", "/auth/invite/look", "/auth/invite/accept"}
+
+
+def _public(path: str) -> bool:
+    return path in PUBLIC_PATHS or path == "/dashboard" or path.startswith("/dashboard/")
+
+
 @app.middleware("http")
 async def who_and_what(request: Request, call_next):
     """Who is asking (api/identity.py), no changes from other websites, and a
     record of every change with the person's name (AuditEvent)."""
-    user = identity.resolve(request)
-    if user is None:
-        return JSONResponse({"detail": "Sign in to HubDrive first"}, status_code=401)
     if request.method not in _SAFE_METHODS and not identity.origin_ok(request):
         return JSONResponse({"detail": "Changes can only be made from HubDrive's own pages"},
                             status_code=403)
+    user = await asyncio.to_thread(identity.resolve, request)
+    if user is None:
+        if _public(request.url.path):
+            return await call_next(request)
+        return JSONResponse({"detail": "Sign in to HubDrive first"}, status_code=401)
     request.state.user = user
     # Who and why for everything this request changes (the change log, the
     # trash): copied into the endpoint's context, thread pool included.
@@ -139,6 +151,8 @@ app.include_router(usage.router,       prefix="/usage",        tags=["Usage"])
 app.include_router(trash.router,       prefix="/trash",        tags=["Trash"])
 app.include_router(activity.router,    prefix="/activity",     tags=["Activity"])
 app.include_router(usecases.router,    prefix="/usecases",     tags=["Ask HubDrive"])
+# Signing in and the People list (processing/accounts.py, Dec 2026).
+app.include_router(auth.router,        prefix="/auth",         tags=["Sign-in"])
 
 
 @app.get("/whoami", tags=["System"])
@@ -146,7 +160,7 @@ def whoami(request: Request):
     """The signed-in person and what they may do — for the dashboard's header."""
     user = identity.current_user(request)
     # can_delete: remove from the trash for good (everyone may delete INTO it).
-    return {"name": user.name, "role": user.role, "via": user.via, "can_delete": user.role == "owner"}
+    return {"name": user.name, "role": user.role, "via": user.via, "can_delete": user.role == "admin"}
 
 
 @app.get("/health", tags=["System"])

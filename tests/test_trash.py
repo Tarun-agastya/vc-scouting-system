@@ -2,7 +2,7 @@
 The trash and who-changed-what (24 Nov 2026, owner):
 
   - a delete goes to the trash with who and why; restore puts it back exactly
-  - only the owner removes things for good; the nightly job after 30 days
+  - only an admin removes things for good; the nightly job after 30 days
   - every field change records the person (HubDrive's own: nobody)
   - the Activity feed lists edits and deletes and flags what others did
 """
@@ -161,7 +161,8 @@ def client():
 
 
 def _door(email=MEMBER, **extra):
-    return {"X-HubDrive-Door": "1", "X-Auth-Request-Email": email, **extra}
+    """A colleague (a member) — tests/conftest.py's stand-in for a sign-in."""
+    return {"X-Pytest-User": email, **extra}
 
 
 def test_a_colleague_deletes_with_a_reason_restores_but_cannot_purge(client, make, db):
@@ -188,7 +189,7 @@ def test_activity_shows_who_did_what_and_flags_what_others_did(client, make, db)
     with actor.acting_as(MEMBER):
         s.city = "Lindau"
         db.commit()
-    feed = client.get("/activity").json()          # the owner at the Mac
+    feed = client.get("/activity").json()          # the test admin
     mine = [e for e in feed["events"] if e.get("target") == "PYTEST Trash Activity"]
     assert mine and mine[0]["who"] == MEMBER and mine[0]["field"] == "city" and mine[0]["new"] is True
     assert client.get("/activity/unseen").json()["new"] >= 1

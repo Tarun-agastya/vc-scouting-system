@@ -38,7 +38,7 @@ export function hBarChart(container, { labels, values, colors, max } = {}) {
     row.innerHTML = `
       <span class="truncate dim" style="font-size:12px" title="${esc(label)}">${esc(label)}</span>
       <span style="background:var(--surface-2);border-radius:4px;height:14px;overflow:hidden">
-        <span style="display:block;height:100%;width:${pct}%;background:${colors?.[i] ?? "var(--brand-lime)"};border-radius:4px"></span>
+        <span style="display:block;height:100%;width:${pct}%;background:${colors?.[i] ?? "var(--meter)"};border-radius:4px"></span>
       </span>
       <span class="mono" style="font-size:12px;text-align:right">${v}</span>`;
     wrap.appendChild(row);
@@ -122,7 +122,7 @@ export function areaChart(container, { labels, values, color }) {
     const x = pad + i * bw;
     const rect = el("rect", {
       x: x + 1.5, y: h - barH, width: Math.max(bw - 3, 1), height: barH,
-      rx: 2, style: `fill:${color ?? "var(--brand-lime)"};opacity:${v ? 1 : .18}`,
+      rx: 2, style: `fill:${color ?? "var(--meter)"};opacity:${v ? 1 : .18}`,
     });
     const title = el("title");
     title.textContent = `${label}: ${v}`;

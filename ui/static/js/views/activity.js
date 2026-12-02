@@ -8,6 +8,7 @@
 
 import { api, fmt, esc } from "../api.js";
 import { navigate } from "../router.js";
+import { locale } from "../i18n.js";
 
 const ACTION_CHIP = {
   edited: "", deleted: "chip--danger", restored: "chip--brand", "removed for good": "chip--danger",
@@ -22,11 +23,11 @@ function day(iso) {
   const diff = Math.round((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
   if (diff === 0) return "Today";
   if (diff === 1) return "Yesterday";
-  return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  return d.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
 }
 
 function time(iso) {
-  return utc(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return utc(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 }
 
 export default {
@@ -106,7 +107,7 @@ export default {
             <thead><tr><th>When</th><th>Who</th><th>Request</th><th>Result</th></tr></thead>
             <tbody>${rows.map((r) => `<tr>
               <td class="dim" style="white-space:nowrap">${fmt.dateTime(r.at)}</td>
-              <td>${esc(r.who)}${r.via === "door" ? "" : ` <span class="dim" style="font-size:11px">(at the Mac)</span>`}</td>
+              <td>${esc(r.who)}${r.via === "door" ? ` <span class="dim" style="font-size:11px">(Microsoft sign-in)</span>` : ""}</td>
               <td class="mono" style="font-size:12px">${esc(r.method)} ${esc(r.path)}</td>
               <td class="${r.status >= 400 ? "" : "dim"}">${r.status >= 400 ? `refused (${r.status})` : "done"}</td>
             </tr>`).join("")}</tbody>

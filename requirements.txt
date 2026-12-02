@@ -1,6 +1,7 @@
 # ── Core API Framework ────────────────────────────────────────────────────────
 fastapi==0.111.0
 uvicorn[standard]==0.29.0
+segno==1.6.1            # QR code for connecting a phone at sign-in setup (processing/accounts.py)
 pydantic==2.7.1
 pydantic-settings==2.2.1
 python-dotenv==1.0.1

@@ -453,9 +453,23 @@ Also required for unattended survival (macOS settings, not code):
 
 `http://127.0.0.1:8000/dashboard` — on this Mac only, since 9 Nov 2026. HubDrive no longer answers the office network directly.
 
-**Colleagues** reach it through the door: HTTPS with Microsoft sign-in, set up in [deploy/door/README.md](deploy/door/README.md). It is not switched on until IT has given the name, the certificate and the app registration.
+**Everyone signs in, at the Mac too (since Dec 2026):** company email and password. The 6-digit code from a phone app is built but switched off (`signin_phone_code` in `config/__init__.py`; to turn it on, set it True, restart the API, and "Reset sign-in" each person so they scan the QR code). Only people on the **People** page get in; admins add them there and send the one-time link it gives. A sign-in lasts 7 days per browser. Five wrong tries lock an account for 15 minutes.
+- **Locked out, or nobody can sign in** (forgotten password, lost phone, last admin gone):
+  ```bash
+  python3 scripts/hubdrive_people.py list
+  python3 scripts/hubdrive_people.py reset you@company.de      # prints a new one-time link
+  python3 scripts/hubdrive_people.py add you@company.de --name "Your Name" --admin
+  ```
+  Open the link on this Mac. Only someone at the Mac can do this, which is the point.
+- **Only `/health`, the sign-in pages and the dashboard's own code answer without a sign-in** (`api/main.py` `PUBLIC_PATHS`). Scripts and `curl` get 401 from everything else. **Every `curl` to the API in this runbook** needs a one-hour sign-in first:
+  ```bash
+  TOKEN=$(python3 scripts/hubdrive_people.py token you@company.de)
+  curl -b "hubdrive_session=$TOKEN" -s http://localhost:8000/ingestion/status
+  ```
+
+**Colleagues from other computers** come in through the door: HTTPS, set up in [deploy/door/README.md](deploy/door/README.md), with our own sign-in or optionally Microsoft's (believed only with `DOOR_SECRET`, and only for people on the People page). It is not switched on until IT has given the name and the certificate.
 - **Who is signed in:** `/whoami`.
-- **Deleting:** anyone, with a reason — it goes to the **Trash** page for 30 days (restorable by anyone; the nightly job empties older items). Only the owner can remove something for good (`processing/trash.py`).
+- **Deleting:** anyone, with a reason — it goes to the **Trash** page for 30 days (restorable by anyone; the nightly job empties older items). Only an admin can remove something for good (`processing/trash.py`).
 - **Who changed what:** the **Activity** page — every edit with old and new value and the person, every delete with its reason. What others did since you last looked is flagged; the sidebar badge counts it. Every request is also in the `audit_events` table (who, when, which path), kept two years.
 
 **Logs never keep search words.** `processing/log_privacy.py` turns query values into `…`. A log over 50 MB is gzipped into `logs/archive/` by the nightly backup job, which keeps the last 6.

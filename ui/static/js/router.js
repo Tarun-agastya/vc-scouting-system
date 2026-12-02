@@ -4,6 +4,8 @@
    serves index.html and the browser handles the rest.
    ══════════════════════════════════════════════════════════════════════════ */
 
+import { t } from "./i18n.js";
+
 const routes = new Map();
 let currentCleanup = null;
 
@@ -104,7 +106,7 @@ export function getRecentBatches() {
 /* ── Confirm dialog (native, but centralised so it's swappable) ─────────── */
 
 export function confirmAction(message) {
-  return window.confirm(message);
+  return window.confirm(t(message));
 }
 
 /* ── Delete: ask why (24 Nov 2026) ────────────────────────────────────────
@@ -114,7 +116,8 @@ export function confirmAction(message) {
 const REASONS = ["Not a startup", "Duplicate", "Wrong or outdated data", "Not in DACH / out of scope",
                  "No longer relevant"];
 
-export function askReason(message, { title = "Delete — why?", action = "Move to Trash", suggestions = REASONS } = {}) {
+export function askReason(message, { title = "Delete — why?", action = "Move to Trash", suggestions = REASONS,
+                                     note = "It stays in the Trash for 30 days; anyone can restore it from there." } = {}) {
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog");
     dlg.className = "reason-dialog";
@@ -127,7 +130,7 @@ export function askReason(message, { title = "Delete — why?", action = "Move t
           <span class="dim" style="font-size:12px">Reason (required) — saved with your name in the Trash and Activity</span>
           <input class="input" name="reason" maxlength="300" autocomplete="off" required minlength="3">
         </label>
-        <div class="dim" style="font-size:12px">It stays in the Trash for 30 days; anyone can restore it from there.</div>
+        <div class="dim reason-dialog__note" style="font-size:12px"></div>
         <div class="row" style="justify-content:flex-end;gap:8px">
           <button type="button" class="btn btn--ghost btn--sm" value="cancel">Cancel</button>
           <button type="submit" class="btn btn--danger btn--sm" value="ok" disabled></button>
@@ -135,6 +138,7 @@ export function askReason(message, { title = "Delete — why?", action = "Move t
       </form>`;
     dlg.querySelector(".card__title").textContent = title;
     dlg.querySelector(".reason-dialog__msg").textContent = message;
+    dlg.querySelector(".reason-dialog__note").textContent = note;
     const input = dlg.querySelector("input");
     const go = dlg.querySelector('button[type="submit"]');
     go.textContent = action;

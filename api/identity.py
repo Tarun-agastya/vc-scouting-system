@@ -1,23 +1,28 @@
 """
-Who is asking — the owner at this Mac, or a colleague through the door.
+Who is asking. Since Dec 2026 everyone signs in — at the Mac too — and only
+people on the People list get in (processing/accounts.py).
 
-HubDrive answers 127.0.0.1 only (launchd/com.vcscouting.api.plist), so the
-only way in from another computer is the door (deploy/door/): a proxy on
-this Mac that does HTTPS and Microsoft sign-in and then forwards the
-request with two headers it sets itself, after removing any copy the
-browser sent — the door marker, and the signed-in person's email.
+  session cookie        → the person it belongs to (password + phone code)
+  door marker + email   → Microsoft sign-in through the door (deploy/door/),
+                          believed only when the marker carries
+                          settings.door_secret, and only for an email that
+                          is on the People list
+  anything else         → nobody: 401, and the dashboard shows the sign-in page
 
-  no marker            → the request was made on this Mac: the owner
-                         (unless it names the door's host: refused)
-  marker + email       → that colleague; "owner" if listed in
-                         settings.owner_emails, else "member"
-  marker, no email     → the door let something through unsigned: refused
+Until Dec 2026 a request made on this Mac was the owner without signing in.
+That was safe on one desk and a trap the moment any road led to the Mac: a
+tunnel or a proxy also connects from the Mac, so everyone it let in would
+have been the owner. Now where a request comes from decides nothing.
 
-Members can read and work with everything, delete included — a delete
-goes to the trash and needs a reason (require_reason); only the owner can
-remove things from the trash for good (require_owner). This module only decides
-who; api/main.py's middleware records what they did (AuditEvent).
+Members read and work with everything, delete included — a delete goes to
+the trash and needs a reason (require_reason). Admins also manage the
+People list and remove things from the trash for good (require_admin).
+This module only decides who; api/main.py's middleware records what they
+did (AuditEvent).
 """
+import hmac
+import threading
+import time
 from dataclasses import dataclass
 from typing import Optional
 from urllib.parse import urlparse
@@ -26,35 +31,90 @@ from fastapi import HTTPException, Request
 
 from config import settings
 
+COOKIE = "hubdrive_session"
+
 
 @dataclass(frozen=True)
 class User:
-    name: str   # email through the door; "owner" at the Mac
-    role: str   # "owner" | "member"
-    via: str    # "mac" | "door"
-
-
-OWNER_AT_MAC = User("owner", "owner", "mac")
+    name: str   # the person's email
+    role: str   # "admin" | "member"
+    via: str    # "password" | "door" (Microsoft sign-in)
 
 
 def _csv(value: str) -> list:
     return [v.strip().lower() for v in (value or "").split(",") if v.strip()]
 
 
-def resolve(request: Request) -> Optional[User]:
-    """The person behind this request, or None when the door sent no one."""
-    if request.headers.get(settings.door_marker_header) is None:
-        # Asked for by the colleagues' name but without the marker: the door
-        # is misconfigured. Refused, so a broken door never makes everyone
-        # the owner. At the Mac the owner uses 127.0.0.1 / localhost.
-        host = request.headers.get("host", "").rsplit(":", 1)[0].lower()
-        if host in _csv(settings.door_hostnames):
-            return None
-        return OWNER_AT_MAC
-    email = (request.headers.get(settings.door_user_header) or "").strip().lower()
+# Every request looks its cookie up; the dashboard polls every few seconds,
+# so answers are kept for a short while. forget() after a sign-out, a reset
+# or a removal makes those take effect at once in this process.
+_CACHE_SECONDS = 30
+_cache: dict = {}
+_cache_lock = threading.Lock()
+
+
+def forget() -> None:
+    with _cache_lock:
+        _cache.clear()
+
+
+def _cached(key: str, load):
+    now = time.monotonic()
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and hit[0] > now:
+            return hit[1]
+    value = load()
+    with _cache_lock:
+        if len(_cache) > 500:
+            _cache.clear()
+        _cache[key] = (now + _CACHE_SECONDS, value)
+    return value
+
+
+def _from_db(fn):
+    from database.connection import SessionLocal
+    db = SessionLocal()
+    try:
+        return fn(db)
+    finally:
+        db.close()
+
+
+def _door_user(request: Request) -> Optional[User]:
+    secret = settings.door_secret or ""
+    marker = request.headers.get(settings.door_marker_header) or ""
+    if not secret or not hmac.compare_digest(marker.encode(), secret.encode()):
+        return None
+    email = "".join((request.headers.get(settings.door_user_header) or "").split()).lower()
     if not email:
         return None
-    return User(email, "owner" if email in _csv(settings.owner_emails) else "member", "door")
+
+    def load(db):
+        from database.models import Person
+        p = db.query(Person).filter(Person.email == email).first()
+        return User(p.email, p.role, "door") if p else None
+    return _cached("door:" + email, lambda: _from_db(load))
+
+
+def _session_user(token: str) -> Optional[User]:
+    from processing import accounts
+
+    def load(db):
+        p = accounts.person_for_session(db, token)
+        return User(p.email, p.role, "password") if p else None
+    return _cached("s:" + accounts.token_hash(token), lambda: _from_db(load))
+
+
+def resolve(request: Request) -> Optional[User]:
+    """The signed-in person behind this request, or None. A marker that
+    does not carry the door's secret counts as no marker at all."""
+    if request.headers.get(settings.door_marker_header) is not None:
+        user = _door_user(request)
+        if user is not None:
+            return user
+    token = request.cookies.get(COOKIE)
+    return _session_user(token) if token else None
 
 
 def current_user(request: Request) -> User:
@@ -64,13 +124,12 @@ def current_user(request: Request) -> User:
     return user
 
 
-def require_owner(request: Request) -> User:
-    """Route dependency for what only the owner may do: removing things from
-    the trash for good."""
+def require_admin(request: Request) -> User:
+    """Route dependency for what only admins may do: the People list, and
+    removing things from the trash for good."""
     user = current_user(request)
-    if user.role != "owner":
-        raise HTTPException(status_code=403,
-                            detail="Only the HubDrive owner can remove things for good.")
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Only a HubDrive admin can do this.")
     return user
 
 

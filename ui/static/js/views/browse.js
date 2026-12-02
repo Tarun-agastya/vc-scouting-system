@@ -9,6 +9,7 @@
 import { api, fmt, esc } from "../api.js";
 import { toast, confirmAction, askReason, navigate, recordBatch } from "../router.js";
 import { wireSelection, clearOnEscape } from "../selection.js";
+import { t } from "../i18n.js";
 
 /* The column catalogue (Phase 1, 23 Sep 2026).
    Every column the list endpoint can fill, with the ones shown by default
@@ -245,7 +246,7 @@ async function loadUseCases(cell, id) {
     try { await api.removeContact(id, reason); toast("Removed"); loadUseCases(cell, id); } catch (err) { toast(err.message, "error"); }
   });
   box.querySelector("#uc-contact-add")?.addEventListener("click", async () => {
-    const email = window.prompt("The startup's general contact email (e.g. info@…):");
+    const email = window.prompt(t("The startup's general contact email (e.g. info@…):"));
     if (!email) return;
     try { await api.setContact(id, email); toast("Saved"); loadUseCases(cell, id); } catch (err) { toast(err.message, "error"); }
   });
@@ -502,7 +503,7 @@ export default {
            <span class="dim">${esc(m.rule)}</span></div>`).join("");
 
       dedupPanel.innerHTML = `
-        <div class="card" style="border-left:3px solid var(--brand-lime)">
+        <div class="card" style="border-left:3px solid var(--accent-ink)">
           <div class="card__head"><span class="card__title">🔗 Deduplicate</span>
             <button class="btn btn--ghost btn--sm" id="dd-close" style="margin-left:auto">✕</button></div>
           <div class="stack" style="gap:10px">
@@ -1220,7 +1221,7 @@ export default {
                     <div class="row" style="font-size:12px"><span class="dim">${esc(key.replace(/_/g, " "))}</span>
                       <span class="mono" style="margin-left:auto">${cat.score}/${cat.max}</span></div>
                     <div style="background:var(--surface);border-radius:4px;height:6px;overflow:hidden;margin-top:3px">
-                      <span style="display:block;height:100%;width:${(cat.score / cat.max) * 100}%;background:var(--brand-lime)"></span>
+                      <span style="display:block;height:100%;width:${(cat.score / cat.max) * 100}%;background:var(--meter)"></span>
                     </div>
                   </div>`).join("") || `<div class="dim" style="font-size:12px">Not yet scored</div>`}
               </div>
