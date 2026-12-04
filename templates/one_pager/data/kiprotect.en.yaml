@@ -1,0 +1,198 @@
+# GT Hub One-Pager (English) — generated 2 Dec 2026 from the HubDrive record,
+# kiprotect.com, heykodex.com and klaro.org; text checked by hand against those pages.
+# Its twin in the other language: kiprotect.de.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: Open-source software for data anonymisation and consent management
+name: KIProtect
+website: https://www.kiprotect.com
+logo: assets/kiprotect/logo_kiprotect.png
+location: Berlin, Germany
+founded: '2019'
+team_size: 2–10
+internal_note: Kodex (anonymisation) looks dormant since Aug 2024; the active product is mainly Klaro!
+  (cookie consent); 2 people. For AI anonymisation in law firms, anymize fits better.
+sections:
+  loesung: KIProtect builds software that lets companies process personal data securely and lawfully.
+    Kodex finds sensitive data in databases, APIs and event streams and pseudonymises, anonymises (e.g.
+    k-anonymity) or encrypts it while keeping it useful for analytics. Klaro! loads tracking and third-party
+    services on websites only after the visitor consents.
+  mehrwerte: According to the company, hundreds of organisations use Klaro!, including Brockhaus AG, VR
+    Zahlungssysteme and Dillinger. Klaro! supports 23 languages out of the box, is only 50 kB compressed
+    and has around 1,500 stars on GitHub. Every data point Kodex changes can be traced back to the configuration
+    that produced it.
+  usp: 'Privacy by design as code: data-protection rules are set once and applied automatically to every
+    data stream. Open source (Klaro! under BSD-3, Kodex as a Community Edition) and self-hostable, so
+    the data stays with the customer.'
+  zielgruppe: 'Companies handling personal data in analytics, data science and machine learning, and website
+    operators who need GDPR-compliant consent. Other Klaro! users named by the company: Lorch, RSA GmbH,
+    VKA, Cemecon. Consortium member in the BMWi research project “IIP-Ecosphere”.'
+  geschaeftsmodell: B2B software and consulting. Kodex as SaaS, as a self-run Enterprise Edition and as
+    a free Community Edition. Klaro! free to self-host or as a hosted service with server-side features,
+    integration consulting, priority support and monitoring. Plus data-protection assessments and privacy
+    engineering as services.
+  prestige: Founded in 2019 by Dr. Andreas Dewes (PhD in experimental quantum physics, Sorbonne, CEA and
+    ENS Paris). Previously senior data scientist and security engineer at DCSO and founder of QuantifiedCode
+    (exit 2017). Main prize and AI special prize in the BMWi founders' competition “Digital Innovations”;
+    9th cohort of the TechFounders accelerator (UnternehmerTUM).
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    image: assets/kiprotect/kodex_app.jpg
+  visual_how_it_works:
+    label: How the Solution Works
+    image: assets/kiprotect/klaro_banner.jpg
+sources:
+- 'Website: https://www.kiprotect.com'
+- 'Über uns (Gründer, Preise, TechFounders, IIP-Ecosphere): https://www.kiprotect.com/company/about-us'
+- 'Impressum (KIProtect GmbH, Bismarckstr. 10-12, 10625 Berlin, HRB 208395B): https://www.kiprotect.com/company/imprint'
+- 'Kodex (Anonymisierung/Pseudonymisierung; SaaS, Enterprise Edition, Community Edition): https://heykodex.com'
+- 'Kodex CE Quellcode, letzte Änderung 11.08.2024: https://github.com/kiprotect/kodex'
+- 'Klaro! (23 Sprachen, 50 kB, BSD-3, Nutzer): https://klaro.org/'
+- 'Klaro! Quellcode, ca. 1.500 GitHub-Sterne: https://github.com/kiprotect/klaro'
+- 'Teamgröße 2 laut LinkedIn: https://linkedin.com/company/kiprotect'
+- HubDrive-Datensatz c808cd6f-d7ab-540f-a570-5770a387205a — nur als Hinweis genutzt
+facts:
+  team_size:
+    value: 2–10
+    reason: agreed
+    conflict: false
+    source:
+      kind: linkedin
+      url: https://linkedin.com/company/kiprotect
+      snippet: KIProtect. KIProtect employs 2 people (+100.0% YoY, +1 person), founded in 2018. Headquartered
+        in Berlin, Germany, wi
+  founded:
+    value: '2019'
+    reason: outranks
+    conflict: true
+    source:
+      kind: own_site
+      url: https://www.kiprotect.com/company/about-us
+      snippet: ning with a strong focus on security and privacy. Management KIProtect GmbH was founded
+        in 2019 by Dr. Andreas Dewes with the vision of empowering organizations to build secur
+    alternatives:
+    - value: '2018'
+      kind: linkedin
+      url: https://linkedin.com/company/kiprotect
+  location:
+    value: Berlin
+    reason: agreed
+    conflict: false
+    source:
+      kind: own_imprint
+      url: https://www.kiprotect.com/company/imprint
+      snippet: organization responsible for this website is KIProtect GmbH Bismarckstr. 10-12 10625 Berlin.
+        Our trade register number is HRB 208395B, we are registered in Berlin Charlott
+fact_candidates:
+  team_size:
+  - value: 2–10
+    raw: 2-10 people
+    kind: aggregator
+    url: https://app.dealroom.co/companies/kiprotect
+    snippet: Q location Berlin, Germany Website kiprotect.com Launch date Apr 2018 Employees 2-10 people
+      Company register number HRB 208395 B (Charlottenburg (Berlin)) https://twitter.
+    low: 2.0
+    high: 10.0
+  - value: '2'
+    raw: 2 people
+    kind: linkedin
+    url: https://linkedin.com/company/kiprotect
+    snippet: KIProtect. KIProtect employs 2 people (+100.0% YoY, +1 person), founded in 2018. Headquartered
+      in Berlin, Germany, wi
+    low: 2.0
+    high: 2.0
+  founded:
+  - value: '2019'
+    raw: founded in 2019
+    kind: own_site
+    url: https://www.kiprotect.com/company/about-us
+    snippet: ning with a strong focus on security and privacy. Management KIProtect GmbH was founded in
+      2019 by Dr. Andreas Dewes with the vision of empowering organizations to build secur
+    low: 2019.0
+    high: 2019.0
+  - value: '2019'
+    raw: founded in 2019
+    kind: news
+    url: https://klaro.org/company/about-us
+    snippet: 'g with a strong focus on security and privacy. ## Management KIProtect GmbH was founded
+      in 2019 by Dr. Andreas Dewes with the vision of empowering organizations to build secur'
+    low: 2019.0
+    high: 2019.0
+  - value: '2019'
+    raw: Founded in 2019
+    kind: aggregator
+    url: https://app.dealroom.co/companies/kiprotect
+    snippet: privacy solutions tailored for data science and machine learning applications. Founded in
+      2019 by Dr. Andreas Dewes, the firm addresses the growing need for robust data prote
+    low: 2019.0
+    high: 2019.0
+  - value: '2018'
+    raw: founded in 2018
+    kind: linkedin
+    url: https://linkedin.com/company/kiprotect
+    snippet: 'KIProtect. KIProtect employs 2 people (+100.0% YoY, +1 person), founded in 2018. Headquartered
+      in Berlin, Germany, with presence in United States. ## About KI'
+    low: 2018.0
+    high: 2018.0
+  location:
+  - value: Berlin
+    raw: 10625 Berlin
+    kind: own_imprint
+    url: https://www.kiprotect.com/company/imprint
+    snippet: organization responsible for this website is KIProtect GmbH Bismarckstr. 10-12 10625 Berlin.
+      Our trade register number is HRB 208395B, we are registered in Berlin Charlott
+  - value: Berlin
+    raw: 10625 Berlin
+    kind: own_imprint
+    url: https://www.kiprotect.com/de/firma/impressum
+    snippet: iese Website verantwortliche Organisation ist KIProtect GmbH Bismarckstr. 10-12 10625 Berlin.
+      Unsere Handelsregisternummer lautet HRB 208395B, wir sind in Berlin Charlotten
+  - value: Berlin
+    raw: Berlin-based company
+    kind: aggregator
+    url: https://app.dealroom.co/companies/kiprotect
+    snippet: m/kiprotect https://www.linkedin.com/company/kiprotect/ ... KIProtect GmbH is a Berlin-based
+      company specializing in data security and privacy solutions tailored for data science a
+  - value: Berlin
+    raw: mit Sitz in Berlin
+    kind: news
+    url: https://www.registercheck.de/companies/kiprotect-gmbh
+    snippet: 'check. # KIProtect GmbH Aktiv AG Charlottenburg · HRB 208395 Die KIProtect GmbH mit Sitz
+      in Berlin und Geschäftsanschrift Sächsische Straße 26, 10707 Berlin ist unter HRB 208395'
+sources_rejected:
+- url: https://techfounders.com/portfolio-start-ups/
+  reason: names the company but none of its identity anchors (domain kiprotect.com; cities berlin; words
+    andreas, berlin, dewes, experti, industr, innovat, javascr, paris) — probably another company with
+    the same name, or a listing
+source_record:
+  id: c808cd6f-d7ab-540f-a570-5770a387205a
+  name: KIProtect
+research:
+  covered:
+  - product
+  - competition
+  - traction
+  - business_model
+  - background
+  - founded
+  - location
+  - team
+  missing:
+  - figures
+  website_found_via: your input
+  searches:
+    paid: 2
+    cached: 0
+    free: 1
+review:
+  status: draft
+  open_questions:
+  - 'Year founded: website and Dealroom say 2019, LinkedIn 2018 — 2019 used.'
+  - Kodex looks dormant (code last changed 11 Aug 2024); ask the company whether Kodex is still sold before
+    recommending it.
+  - The Klaro! users and “hundreds of organisations” are the company's own claims.
+  - No funding round found.

@@ -93,7 +93,13 @@ function editor(d, c) {
       <div class="row wrap" style="gap:8px">
         <button class="btn btn--primary btn--sm" data-save>Save</button>
         ${c.startup_id ? `<button class="btn btn--sm" data-draft>Write first email</button>` : ""}
+        ${!c.startup_id ? "" : c.one_pager?.status === "ready"
+          ? `<a class="btn btn--sm" href="${esc(api.onePagerPreviewUrl(c.one_pager.slug))}" target="_blank" rel="noopener">One-pager ↗</a>`
+          : c.one_pager?.status === "making"
+            ? `<span class="chip chip--xs">One-pager being made…</span>`
+            : `<button class="btn btn--sm" data-board-onepager title="Researches the startup and drafts a GT Hub one-pager — about 2–3 minutes">Create one-pager</button>`}
       </div>
+      ${c.reason ? `<div class="ask__why"><strong>Why ${esc((FIT_LABEL[c.fit] || c.fit || "").toLowerCase())}:</strong> ${esc(c.reason)}</div>` : ""}
       <div class="board__contact-box"><span class="ask__label">Contact</span> ${contact}</div>
       ${(c.news || []).length ? `
         <div class="stack" style="gap:4px"><span class="ask__label">News</span>
@@ -212,6 +218,15 @@ export function wireBoard(el, d, st, ctx) {
     catch (err) { toast(err.message, "error"); }
   });
   edit.querySelector("[data-draft]")?.addEventListener("click", () => openDraft(d, c, ctx));
+  edit.querySelector("[data-board-onepager]")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await api.createOnePagersFromDb({ startup_ids: [c.startup_id], draft_lang: "de", paid_search: false });
+      toast(`Creating the one-pager for ${c.name} — about 2–3 minutes`);
+      ctx.set(await api.useCase(d.id));
+    } catch (err) { btn.disabled = false; toast(err.message, "error"); }
+  });
 }
 
 /* ── The first email: a draft the person sends themselves ───────────────── */

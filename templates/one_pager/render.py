@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import base64
 import html
+import re
 import mimetypes
 import os
 import sys
@@ -92,7 +93,7 @@ def validate(data: dict, path: Path) -> list:
         meta_plain = " / ".join([f"{L['location']}: {data.get('location') or L['unknown']}",
                                  f"{L['founded']}: {data.get('founded') or L['unknown']}",
                                  f"{L['team']}: {data.get('team_size') or L['unknown']}"])
-        items = [(h, " ".join(str(sections.get(k) or "").split())) for k, h in i18n.sections(lang)]
+        items = [(h, strip_marks(" ".join(str(sections.get(k) or "").split()))) for k, h in i18n.sections(lang)]
         has_web = bool(data.get("website")) and not i18n.is_unknown(data.get("website"))
         if brand.sections_overflow(items, top=brand.sections_top(str(data.get("name") or ""), meta_plain, has_web)):
             problems.append("the sections are too long for the template's card even at the smallest "
@@ -119,6 +120,33 @@ def validate(data: dict, path: Path) -> list:
 def _para(text: str) -> str:
     """YAML folded blocks arrive with hard newlines; collapse to flowing text."""
     return html.escape(" ".join(str(text).split()))
+
+
+# "==text==" in a section marks a fact as NEW (e.g. found when a page was
+# redone): shown on a lime GT Hub field. Measured and validated without marks.
+_MARK = re.compile(r"==(.+?)==")
+
+
+def strip_marks(text: str) -> str:
+    return _MARK.sub(r"\1", str(text))
+
+
+def split_marks(text: str) -> list:
+    """[(piece, is_marked), ...] in reading order."""
+    out, pos = [], 0
+    for m in _MARK.finditer(str(text)):
+        if m.start() > pos:
+            out.append((text[pos:m.start()], False))
+        out.append((m.group(1), True))
+        pos = m.end()
+    if pos < len(text):
+        out.append((text[pos:], False))
+    return out
+
+
+def _marked(text: str) -> str:
+    return "".join(f'<mark class="new">{html.escape(t)}</mark>' if on else html.escape(t)
+                   for t, on in split_marks(text))
 
 
 def _img_src(image: str, base_dir: Path, embed: bool) -> str:
@@ -231,7 +259,8 @@ def render(data: dict, base_dir: Path, *, embed: bool = False, draft_mark: bool 
         logo_html = f'<div class="logo logo--text"><span>{name}</span></div>'
 
     sections = data.get("sections") or {}
-    items = [(heading, " ".join(str(sections.get(key) or "").split())) for key, heading in i18n.sections(lang)]
+    marked = [(heading, " ".join(str(sections.get(key) or "").split())) for key, heading in i18n.sections(lang)]
+    items = [(h, strip_marks(t)) for h, t in marked]
     meta_plain = " / ".join([
         f"{L['location']}: {data.get('location') or L['unknown']}",
         f"{L['founded']}: {data.get('founded') or L['unknown']}",
@@ -239,7 +268,12 @@ def render(data: dict, base_dir: Path, *, embed: bool = False, draft_mark: bool 
     secs_top = B.sections_top(raw_name, meta_plain, bool(website))
     body_px = B.fit_sections(items, top=secs_top)
     section_html = "".join(
-        f'<section class="sec"><h3>{html.escape(h)}</h3><p>{html.escape(t)}</p></section>' for h, t in items)
+        f'<section class="sec"><h3>{html.escape(h)}</h3><p>{_marked(t)}</p></section>' for h, t in marked)
+
+    # Only pages that mark new facts carry the lime (the template itself has none).
+    mark_css = ("\n  .sec mark.new { background: #D7F159; color: #000; padding: 0 2px; "
+                "box-decoration-break: clone; -webkit-box-decoration-break: clone; }"
+                if any(on for _, t in marked for _, on in split_marks(t)) else "")
 
     visuals = data.get("visuals") or {}
     visual_html = "".join(
@@ -311,7 +345,7 @@ def render(data: dict, base_dir: Path, *, embed: bool = False, draft_mark: bool 
   .sec {{ margin: 0 0 {B.LINE_H}em; }}
   .sec:last-child {{ margin-bottom: 0; }}
   .sec h3 {{ margin: 0; font-size: {B.HEADING_SCALE}em; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }}
-  .sec p {{ margin: 0; }}
+  .sec p {{ margin: 0; }}{mark_css}
 
   .vbox {{ position: absolute; margin: 0; border: {B.BORDER_PX}px solid {B.BOX_BORDER}; overflow: hidden; }}
   .vbox--img img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}

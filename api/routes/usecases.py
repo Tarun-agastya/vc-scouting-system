@@ -31,6 +31,7 @@ U4 — contacts and drafts (HubDrive never sends):
   PUT    /usecases/startups/{sid}/contact {email} — typed by a person
   DELETE /usecases/startups/{sid}/contact remove it; the finder never fills it again
 """
+import logging
 import re
 from datetime import datetime, timedelta
 from typing import Optional
@@ -46,6 +47,7 @@ from database.models import CandidateEvent, Startup, StartupNews, UseCase, UseCa
 from processing import actor, jobs, use_case, use_case_board
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 MAX_TEXT = 20000
 
@@ -203,6 +205,52 @@ def _web_view(uc) -> dict:
     return out
 
 
+def _one_pagers() -> dict:
+    """The one-pager drafts on disk, findable by record id, name and domain,
+    plus the startups whose one-pager is being made right now."""
+    from api.routes import onepager
+    from processing import jobs
+    from processing.startup_search import fold
+
+    by = {"id": {}, "name": {}, "domain": {}, "making": set()}
+    try:
+        drafts = onepager._list_drafts()
+    except Exception as exc:                       # never break the results page
+        logger.warning(f"[UseCase] one-pager list unavailable: {exc}")
+        drafts = []
+    for d in drafts:
+        lead = d["versions"].get(onepager._FINAL_LANG) or next(iter(d["versions"].values()))
+        rid = (lead.get("source_record") or {}).get("id")
+        if rid:
+            by["id"][str(rid)] = d["slug"]
+        if d.get("name"):
+            by["name"].setdefault(fold(d["name"]), d["slug"])
+        dom = _domain(lead.get("website"))
+        if dom:
+            by["domain"].setdefault(dom, d["slug"])
+    job = jobs.latest(onepager._BATCH_JOB)
+    if job and job["status"] in jobs.UNFINISHED:
+        batch = job["progress"] or job["params"].get("batch") or {}
+        by["making"] = {i["id"] for i in batch.get("items", [])
+                        if i.get("status") in ("queued", "waiting", "running")}
+    return by
+
+
+def _domain(url) -> str:
+    u = re.sub(r"^https?://", "", (url or "").strip().lower())
+    return re.sub(r"^www\.", "", u.split("/")[0])
+
+
+def _one_pager_for(pages: dict, sid: str, name, website) -> dict:
+    from processing.startup_search import fold
+
+    if sid in pages["making"]:
+        return {"status": "making", "slug": None}
+    slug = (pages["id"].get(sid) or pages["domain"].get(_domain(website))
+            or pages["name"].get(fold(name or "")))
+    return {"status": "ready", "slug": slug} if slug else {"status": "none", "slug": None}
+
+
 @router.get("/{uc_id}")
 def detail(uc_id: str, db: Session = Depends(get_db)):
     uc = _get(db, uc_id)
@@ -211,12 +259,20 @@ def detail(uc_id: str, db: Session = Depends(get_db)):
     info, news = {}, {}
     ids = [c.startup_id for c in cands if c.startup_id]
     if ids:
-        for s in db.query(Startup.id, Startup.city, Startup.country, Startup.website,
+        pages = _one_pagers()
+        for s in db.query(Startup.id, Startup.name, Startup.city, Startup.country, Startup.website,
                           Startup.short_description, Startup.founded_year, Startup.contact_email,
                           Startup.contact_source_url, Startup.contact_status, Startup.website_status,
-                          Startup.website_fail_streak).filter(Startup.id.in_(ids)).all():
+                          Startup.website_fail_streak, Startup.industry, Startup.employee_count,
+                          Startup.funding_stage, Startup.total_funding_usd,
+                          Startup.business_model).filter(Startup.id.in_(ids)).all():
             info[str(s.id)] = {"city": s.city, "country": s.country, "website": s.website,
                                "short_description": s.short_description, "founded_year": s.founded_year,
+                               # Enough to judge a startup without leaving the page.
+                               "industry": s.industry, "employee_count": s.employee_count,
+                               "funding_stage": s.funding_stage, "total_funding_usd": s.total_funding_usd,
+                               "business_model": s.business_model,
+                               "one_pager": _one_pager_for(pages, str(s.id), s.name, s.website),
                                "contact_email": s.contact_email, "contact_source_url": s.contact_source_url,
                                "contact_status": s.contact_status, "website_status": s.website_status,
                                "website_failed_once": bool(s.website_fail_streak) and s.website_status != "dead"}

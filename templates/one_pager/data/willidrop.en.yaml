@@ -1,0 +1,306 @@
+# GT Hub One-Pager (English) — DRAFT, generated from Willidrop.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: willidrop.de.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: en
+meta:
+  page_label: Matchmaking Startups
+claim: AI coordination for vehicle transport across Europe
+name: Willidrop
+website: https://willidrop.com
+location: Frankfurt am Main
+founded: '2024'
+team_size: n/a
+logo: assets/willidrop/logo.png
+sections:
+  loesung: >-
+    Willidrop coordinates vehicle transport across Europe: customers enter the vehicle, pickup,
+    destination and timing, see a clear price before booking, and Willidrop assigns the right
+    carrier. Price, carrier, status updates and signed proof of delivery stay connected in
+    one live record per transport.
+  mehrwerte: >-
+    According to the company, “more vehicles, same team”: three AI agents handle routine work
+    such as calls, status, documents and exceptions for customers, carriers and Willidrop’s
+    own team. The network grew from over 400 verified transport partners (July 2026) to over
+    800 carriers.
+  usp: >-
+    Operations first, then software: the team priced loads, bundled routes and coordinated
+    drivers before automating that knowledge. Instead of phone, email and spreadsheets, one
+    continuous coordination layer that spots delays proactively.
+  zielgruppe: >-
+    Car dealers, remarketers, leasing companies and manufacturers (OEMs) moving vehicles across
+    borders. Testimonials on the website include TAAC Milano (COO: “all our shipments across
+    Europe”) and Carmark ApS from Denmark.
+  geschaeftsmodell: >-
+    B2B platform and transport brokerage: Willidrop prices each transport and assigns it to
+    carriers from its own network. Transport partners can register on the platform.
+  prestige: >-
+    Founded by Tobias Fuchs, Maximilian Thon (both WHU) and Andreas Wissel; Fuchs previously
+    co-founded a vehicle logistics business handling around 1,500 deliveries a month. Left
+    stealth in July 2026 with funding from TA Ventures, True Growth Capital, TXL Capital and
+    business angels (amount undisclosed).
+visuals:
+  visual_solution:
+    label: Visualisation of the Solution
+    image: assets/willidrop/web02.jpg
+  visual_how_it_works:
+    label: How the Solution Works
+    image: assets/willidrop/web03.jpg
+sources:
+- >-
+  Impressum (Willi Mobility GmbH, Frankfurt am Main, HRB 140541; GF Tobias Fuchs, Maximilian
+  Thon): https://willidrop.com/legal-notice/?lang=en
+- >-
+  Website (800+ Carrier, Ablauf, testimonials TAAC Milano und Carmark): https://willidrop.com
+- >-
+  WHU Magazin (Gründer, 3 KI-Agenten, 1.500 Auslieferungen/Monat im Vorgänger): https://www.whu.edu/en/news-insights/whu-magazine/article/willidrop-from-operations-to-ai-native-scale/
+- >-
+  eu.vc, 29.07.2026 (Finanzierung TA Ventures, True Growth Capital, TXL Capital): https://www.eu.vc/p/willidrop-undisclosed-round-ai-vehicle-logistics
+- 'LinkedIn (team size 11–50): https://linkedin.com/company/willidrop'
+- >-
+  HubDrive-Datensatz 1ed8b5e3-96d9-56f6-92de-2d1dedf98992 — used as a lead only (wrongly says
+  Hannover)
+facts:
+  team_size:
+    value: null
+    reason: conflict
+    conflict: true
+    alternatives:
+    - value: 11–50
+      kind: linkedin
+      url: https://linkedin.com/company/willidrop
+    - value: 11–50
+      kind: linkedin
+      url: https://linkedin.com/in/tobiasfuchswillidrop
+    - value: 11–50
+      kind: linkedin
+      url: https://linkedin.com/in/maximilian-thon
+    - value: 11–50
+      kind: linkedin
+      url: https://linkedin.com/in/andreaswissel
+    - value: 11–50
+      kind: linkedin
+      url: https://linkedin.com/in/matlon
+    - value: 11–50
+      kind: aggregator
+      url: https://www.crunchbase.com/organization/willidrop
+    - value: 11–50
+      kind: aggregator
+      url: https://app.dealroom.co/companies/willidrop
+    - value: '10'
+      kind: linkedin
+      url: https://linkedin.com/company/willidrop
+  founded:
+    value: '2024'
+    reason: outranks
+    conflict: true
+    source:
+      kind: news
+      url: >-
+        https://www.whu.edu/en/news-insights/whu-magazine/article/willidrop-from-operations-to-ai-native-scale/
+      snippet: >-
+        order that should come before scale: operate, understand, systemize, automate. Founded
+        by Tobias Fuchs (MiE 2024), Maximilian Thon (MiM 2021), and Andreas Wissel the Frankfurt
+        startup is leavi
+    alternatives:
+    - value: '2025'
+      kind: aggregator
+      url: https://pitchbook.com/profiles/company/1462347-10
+  location:
+    value: Frankfurt am Main
+    reason: manual
+    conflict: false
+    source:
+      kind: manual
+      url: manual:your-input
+      snippet: Frankfurt am Main
+    alternatives:
+    - value: Frankfort
+      kind: aggregator
+      url: https://www.crunchbase.com/organization/willidrop
+    - value: Munich
+      kind: aggregator
+      url: https://app.dealroom.co/companies/willidrop
+    - value: Hannover
+      kind: database
+      url: hubdrive://startup/1ed8b5e3-96d9-56f6-92de-2d1dedf98992
+fact_candidates:
+  team_size:
+  - value: '10'
+    raw: 10 people
+    kind: linkedin
+    url: https://linkedin.com/company/willidrop
+    snippet: >-
+      Transportation, Logistics, Supply Chain and Storage company. Willidrop employs 10 people.
+      Headquartered in Frankfurt am Main, Germany, with an office in Frankfort. Its
+    low: 10.0
+    high: 10.0
+  - value: 11–50
+    raw: 11-50 employees
+    kind: linkedin
+    url: https://linkedin.com/company/willidrop
+    snippet: >-
+      linkedin.com/company/willidrop ... ## Workforce - Employees: 10 - Company Size: 11-50
+      employees - Key Executives: - Tobias Fuchs: Co-Founder & CEO - Andreas Wissel: Co-Founder
+    low: 11.0
+    high: 50.0
+  - value: 11–50
+    raw: 11-50 Employee
+    kind: aggregator
+    url: https://www.crunchbase.com/organization/willidrop
+    snippet: >-
+      delivery into a single workflow. ... People View Profiles & Contacts Headcount 11-50
+      Employee Profiles 3 ## Employee Profiles * Photo of Maximilian Thon Maximilian Thon
+      COO
+    low: 11.0
+    high: 50.0
+  - value: 11–50
+    raw: 11-50 people
+    kind: aggregator
+    url: https://app.dealroom.co/companies/willidrop
+    snippet: >-
+      HQ location Frankfurt, Germany Website willidrop.com Launch date 2026 Employees 11-50
+      people ... Willidrop is a Munich-based startup building an agent-based operating syste
+    low: 11.0
+    high: 50.0
+  - value: 11–50
+    raw: 11-50 employees
+    kind: linkedin
+    url: https://linkedin.com/in/tobiasfuchswillidrop
+    snippet: >-
+      Willidrop is a Transportation, Logistics, Supply Chain and Storage company with 11-50
+      employees.
+    date: '2026-11-11'
+    low: 11.0
+    high: 50.0
+  - value: 11–50
+    raw: 11-50 employees
+    kind: linkedin
+    url: https://linkedin.com/in/maximilian-thon
+    snippet: >-
+      Willidrop is a Transportation, Logistics, Supply Chain and Storage company with 11-50
+      employees.
+    date: '2026-11-07'
+    low: 11.0
+    high: 50.0
+  - value: 11–50
+    raw: 11-50 employees
+    kind: linkedin
+    url: https://linkedin.com/in/andreaswissel
+    snippet: >-
+      Willidrop is a Transportation, Logistics, Supply Chain and Storage company with 11-50
+      employees.
+    date: '2026-11-26'
+    low: 11.0
+    high: 50.0
+  - value: 11–50
+    raw: 11-50 employees
+    kind: linkedin
+    url: https://linkedin.com/in/matlon
+    snippet: >-
+      Willidrop is a Transportation, Logistics, Supply Chain and Storage company with 11-50
+      employees.
+    date: '2026-11-12'
+    low: 11.0
+    high: 50.0
+  founded:
+  - value: '2024'
+    raw: Founded by Tobias Fuchs (MiE 2024
+    kind: news
+    url: >-
+      https://www.whu.edu/en/news-insights/whu-magazine/article/willidrop-from-operations-to-ai-native-scale/
+    snippet: >-
+      order that should come before scale: operate, understand, systemize, automate. Founded
+      by Tobias Fuchs (MiE 2024), Maximilian Thon (MiM 2021), and Andreas Wissel the Frankfurt
+      startup is leavi
+    low: 2024.0
+    high: 2024.0
+  - value: '2025'
+    raw: Founded - 2025
+    kind: aggregator
+    url: https://pitchbook.com/profiles/company/1462347-10
+    snippet: >-
+      is a profile preview from the PitchBook Platform. ## Willidrop Overview - Year Founded
+      - 2025 - Status - Private - Latest Deal Type - Seed - Investors - 12 ### Willidrop Gen
+    low: 2025.0
+    high: 2025.0
+  location:
+  - value: Hannover
+    raw: 'City: Hannover'
+    kind: database
+    url: hubdrive://startup/1ed8b5e3-96d9-56f6-92de-2d1dedf98992
+    snippet: >-
+      riya Tigipko finanziert. Industry: Logistics & Supply Chain Business model: B2B City:
+      Hannover Country: Germany Address: Westend Tower Grüneburgweg 58-62, 60322 Frankfurt
+      am
+  - value: Frankfurt am Main
+    raw: 60322 Frankfurt am Main
+    kind: own_imprint
+    url: https://willidrop.com/legal-notice/?lang=en
+    snippet: >-
+      li Mobility GmbHGeschäftsadresse (Bürostandort)Westend Tower Grüneburgweg 58-62 60322
+      Frankfurt am Main DeutschlandRegisteranschriftc/o K-1 BusinessClub GmbH Hanauer Landstr.
+      204 6031
+  - value: Frankfurt am Main
+    raw: 'Headquarters: Frankfurt am Main'
+    kind: linkedin
+    url: https://linkedin.com/company/willidrop
+    snippet: >-
+      y: Transportation, Logistics, Supply Chain and Storage - Type: Privately held - Headquarters:
+      Frankfurt am Main, Germany - Homepage: willidrop.com - Aliases: willidrop - LinkedIn:
+      linkedin.co
+  - value: Frankfurt am Main
+    raw: headquartered in Frankfurt am Main
+    kind: aggregator
+    url: https://pitchbook.com/profiles/company/1462347-10
+    snippet: >-
+      idrop was founded in 2025. - ### Where is Willidrop headquartered? Willidrop is headquartered
+      in Frankfurt am Main, Germany.
+  - value: Frankfort
+    raw: located in Frankfort
+    kind: aggregator
+    url: https://www.crunchbase.com/organization/willidrop
+    snippet: >-
+      Wissel CTO & Co-Founder ... ## Where is Willidrop's headquarters? Willidrop is located
+      in Frankfort, Maine, United States.Who invested in Willidrop?
+  - value: Munich
+    raw: Munich-based startup
+    kind: aggregator
+    url: https://app.dealroom.co/companies/willidrop
+    snippet: >-
+      ebsite willidrop.com Launch date 2026 Employees 11-50 people ... Willidrop is a Munich-based
+      startup building an agent-based operating system for vehicle logistics. Specialised
+      AI
+source_record:
+  id: 1ed8b5e3-96d9-56f6-92de-2d1dedf98992
+  name: Willidrop
+research:
+  covered:
+  - product
+  - figures
+  - traction
+  - business_model
+  - background
+  - founded
+  - location
+  - team
+  missing:
+  - competition
+  website_found_via: your input
+  searches:
+    paid: 3
+    cached: 0
+    free: 1
+review:
+  status: draft
+  open_questions:
+  - >-
+    Year founded: the WHU source points to 2024, an investor database to 2025 — please confirm.
+  - 'Team size: LinkedIn 11–50, another source 10 — left open.'
+  - >-
+    The HubDrive record says Hannover, the imprint Frankfurt am Main — fix the record.
+  - Funding amount not published.
+manual:
+  location: Frankfurt am Main

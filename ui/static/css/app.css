@@ -498,6 +498,12 @@ mark { background: var(--brand-lime); color: var(--on-brand); border-radius: 2px
 .ask__usp { font-size: 13px; line-height: 1.45; }
 .ask__why { font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
 .ask__quote { color: var(--accent-ink); }
+.ask__facts { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--ink-3); }
+.ask__facts span + span::before { content: "·"; margin-right: 10px; color: var(--ink-3); }
+.ask__what { font-size: 13px; line-height: 1.45; color: var(--ink); }
+.ask__why strong { font-weight: 600; color: var(--ink); }
+.ask__why--strong strong { color: var(--accent-ink); }
+.spinner--xs { width: 10px; height: 10px; border-width: 2px; vertical-align: -1px; }
 .ask__site { font-size: 12px; color: var(--ink-3); text-decoration: none; overflow-wrap: anywhere; }
 .ask__site:hover { color: var(--ink); }
 .fit {

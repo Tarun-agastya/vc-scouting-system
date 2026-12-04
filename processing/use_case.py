@@ -72,7 +72,12 @@ def validate(raw: dict) -> dict:
     from config.thesis_loader import get_taxonomy
 
     tax = get_taxonomy()
-    industries, clusters = set(tax["industries"]), set(tax["all_clusters"])
+    # "Other / Uncategorized" is where unclassified records sit (many of them
+    # junk), not a field anyone asks for: as a boost it floated 143 of them to
+    # the top of the 1 Dec data-privacy request and pushed real fits out.
+    catch_all = "Other / Uncategorized"
+    industries = set(tax["industries"]) - {catch_all}
+    clusters = set(tax["all_clusters"]) - {catch_all}
     areas = []
     for a in (raw or {}).get("areas") or []:
         title = " ".join(str(a.get("title") or "").split())[:120]
@@ -158,11 +163,13 @@ def _pool(db, crit: dict):
 
     cols = (Startup.id, Startup.name, Startup.short_description, Startup.description,
             Startup.industry, Startup.tech_cluster, Startup.country, Startup.city,
-            Startup.founded_year, Startup.funding_stage, Startup.website, Startup.tags)
+            Startup.founded_year, Startup.funding_stage, Startup.website, Startup.tags,
+            Startup.employee_count)
     pool, left_out = [], {}
     for r in db.query(*cols).all():
         row = dict(zip(("id", "name", "short_description", "description", "industry", "tech_cluster",
-                        "country", "city", "founded_year", "funding_stage", "website", "tags"), r))
+                        "country", "city", "founded_year", "funding_stage", "website", "tags",
+                        "employee_count"), r))
         row["id"] = str(row["id"])
         why = _passes(row, crit)
         if why:
@@ -211,7 +218,9 @@ def _stored_text(c: dict) -> str:
 def _judge_text(c: dict) -> str:
     place = ", ".join(x for x in (c.get("city"), c.get("country")) if x)
     facts = " · ".join(x for x in (place, c.get("industry"), c.get("tech_cluster"),
-                                   f"founded {c['founded_year']}" if c.get("founded_year") else "") if x)
+                                   f"founded {c['founded_year']}" if c.get("founded_year") else "",
+                                   f"team {c['employee_count']}" if c.get("employee_count") else "",
+                                   c.get("funding_stage") or "") if x)
     return f"{facts}\n{_stored_text(c)[:1100]}"
 
 
@@ -221,6 +230,9 @@ def grounded(quote: str, text: str) -> bool:
     from processing.startup_search import fold
     q = fold(quote)
     return len(q.split()) >= 3 and q in fold(text)
+
+
+_FIT_PREFIX = re.compile(r"^(strong|partial|weak|no)(\s+fit)?\s*[:\-–—]\s*", re.I)
 
 
 def apply_judgement(c: dict, j: Optional[dict]) -> dict:
@@ -235,6 +247,8 @@ def apply_judgement(c: dict, j: Optional[dict]) -> dict:
     quote = " ".join(str(j.get("quote") or "").split())[:400]
     ok = bool(quote) and grounded(quote, _stored_text(c))
     reason = " ".join(str(j.get("reason") or "").split())[:400]
+    # The prompt's examples start "Strong: …"; the page already says "Why strong fit:".
+    reason = _FIT_PREFIX.sub("", reason)
     if fit == "strong" and not ok:
         fit = "partial"
         reason = (reason + " " if reason else "") + "(Not backed by the stored text, so not marked strong.)"

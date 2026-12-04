@@ -1,3 +1,5 @@
+# Redone 2 Dec 2026: the 18 Nov page plus newly researched facts, marked ==like this== (lime).
+# Previous version: backups/one_pager_replaced/2026-12-02/
 # GT Hub One-Pager (English) — translated from voliro.de.yaml.
 # Written by templates/one_pager/translate.py. Nothing here is checked yet:
 # every item under review.open_questions needs a person.
@@ -13,35 +15,31 @@ logo: assets/voliro/logo.png
 location: Zurich, Switzerland
 founded: '2019'
 team_size: n/a
-internal_note: >-
-  Suitable for MARTIN: wall thickness measurement (UT, high-temperature UT, EMAT) on boiler
-  walls without scaffolding
+internal_note: 'Fits MARTIN: wall-thickness measurement on boiler walls without scaffolding · Lime-marked
+  = newly researched on 2 Dec 2026'
 sections:
-  loesung: >-
-    The Voliro T drone flies close to pipelines, boiler walls, washers, silos or tanks and
-    measures the wall thickness with contact sensors – via ultrasound, high-temperature ultrasound
-    or EMAT. It presses stably against the surface with up to 30 N; the live A-scan is visible
-    during measurement, and the result is provided as a test report.
-  mehrwerte: >-
-    Measurement range 4–150 mm (EMAT 2–150 mm) at 0.06 mm resolution, high-temperature UT
-    from 0 to 260 °C, also during ongoing operation. According to the provider, up to 2 weeks
-    less downtime than with conventional methods, without scaffolding and with 1–2 people.
-  usp: >-
-    Contact measurement from the air instead of scaffolding, rope access or aerial lifts –
-    even where measurement is currently only performed during overhaul. Standard-compliant
-    ultrasonic testing according to EN 12668-1 and ISO 16831:2012.
-  zielgruppe: >-
-    Energy and utility companies, oil and gas, cement as well as testing service providers.
-    References: Shell, Petronas and Holcim as early adopters, Mistras, Acuren and Team Inc.
-    in commercial use; active in 17 countries with around 100 inspections per month.
-  geschaeftsmodell: >-
-    Drone platform with interchangeable measurement payloads for plant operators and testing
-    service providers; offer and prices on request.
-  prestige: >-
-    Spin-off from the Autonomous Systems Lab of ETH Zurich (research since 2016), founded
-    in 2019 with support from Wyss Zurich. CEO and co-founder Timo Müller, Chairman of the
-    Board Prof. Roland Siegwart; Fast Company: one of the 10 most innovative robotics companies
-    2023.
+  loesung: The Voliro T drone flies up to pipelines, boiler walls, scrubbers, silos or tanks and measures
+    wall thickness by contact – with ultrasound, high-temperature ultrasound or EMAT. ==Patented tilting
+    rotors== hold it steady against the surface with up to 30 N; the live A-scan is visible during measurement
+    and results arrive as an inspection report.
+  mehrwerte: Measuring range 4–150 mm (EMAT 2–150 mm) at 0.06 mm resolution, high-temperature UT from
+    0 to 260 °C, also during operation. According to the company up to 2 weeks less downtime, no scaffolding
+    and 1–2 people; ==1 flare stack or chimney in 1 hour, 10–12 power-line towers in 1 day; on wind turbines
+    5x faster and up to 50% cheaper.==
+  usp: 'Contact measurement from the air instead of scaffolding, rope access or lifts – including where
+    today measurements only happen during shutdowns. Standards-compliant ultrasonic testing to EN 12668-1
+    and ISO 16831:2012. ==Open platform: interchangeable sensor and tool payloads, one robot for several
+    inspection tasks.=='
+  zielgruppe: Energy and utilities, oil and gas, cement, wind power and inspection service providers.
+    ==Over 40 customers in 17 countries, including Chevron, Holcim and Acuren==; Shell and Petronas as
+    early adopters, Mistras and Team Inc. in commercial use; around 100 inspections per month.
+  geschaeftsmodell: Drone platform with interchangeable measurement payloads for plant operators and inspection
+    providers; quotes and prices on request. ==The new capital funds AI-assisted diagnostics, cloud connectivity
+    and more autonomy.==
+  prestige: 'Spin-off of the Autonomous Systems Lab at ETH Zurich, founded in 2019 with support from Wyss
+    Zurich; CEO and co-founder Timo Müller. ==Series A of USD 12M (Oct 2024, led by Cherry Ventures),
+    extended in June 2025 to USD 23M in total with noa Ventures and a UBS debt facility.== Fast Company:
+    one of the 10 most innovative robotics companies of 2023.'
 visuals:
   visual_solution:
     label: Visualisation of the Solution
@@ -51,19 +49,25 @@ visuals:
     image: assets/voliro/web02.png
 sources:
 - 'Website: https://voliro.com/'
-- >-
-  Power Plants: https://voliro.com/industry/improve-worker-safety-operational-efficiency-and-data-quality-in-your-power-plant/
+- 'Power Plants: https://voliro.com/industry/improve-worker-safety-operational-efficiency-and-data-quality-in-your-power-plant/'
 - 'Unternehmen: https://voliro.com/company/'
+- 'NEW – Unternehmen (CEO Timo Müller): https://voliro.com/company/'
+- 'NEW – Startseite (17 Länder, 100 Inspektionen/Monat, Fallstudien 1 Schornstein in 1 h, 10–12 Strommasten
+  an 1 Tag): https://voliro.com/'
+- 'NEW – tech.eu, 04.10.2024 (Series A 12 Mio. USD): https://tech.eu/2024/10/04/voliros-12m-capital-boost-for-advanced-industrial-inspection-drones/'
+- 'NEW – tech.eu, 16.06.2025 (Erweiterung auf 23 Mio. USD, noa Ventures, UBS, patentierte Kipprotoren,
+  Nutzlasten): https://tech.eu/2025/06/16/voliro-secures-23m-to-modernize-infrastructure-with-aerial-robotics/'
+- 'NEW – Venture Kick, 17.06.2025: https://www.venturekick.ch/Voliro-secures-USD-23M-Series-A-extension-to-advance-aerial-infrastructure-inspection'
+- 'NEW – Vestbee (über 40 Kunden in 17 Ländern, u. a. Chevron, Holcim, Acuren): https://www.vestbee.com/insights/articles/voliro-secures-23-m'
+- 'NEW – DroneDJ, 17.06.2025 (Wind: 5-mal schneller, bis 50 % geringere Kosten): https://dronedj.com/2025/06/17/voliro-drone-inspection-series-a/'
 review:
   status: draft
   open_questions:
-  - >-
-    Translated automatically from the Deutsch version (voliro.de.yaml) — read it through before
-    use.
-  - >-
-    Wärmetauscherrohre im Rauchgas (Innenraum des Kessels) sind nicht ausdrücklich genannt
-    — nur „Boiler Walls“; Zugang im Feuerraum klären.
-  - >-
-    Keine Messung über Live-Betriebsdaten, sondern wiederkehrende Messungen — als Datenquelle
-    für ein Monitoring einordnen.
+  - Translated automatically from the Deutsch version (voliro.de.yaml) — read it through before use.
+  - Wärmetauscherrohre im Rauchgas (Innenraum des Kessels) sind nicht ausdrücklich genannt — nur „Boiler
+    Walls“; Zugang im Feuerraum klären.
+  - Keine Messung über Live-Betriebsdaten, sondern wiederkehrende Messungen — als Datenquelle für ein
+    Monitoring einordnen.
   - Teamgröße und Finanzierung nicht gefunden.
+  - Lime-marked facts were newly researched on 2 Dec 2026; wind and case-study figures are the company's
+    own.

@@ -35,7 +35,7 @@ from pptx.util import Inches, Pt
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brand  # noqa: E402
 import i18n  # noqa: E402
-from render import note_text, validate  # noqa: E402  — single source of truth
+from render import note_text, split_marks, strip_marks, validate  # noqa: E402  — single source of truth
 
 # Geometry comes from brand.py in CSS pixels (the HTML page is 1280 x 720);
 # a 13.333 x 7.5 in slide is exactly that at 96 px/in, so px / 96 = inches and
@@ -260,12 +260,13 @@ def build_slide(prs: Presentation, data: dict, base_dir: Path, tmp_dir: Path, dr
     # fixed frame. The size is measured (brand.fit_sections) with extra safety
     # for machines that substitute another font for Work Sans.
     sections = data.get("sections") or {}
-    items = [(heading, " ".join(str(sections.get(key) or "").split())) for key, heading in i18n.sections(lang)]
+    marked = [(heading, " ".join(str(sections.get(key) or "").split())) for key, heading in i18n.sections(lang)]
+    items = [(h, strip_marks(t)) for h, t in marked]
     top = B.sections_top(name, metaline, bool(website))
     px = B.fit_sections(items, top=top, safety=0.92)
     tb, tf = _txbox(slide, B.CARD_X + B.CARD_PAD, B.CARD_Y + top, B.SECTIONS_W, B.sections_avail(top))
     tf.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
-    for i, (heading, text) in enumerate(items):
+    for i, (heading, text) in enumerate(marked):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.line_spacing = 1.12
         if i:
@@ -273,7 +274,21 @@ def build_slide(prs: Presentation, data: dict, base_dir: Path, tmp_dir: Path, dr
         _run(p, heading, px=px * B.HEADING_SCALE, bold=True, underline=True)
         pb = tf.add_paragraph()
         pb.line_spacing = 1.12
-        _run(pb, text, px=px)
+        for piece, on in split_marks(text):
+            r = _run(pb, piece, px=px)
+            if on:      # a NEW fact: lime GT Hub highlight, as on the HTML page
+                from pptx.oxml.ns import qn
+                from lxml import etree
+                rpr = r.font._rPr
+                hl = etree.Element(qn("a:highlight"))
+                etree.SubElement(hl, qn("a:srgbClr")).set("val", "D7F159")
+                # Schema order: highlight comes after the fill, before latin/ea/cs.
+                later = [c for c in rpr if c.tag in {qn(t) for t in ("a:uLnTx", "a:uLn", "a:uFillTx",
+                         "a:uFill", "a:latin", "a:ea", "a:cs", "a:sym", "a:hlinkClick")}]
+                if later:
+                    later[0].addprevious(hl)
+                else:
+                    rpr.append(hl)
 
     # ── the two boxes ─────────────────────────────────────────────────────────
     visuals = data.get("visuals") or {}

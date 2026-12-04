@@ -1,0 +1,221 @@
+# GT Hub One-Pager (Deutsch) — DRAFT, generated from excav.record.json.
+# Written by templates/one_pager/generate.py. Nothing here is checked yet:
+# every item under review.open_questions needs a person.
+# Its twin in the other language: excav.en.yaml
+# Format and rules: templates/one_pager/FORMAT.md
+
+lang: de
+meta:
+  page_label: Matchmaking-Startups
+claim: Mobiles 3D-GNSS-Assistenzsystem für Baumaschinen
+name: excav
+website: https://excav.de
+location: Erlangen
+founded: '2023'
+team_size: k. A.
+logo: assets/excav/logo_dark.png
+sections:
+  loesung: >-
+    excav PILOT ist ein mobiles 3D-GNSS-Assistenzsystem für Erdarbeiten im Tiefbau. Ein einziger
+    GNSS-Sensor sitzt per Magnet am Löffel, ein LED-Anzeigekreuz zeigt Höhen- und Neigungsabweichung
+    im Sichtfeld, die 3D-App auf dem Tablet liest PDF-Baupläne und Geländemodelle (LandXML,
+    DXF) ein. Mit RTK-Korrekturdaten wird zentimetergenau gearbeitet.
+  mehrwerte: >-
+    Relative Genauigkeit von ±15 mm unter realen Bedingungen. Einrichtung und Kalibrierung
+    des Löffels in 5 Minuten, ohne Verkabelung oder Verschraubung; das ganze System passt
+    in 1 Koffer und wechselt in Minuten zwischen Maschinen. Laut Anbieter amortisiert sich
+    die Investition schnell durch Zeit- und Personalersparnis.
+  usp: >-
+    Laut Anbieter das erste 3D-GNSS-Assistenzsystem, das ohne Vorrüstung zwischen Baumaschinen
+    wechselt, weil nur ein Sensor nötig ist. Fest verbaute Maschinensteuerungen gelten je
+    Maschine; excav nutzt ein System für Bagger, Radlader, Raupe, Kompaktlader, Grader und
+    als Roverstab zur Vermessung.
+  zielgruppe: >-
+    Tief-, Straßen- und Garten- und Landschaftsbau mit gemischtem Maschinenpark, auch kleinere
+    Betriebe ohne Vermessungserfahrung (intuitive App). Vertrieb in Nord-, Ost-, West- und
+    Süddeutschland, Support für Deutschland, Österreich und die Schweiz; Messen GaLaBau 2024
+    und 2026, INTERGEO und OstBau 2026.
+  geschaeftsmodell: >-
+    Verkauf als Gesamtsystem für 16.750 EUR pro System (exkl. MwSt.) mit Sensor, LED-Anzeige,
+    Tablet mit 3D-App, Roverstab und Koffer; neu mit zweitem Sensor für den Stiel. Kostenloser
+    Testtag auf einer Baustelle nach Wahl.
+  prestige: >-
+    excav GmbH, gegründet 2023 in Erlangen (Amtsgericht Fürth, HRB 20683), Zweigstelle in
+    Baiersdorf. Gründerteam: Geschäftsführer Emanuel Sizmann (Hardware, Strategie) und Florian
+    Heiß (Finanzen, Strategie) sowie Entwicklungsleiter Tobias Sizmann; eigener Vertrieb und
+    Kundensupport.
+visuals:
+  visual_solution:
+    label: Visualisierung der Lösung
+    image: assets/excav/web05.jpg
+  visual_how_it_works:
+    label: So funktioniert die Lösung
+    image: assets/excav/web04.jpg
+sources:
+- 'Website: https://excav.de'
+- 'Produkte (Komponenten, Preis 16.750 EUR exkl. MwSt.): https://excav.de/produkte/'
+- >-
+  Impressum (excav GmbH, Erlangen, HRB 20683 Fürth; GF Emanuel Sizmann, Florian Heiß; Zweigstelle
+  Baiersdorf): https://excav.de/impressum/
+- 'Team: https://excav.de/team-de/'
+- >-
+  Aktuelles (GaLaBau 2024 und 2026, INTERGEO 2026, OstBau 2026): https://excav.de/aktuelles/
+- >-
+  LinkedIn (gegründet 2023, 7 Mitarbeitende): https://linkedin.com/company/excav-gmbh
+facts:
+  team_size:
+    value: null
+    reason: conflict
+    conflict: true
+    alternatives:
+    - value: '7'
+      kind: linkedin
+      url: https://linkedin.com/company/excav-gmbh
+    - value: 1–10
+      kind: linkedin
+      url: https://linkedin.com/company/excav-gmbh
+    - value: '3'
+      kind: linkedin
+      url: https://linkedin.com/company/excav-gmbh
+  founded:
+    value: '2023'
+    reason: single
+    conflict: false
+    source:
+      kind: linkedin
+      url: https://linkedin.com/company/excav-gmbh
+      snippet: >-
+        s in the field of construction. Excav employs 7 people (+42.9% YoY, +3 people), founded
+        in 2023. Headquartered in Erlangen, Bayern, Germany, with presence in United States.
+        ##
+  location:
+    value: Erlangen
+    reason: manual
+    conflict: false
+    alternatives:
+    - value: Erlangen
+      kind: own_imprint
+      url: https://excav.de/impressum/
+    - value: Erlangen
+      kind: own_imprint
+      url: https://excav.de/en/imprint/
+    - value: Erlangen
+      kind: linkedin
+      url: https://linkedin.com/company/excav-gmbh
+    - value: Baiersdorf
+      kind: own_imprint
+      url: https://excav.de/impressum/
+    - value: Baiersdorf
+      kind: own_imprint
+      url: https://excav.de/en/imprint/
+    source:
+      kind: manual
+      url: manual:your-input
+      snippet: Erlangen
+fact_candidates:
+  team_size:
+  - value: '7'
+    raw: 7 people
+    kind: linkedin
+    url: https://linkedin.com/company/excav-gmbh
+    snippet: >-
+      on machinery for precise earthworks in the field of construction. Excav employs 7 people
+      (+42.9% YoY, +3 people), founded in 2023. Headquartered in Erlangen, Bayern, Ge
+    low: 7.0
+    high: 7.0
+  - value: '3'
+    raw: 3 people
+    kind: linkedin
+    url: https://linkedin.com/company/excav-gmbh
+    snippet: >-
+      e earthworks in the field of construction. Excav employs 7 people (+42.9% YoY, +3 people),
+      founded in 2023. Headquartered in Erlangen, Bayern, Germany, with presence in
+    low: 3.0
+    high: 3.0
+  - value: 1–10
+    raw: 1-10 employees
+    kind: linkedin
+    url: https://linkedin.com/company/excav-gmbh
+    snippet: >-
+      ne: +49 9131 9878 400, +49913198784 ## Workforce - Employees: 7 - Company Size: 1-10
+      employees - Yearly Growth: +42.9% - Key Executives: - Emanuel Sizmann: CEO - Florian
+      Heiß
+    low: 1.0
+    high: 10.0
+  founded:
+  - value: '2023'
+    raw: founded in 2023
+    kind: linkedin
+    url: https://linkedin.com/company/excav-gmbh
+    snippet: >-
+      s in the field of construction. Excav employs 7 people (+42.9% YoY, +3 people), founded
+      in 2023. Headquartered in Erlangen, Bayern, Germany, with presence in United States.
+      ##
+    low: 2023.0
+    high: 2023.0
+  location:
+  - value: Erlangen
+    raw: 91052 Erlangen
+    kind: own_imprint
+    url: https://excav.de/impressum/
+    snippet: >-
+      licher für diese Internet-Domain ist die excav GmbH, Christian-Ernst-Straße 32, 91052
+      Erlangen, Deutschland Telefon: +49 9131 9878 400 E-Mail: kontakt@excav.de Öffnungszeiten
+  - value: Baiersdorf
+    raw: 91083 Baiersdorf
+    kind: own_imprint
+    url: https://excav.de/impressum/
+    snippet: >-
+      rer: Emanuel Sizmann, Florian Heiß Unselbstständige Zweigstelle: Pfarrgasse 10, 91083
+      Baiersdorf Inhaltliche Verantwortung nach § 55 Abs. 2 RStV: excav GmbH, Christian-Ernst-St
+  - value: Erlangen
+    raw: 91052 Erlangen
+    kind: own_imprint
+    url: https://excav.de/en/imprint/
+    snippet: >-
+      nd controller of this internet domain is excav GmbH, Christian-Ernst-Straße 32, 91052
+      Erlangen, Germany Phone: +49 9131 9878 400 Email: kontakt@excav.de Opening hours: Monday
+  - value: Baiersdorf
+    raw: 91083 Baiersdorf
+    kind: own_imprint
+    url: https://excav.de/en/imprint/
+    snippet: >-
+      aging Directors: Emanuel Sizmann, Florian Heiß Dependent branch: Pfarrgasse 10, 91083
+      Baiersdorf Responsible for content according to Section 55 (2) RStV: excav GmbH, Christian
+  - value: Erlangen
+    raw: 'Headquarters: Erlangen'
+    kind: linkedin
+    url: https://linkedin.com/company/excav-gmbh
+    snippet: >-
+      ls - Industry: Computers and Electronics Manufacturing - Type: Public company - Headquarters:
+      Erlangen, Germany - Founded Year: 2023 - Homepage: excav.de - Aliases: excav, excav
+      GmbH
+research:
+  covered:
+  - product
+  - figures
+  - competition
+  - traction
+  - business_model
+  - background
+  - founded
+  - location
+  - team
+  missing: []
+  website_found_via: your input
+  searches:
+    paid: 2
+    cached: 0
+    free: 2
+review:
+  status: draft
+  open_questions:
+  - 'Teamgröße: LinkedIn nennt 3, 7 und 1–10 — offen gelassen.'
+  - Gründungsjahr 2023 nur von LinkedIn — bitte bestätigen.
+  - „Erstes System dieser Art“ ist eine Angabe des Anbieters.
+  - Keine Finanzierungsrunde und keine namentlichen Kunden gefunden.
+manual:
+  location: Erlangen
+source_record:
+  id: 0d4547ff-67c4-5133-9657-c9e689214dda
+  name: excav

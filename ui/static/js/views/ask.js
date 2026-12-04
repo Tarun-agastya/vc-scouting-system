@@ -146,39 +146,65 @@ function rulesRow(c, editable, leftOut) {
 
 const host = (u) => (u || "").replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "");
 
+const money = (usd) => usd >= 1e6 ? `$${(usd / 1e6).toLocaleString(locale, { maximumFractionDigits: 1 })}M`
+  : usd >= 1e3 ? `$${Math.round(usd / 1e3).toLocaleString(locale)}k` : `$${n(usd)}`;
+
+/** What we know, so a person can judge the startup without leaving the page. */
+function factsRow(c) {
+  const facts = [
+    place(c),
+    c.founded_year ? `Founded ${c.founded_year}` : "",
+    c.employee_count ? `Team ${c.employee_count}` : "",
+    c.funding_stage ? c.funding_stage : "",
+    c.total_funding_usd ? `${money(c.total_funding_usd)} raised` : "",
+    c.industry && c.industry !== "Other / Uncategorized" ? c.industry : "",
+    c.business_model || "",
+  ].filter(Boolean);
+  return facts.length ? `<div class="ask__facts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}</div>` : "";
+}
+
+function onePagerAct(c) {
+  if (!c.startup_id) return "";
+  const op = c.one_pager || {};
+  if (op.status === "ready") {
+    return `<a class="btn btn--ghost btn--xs" href="${esc(api.onePagerPreviewUrl(op.slug))}" target="_blank" rel="noopener">One-pager ↗</a>`;
+  }
+  if (op.status === "making") return `<span class="chip chip--xs"><span class="spinner spinner--xs"></span> One-pager being made…</span>`;
+  return `<button class="btn btn--ghost btn--xs" data-onepager="${c.startup_id}" data-name="${esc(c.name)}"
+            title="Researches the startup and drafts a GT Hub one-pager — about 2–3 minutes">Create one-pager</button>`;
+}
+
 function candCard(c) {
   const f = FIT[c.fit] || FIT.weak;
-  const why = c.quote
-    ? `<span class="dim">Why:</span> <span class="ask__quote">“${esc(c.quote)}”</span>`
-    : `<span class="dim">Why:</span> ${esc(c.reason)}`;
   const name = c.startup_id
     ? `<a class="ask__cand-name" href="#/browse?q=${encodeURIComponent(c.name)}">${esc(c.name)}</a>`
     : `<span class="ask__cand-name">${esc(c.name)}</span>`;
   const worked = c.stage && c.stage !== "found";
+  const what = c.short_description || "";
   return `
     <div class="ask__cand">
       <div class="row" style="gap:8px;align-items:flex-start">
-        <div style="flex:1;min-width:0">
-          ${name}
-          <span class="dim" style="font-size:12px">${esc(place(c))}${c.founded_year ? ` · ${c.founded_year}` : ""}</span>
-        </div>
+        <div style="flex:1;min-width:0">${name}</div>
         <span class="fit ${f.cls}">${f.label}</span>
       </div>
+      ${factsRow(c)}
       ${c.origin === "web" || c.is_new ? `
         <div class="row wrap" style="gap:4px">
           ${c.is_new ? `<span class="chip chip--brand chip--xs">New since the last search</span>` : ""}
           ${c.origin === "web" ? `<span class="chip chip--xs">Found on the web</span>` : ""}
           ${c.origin === "web" && c.startup_id ? `<span class="chip chip--xs">Already in HubDrive</span>` : ""}
         </div>` : ""}
-      ${c.usp_line ? `<div class="ask__usp">${esc(c.usp_line)}</div>` : ""}
-      <div class="ask__why">${why}</div>
-      ${c.quote && c.reason ? `<div class="ask__why dim">${esc(c.reason)}</div>` : ""}
+      ${what ? `<div class="ask__what" title="${esc(what)}">${esc(what.length > 220 ? `${what.slice(0, 217)}…` : what)}</div>` : ""}
+      ${c.usp_line ? `<div class="ask__usp"><span class="dim">Special:</span> ${esc(c.usp_line)}</div>` : ""}
+      <div class="ask__why ask__why--${esc(c.fit || "weak")}"><strong>Why ${esc(f.label.toLowerCase())}:</strong> ${esc(c.reason || "—")}</div>
+      ${c.quote ? `<div class="ask__why dim">From our data: <span class="ask__quote">“${esc(c.quote)}”</span></div>` : ""}
       ${c.website ? `<a class="ask__site" href="${esc(c.website)}" target="_blank" rel="noopener">${esc(c.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</a>` : ""}
       ${c.source_url ? `<a class="ask__site" href="${esc(c.source_url)}" target="_blank" rel="noopener">Read on ${esc(host(c.source_url))} ↗</a>` : ""}
       <div class="row wrap ask__acts" style="gap:6px">
         <button class="btn btn--ghost btn--xs" data-pin="${c.id}" aria-pressed="${c.pinned}" title="Top 3">${c.pinned ? "★ Top 3" : "☆ Top 3"}</button>
         ${worked ? `<span class="chip chip--xs">${esc(STAGE[c.stage] || c.stage)}</span>`
                  : `<button class="btn btn--ghost btn--xs" data-shortlist="${c.id}">+ Shortlist</button>`}
+        ${onePagerAct(c)}
         ${!c.startup_id ? `<button class="btn btn--ghost btn--xs" data-add="${c.id}" title="Adds it through HubDrive's usual checks">Add to HubDrive</button>` : ""}
       </div>
     </div>`;
@@ -279,6 +305,15 @@ function areaColumn(area, i, d, st) {
     </section>`;
 }
 
+/** ★ Top 3 startups in HubDrive that have no one-pager yet (at most 5 — one batch). */
+function topWithoutPage(d) {
+  const seen = new Set();
+  return d.results.flatMap((a) => a.candidates)
+    .filter((c) => c.pinned && c.startup_id && (c.one_pager?.status || "none") === "none")
+    .filter((c) => !seen.has(c.startup_id) && seen.add(c.startup_id))
+    .slice(0, 5);
+}
+
 function listText(d) {
   // The colleague's format: "Name / website | what makes it special".
   const out = [];
@@ -309,7 +344,8 @@ async function mountOne(el, id, tab = "results") {
   const busyAny = () => d && (d.status === "searching"
     || (d.status === "new" && d.job && ["queued", "running"].includes(d.job.status))
     || Object.values(d.web || {}).some((w) => w.job && ["queued", "running"].includes(w.job.status))
-    || (d.contact_job && ["queued", "running"].includes(d.contact_job.status)));
+    || (d.contact_job && ["queued", "running"].includes(d.contact_job.status))
+    || d.results.some((a) => a.candidates.some((c) => c.one_pager?.status === "making")));
 
   async function load() {
     d = await api.useCase(id);
@@ -346,6 +382,7 @@ async function mountOne(el, id, tab = "results") {
     const leftText = Object.entries(left).filter(([, v]) => v).map(([k, v]) => `${n(v)} ${LEFT_OUT[k] || k}`).join(", ");
     const hasResults = d.results.some((a) => a.candidates.length);
     const onBoard = boardItems(d).length;
+    const topNoPage = topWithoutPage(d);
     if (!hasResults && tab !== "results") tab = "results";
 
     el.innerHTML = `
@@ -358,6 +395,8 @@ async function mountOne(el, id, tab = "results") {
               ${d.searched_at ? ` · searched ${ago(d.searched_at)}` : ""}</div>
           </div>
           ${hasResults ? `<button class="btn btn--sm" id="ask-copy">Copy list</button>` : ""}
+          ${topNoPage.length ? `<button class="btn btn--sm" id="ask-top-pages"
+              title="Drafts a GT Hub one-pager for each ★ Top 3 startup that has none yet">Create one-pagers for Top 3 (${topNoPage.length})</button>` : ""}
           <button class="btn btn--danger btn--sm" id="ask-delete">Delete</button>
         </div>
         ${hasResults ? `
@@ -409,7 +448,7 @@ async function mountOne(el, id, tab = "results") {
           <div class="ask__cols">${d.results.map((a, i) => areaColumn(a, i, d, st)).join("")}</div>
           <div class="card ask__foot">
             <span class="ask__label">Every “Why”</span>
-            quotes what HubDrive has stored about the startup. If it can't back a match up, it isn't marked strong.
+            says in one line how the startup's product meets this need, or what is missing, judged from what HubDrive has stored. If the stored text can't back a match up, it isn't marked strong.
             ${leftText ? `<div class="dim" style="margin-top:6px">Left out by the rules: ${esc(leftText)}.</div>` : ""}
           </div>` : ""}
 
@@ -449,6 +488,21 @@ async function mountOne(el, id, tab = "results") {
     };
     el.querySelectorAll("[data-pin]").forEach((b) => b.addEventListener("click", () =>
       act(() => api.editCandidate(id, b.dataset.pin, { pinned: b.getAttribute("aria-pressed") !== "true" }))));
+    const makePages = async (ids, names, btn) => {
+      if (btn) btn.disabled = true;
+      try {
+        await api.createOnePagersFromDb({ startup_ids: ids, draft_lang: "de", paid_search: false });
+        toast(ids.length === 1 ? `Creating the one-pager for ${names[0]} — about 2–3 minutes`
+                               : `Creating ${ids.length} one-pagers — about 2–3 minutes each`);
+        d = await api.useCase(id); render();
+      } catch (err) { toast(err.message, "error"); if (btn) btn.disabled = false; }
+    };
+    el.querySelectorAll("[data-onepager]").forEach((b) => b.addEventListener("click", () =>
+      makePages([b.dataset.onepager], [b.dataset.name], b)));
+    el.querySelector("#ask-top-pages")?.addEventListener("click", (e) => {
+      const top = topWithoutPage(d);
+      makePages(top.map((c) => c.startup_id), top.map((c) => c.name), e.currentTarget);
+    });
     el.querySelectorAll("[data-shortlist]").forEach((b) => b.addEventListener("click", () =>
       act(() => api.editCandidate(id, b.dataset.shortlist, { stage: "shortlisted" }), "Shortlisted — see the Board")));
     el.querySelectorAll(".ask__cols [data-add]").forEach((b) => b.addEventListener("click", () => {

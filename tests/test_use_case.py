@@ -61,6 +61,19 @@ def test_the_breakdown_keeps_only_known_labels_and_defaults_to_dach():
     assert bd["private_terms"] == ["DACHSER", "Tarun"]
 
 
+def test_the_catch_all_label_is_never_a_search_label():
+    # 1 Dec 2026: the model answered a data-privacy request with "Other /
+    # Uncategorized"; every unclassified record got the tag boost and the top 20
+    # were space and hospitality firms, while anymize and caralegal sank.
+    raw = {"areas": [{"title": "Data privacy", "summary": "Startups that anonymise personal data.",
+                      "keywords": ["anonymization"], "exclude_keywords": [],
+                      "industries": ["Other / Uncategorized", "Cybersecurity"],
+                      "tech_clusters": ["Other / Uncategorized"]}]}
+    a = use_case.validate(raw)["areas"][0]
+    assert a["industries"] == ["Cybersecurity"]
+    assert a["tech_clusters"] == []
+
+
 # ── The region rule ──────────────────────────────────────────────────────────
 
 def test_dach_only_leaves_out_other_countries_and_unknown_ones():
@@ -245,3 +258,36 @@ def test_the_page_never_shows_the_private_names(client, db):
     got = client.get(f"/usecases/{uc.id}").json()
     assert got["breakdown"]["private_terms"] == 1
     assert "DACHSER" not in str(got["breakdown"])
+
+
+# ── 2 Dec 2026: enough to judge a startup on the page, and its one-pager ─────
+
+def test_a_one_pager_is_found_by_record_name_or_website():
+    from api.routes.usecases import _domain, _one_pager_for
+
+    pages = {"id": {"rec-1": "kiprotect"}, "name": {"anymize": "anymize"},
+             "domain": {"voliro.com": "voliro"}, "making": {"rec-9"}}
+    assert _domain("https://www.Voliro.com/company/") == "voliro.com"
+    assert _one_pager_for(pages, "rec-1", "Other name", None) == {"status": "ready", "slug": "kiprotect"}
+    assert _one_pager_for(pages, "x", "Voliro AG", "voliro.com")["slug"] == "voliro"
+    assert _one_pager_for(pages, "x", "anymize", "")["slug"] == "anymize"
+    assert _one_pager_for(pages, "rec-9", "anymize", "")["status"] == "making"
+    assert _one_pager_for(pages, "x", "Unknown GmbH", "unknown.de") == {"status": "none", "slug": None}
+
+
+def test_the_judge_sees_team_and_funding_and_must_say_why_for_this_need():
+    from reasoning.prompts import USE_CASE_FIT_PROMPT
+
+    text = use_case._judge_text({"city": "Kiel", "country": "Germany", "founded_year": 2025,
+                                 "employee_count": "11-50", "funding_stage": "Seed",
+                                 "short_description": "Anonymises personal data before AI use."})
+    assert "team 11-50" in text and "Seed" in text and "founded 2025" in text
+    assert "WHY" in USE_CASE_FIT_PROMPT and "generic sentence" in USE_CASE_FIT_PROMPT
+
+
+def test_the_why_line_does_not_repeat_the_fit():
+    c = {"short_description": "Anonymises personal data before it reaches AI models."}
+    j = {"fit": "strong", "quote": "Anonymises personal data before it reaches AI models",
+         "reason": "Strong: removes personal data before AI — exactly what the need asks.",
+         "usp_line": "x", "usp_line_de": "x"}
+    assert use_case.apply_judgement(c, j)["reason"] == "removes personal data before AI — exactly what the need asks."

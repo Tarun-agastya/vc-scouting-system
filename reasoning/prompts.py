@@ -765,7 +765,13 @@ For each startup also give:
 - quote: the words from ITS stored text that decided your judgement, copied
   exactly (a few words up to one sentence). Never write words that are not
   in its text. "" if nothing in the text fits.
-- reason: one short English sentence on why it fits or not.
+- reason: ONE line (at most 30 English words) that tells the partner WHY and
+  HOW this startup is or is not a fit for THIS need. Name what its product
+  actually does and connect it to the need, e.g. "Strong: removes names and
+  IBANs from prompts before they reach ChatGPT — exactly the anonymisation of
+  client data this need asks for" or "Weak: builds GDPR consent banners for
+  websites; it does not anonymise data". Never a generic sentence such as
+  "directly provides tools for data privacy" that would fit any startup.
 - usp_line: what makes this startup special (its "secret ingredient"), in at
   most 15 English words, only from its stored text. "" for "no".
 - usp_line_de: the same line in German. "" for "no".
