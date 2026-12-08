@@ -171,15 +171,13 @@ def research_field_group(record, field: str, current, candidates: list, results:
         results=_format_results(results),
     )
 
+    from reasoning.pseudonymize import record_people
+
     try:
-        response = qwen_client._client().chat(
-            model=model,
-            messages=[{"role": "system", "content": _SYSTEM},
-                      {"role": "user", "content": prompt}],
-            format=_schema(uniq), think=False,
-            options={"temperature": 0, "num_predict": 400},
-        )
-        data = json.loads(response["message"]["content"])
+        data, model = qwen_client.routed_json(
+            "research_review", _SYSTEM, prompt, _schema(uniq), num_predict=400, model=model,
+            ref=f"field {field}", known_names=record_people(record),
+            keep=[getattr(record, "name", None) or ""])
     except Exception as exc:
         logger.warning(f"[Researcher] call failed: {type(exc).__name__}: {exc}")
         return None
@@ -261,6 +259,7 @@ async def research_pending(limit: int = 40, *, apply: bool = False,
     from processing.field_adjudicator import group_may_auto_apply
     from processing.review_actions import record_rejection, settle_field_keep
     from processing.scout_controller import scout_controller
+    from processing.gpu_lock import gpu_for
     from ingestion.web_search import search as web_search
 
     stats = defaultdict(int)
@@ -307,7 +306,7 @@ async def research_pending(limit: int = 40, *, apply: bool = False,
             searches_used += 1
             stats["searches_used"] = searches_used
 
-            async with scout_controller.gpu_mutex:
+            async with gpu_for("research_review"):
                 res = await loop.run_in_executor(
                     None, research_field_group, master, field, current, candidates, results)
 

@@ -1018,6 +1018,7 @@ class CloudLLMCall(Base):
     ok = Column(Boolean)
     ms = Column(Integer)
     error = Column(String(80), nullable=True)
+    names_masked = Column(Integer, default=0)     # people's names swapped for [PERSON_n] before sending
     at = Column(DateTime, default=datetime.utcnow, index=True)
 
 

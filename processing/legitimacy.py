@@ -460,6 +460,7 @@ async def check_held(limit: int = 40) -> dict:
     from database.connection import SessionLocal
     from database.models import DuplicateReview
     from processing.scout_controller import scout_controller
+    from processing.gpu_lock import gpu_for
 
     db = SessionLocal()
     counts = {"accepted": 0, "rejected": 0, "asks_owner": 0, "gone": 0, "failed": 0}
@@ -470,7 +471,7 @@ async def check_held(limit: int = 40) -> dict:
         loop = asyncio.get_event_loop()
         for review in held:
             try:
-                async with scout_controller.gpu_mutex:
+                async with gpu_for("judge_entity"):
                     outcome = await loop.run_in_executor(None, check_one, db, review)
                 counts[outcome] += 1
             except Exception as exc:

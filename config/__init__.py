@@ -150,6 +150,13 @@ class Settings(BaseSettings):
     cloud_llm_tasks: str = ""            # e.g. "judge_fit,judge_entity" — after each wins its benchmark
     cloud_llm_auth: str = "bearer"       # "bearer" | "api-key" (Azure)
     cloud_llm_timeout: float = 60.0
+    # C3 (Dec 2026): speed and cost. Cloud calls skip the GPU lock and run
+    # side by side; a cap stops spending (the local model takes over, a sweep
+    # never stops); after a failure the cloud rests a few minutes.
+    cloud_llm_concurrency: int = 4
+    cloud_llm_daily_calls: int = 3000
+    cloud_llm_monthly_chars: int = 60_000_000
+    cloud_llm_cooldown_s: int = 300
 
     # SearXNG (11 Aug 2026) — self-hosted, free web-search fallback used
     # BETWEEN Tavily and the DuckDuckGo scrape. Runs as the `searxng` service

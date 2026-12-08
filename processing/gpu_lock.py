@@ -180,3 +180,26 @@ class GpuLock:
 
 
 gpu_lock = GpuLock()
+
+
+class _NoLock:
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+
+def gpu_for(*tasks: str):
+    """The lock a model step needs: none when every model task the step makes
+    goes to the cloud (reasoning/cloud_llm.routed_all — switched on, not
+    resting, not over budget), else the shared GPU lock as always (C3, Dec
+    2026). Decided when the step starts; a cloud call that then fails falls
+    back to the local model inside QwenClient, one at a time, and puts the
+    cloud to rest so the next step takes the lock again.
+
+        async with gpu_for("judge_fit"):
+            ...
+    """
+    from reasoning import cloud_llm
+    return _NoLock() if cloud_llm.routed_all(*tasks) else gpu_lock

@@ -291,11 +291,15 @@ def _event(db, uc_id, kind: str, detail: Optional[dict] = None, candidate_id=Non
                           detail=detail or {}, by=actor.who_or_automatic()))
 
 
-async def _gpu(fn, *args):
+async def _gpu(fn, *args, tasks=()):
     """A model call under the shared GPU lock, off the event loop — taken per
-    call, so a sweep or a colleague's search can go in between."""
+    call, so a sweep or a colleague's search can go in between. `tasks`: the
+    model tasks fn makes; when all of them go to the cloud the GPU lock isn't
+    needed (processing/gpu_lock.gpu_for). No tasks named = always the lock."""
+    from processing.gpu_lock import gpu_for
     from processing.scout_controller import scout_controller
-    async with scout_controller.gpu_mutex:
+    lock = gpu_for(*tasks) if tasks else scout_controller.gpu_mutex
+    async with lock:
         return await asyncio.get_event_loop().run_in_executor(None, fn, *args)
 
 
@@ -337,6 +341,7 @@ async def analyse(use_case_id: str, progress: Callable[[dict], None] = lambda p:
     from config import settings
     from database.connection import SessionLocal
     from database.models import UseCase, UseCaseCandidate
+    from reasoning import cloud_llm
 
     db = SessionLocal()
     try:
@@ -352,23 +357,33 @@ async def analyse(use_case_id: str, progress: Callable[[dict], None] = lambda p:
         progress({"step": "judging", "judged": 0, "total": total, "pool": found["pool"],
                   "left_out": found["left_out"]})
 
+        async def judge_one(area, batch):
+            try:
+                return await _gpu(judge_batch, area, batch, tasks=("judge_fit",))
+            except Exception as exc:
+                logger.warning(f"[UseCase] judging failed for one batch: {type(exc).__name__}")
+                return [{"fit": "unjudged", "reason": "The model could not be reached for this one.",
+                         "quote": "", "grounded": False, "usp_line": "", "usp_line_de": ""}
+                        for _ in batch]
+
         judged, step = [], settings.usecase_judge_batch
         for ai, (area, cands) in enumerate(zip(bd["areas"], found["areas"])):
-            for k in range(0, len(cands), step):
+            batches = [cands[k:k + step] for k in range(0, len(cands), step)]
+            while batches:
                 if cancelled():
                     uc.status, uc.error = "understood", "Search stopped."
                     db.commit()
                     return {"cancelled": True}
-                batch = cands[k:k + step]
-                try:
-                    verdicts = await _gpu(judge_batch, area, batch)
-                except Exception as exc:
-                    logger.warning(f"[UseCase] judging failed for one batch: {type(exc).__name__}")
-                    verdicts = [{"fit": "unjudged", "reason": "The model could not be reached for this one.",
-                                 "quote": "", "grounded": False, "usp_line": "", "usp_line_de": ""}
-                                for _ in batch]
-                for c, v in zip(batch, verdicts):
-                    judged.append((ai, area, c, v))
+                # Several batches at once when the cloud judges (C3), one at a
+                # time on the local GPU — decided per wave, so a cloud that
+                # starts resting mid-search drops back to one at a time.
+                width = (max(1, settings.cloud_llm_concurrency)
+                         if cloud_llm.routed("judge_fit") else 1)
+                wave, batches = batches[:width], batches[width:]
+                results = await asyncio.gather(*(judge_one(area, b) for b in wave))
+                for batch, verdicts in zip(wave, results):
+                    for c, v in zip(batch, verdicts):
+                        judged.append((ai, area, c, v))
                 progress({"step": "judging", "judged": len(judged), "total": total, "area": area["title"],
                           "pool": found["pool"], "left_out": found["left_out"]})
 

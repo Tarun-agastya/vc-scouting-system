@@ -40,7 +40,6 @@ actually suffered.
 the identity fingerprint, so changing it changes what the record IS, and that
 is never a decision to take without a person.
 """
-import json
 import logging
 from typing import Optional
 
@@ -123,15 +122,13 @@ def adjudicate_field_change(record, field: str, old, new,
         new="(empty)" if new in (None, "", [], {}) else str(new)[:300],
     )
 
+    from reasoning.pseudonymize import record_people
+
     try:
-        response = qwen_client._client().chat(
-            model=model,
-            messages=[{"role": "system", "content": _SYSTEM},
-                      {"role": "user", "content": prompt}],
-            format=_SCHEMA, think=False,
-            options={"temperature": 0, "num_predict": 400},
-        )
-        data = json.loads(response["message"]["content"])
+        data, model = qwen_client.routed_json(
+            "adjudicate", _SYSTEM, prompt, _SCHEMA, num_predict=400, model=model,
+            ref=f"field {field}", known_names=record_people(record),
+            keep=[getattr(record, "name", None) or ""])
     except Exception as exc:
         logger.warning(f"[FieldAdj] call failed: {type(exc).__name__}: {exc}")
         return None
@@ -260,15 +257,13 @@ def adjudicate_field_group(record, field: str, current, candidates: list,
         options="\n".join(f"    - {c}" for c in uniq),
     )
 
+    from reasoning.pseudonymize import record_people
+
     try:
-        response = qwen_client._client().chat(
-            model=model,
-            messages=[{"role": "system", "content": _SYSTEM},
-                      {"role": "user", "content": prompt}],
-            format=_group_schema(uniq), think=False,
-            options={"temperature": 0, "num_predict": 400},
-        )
-        data = json.loads(response["message"]["content"])
+        data, model = qwen_client.routed_json(
+            "adjudicate", _SYSTEM, prompt, _group_schema(uniq), num_predict=400, model=model,
+            ref=f"field {field}", known_names=record_people(record),
+            keep=[getattr(record, "name", None) or ""])
     except Exception as exc:
         logger.warning(f"[FieldAdj] group call failed: {type(exc).__name__}: {exc}")
         return None

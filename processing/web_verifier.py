@@ -350,8 +350,10 @@ def _imprint_findings(record, results: list) -> list:
 def _verify_record(record, results: list) -> dict:
     """Synchronous — dispatched via run_in_executor by the caller."""
     from reasoning.qwen_client import qwen_client
+    from reasoning.pseudonymize import record_people
     prompt = _build_verification_prompt(record, results)
-    verdict = qwen_client.web_verify_record(prompt)
+    verdict = qwen_client.web_verify_record(prompt, known_names=record_people(record),
+                                            keep=[record.name or ""])
     if verdict.get("identity_match", True):
         have = {_normalize_field(f.get("field")) for f in verdict.get("findings") or []}
         extra = [f for f in _imprint_findings(record, results) if f["field"] not in have]

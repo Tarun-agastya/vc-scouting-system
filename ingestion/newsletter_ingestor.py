@@ -482,9 +482,15 @@ class NewsletterIngestor:
         staged   = 0
         failed   = 0
 
-        for chunk in relevant:
+        # Extraction side by side when it goes to the cloud (C3), one at a
+        # time otherwise; storing stays in order, one chunk after the other.
+        from reasoning import cloud_llm
+        extracted = cloud_llm.map_ordered(("extract_startups",), qwen_client.extract_startups, relevant)
+        for chunk, (ok, result) in zip(relevant, extracted):
             try:
-                startups = qwen_client.extract_startups(chunk)
+                if not ok:
+                    raise result
+                startups = result
                 for startup in startups:
                     if not startup.get("name"):
                         continue

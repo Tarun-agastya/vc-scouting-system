@@ -17,6 +17,11 @@ qdrant-client==1.9.1
 # ── Ollama / LLM ─────────────────────────────────────────────────────────────
 ollama==0.6.2
 
+# People's names are masked before text goes to the cloud model (reasoning/pseudonymize.py).
+# 3.7.x: thinc 8.2 keeps numpy<2. The model is a wheel from GitHub, not PyPI.
+spacy==3.7.5
+xx_ent_wiki_sm @ https://github.com/explosion/spacy-models/releases/download/xx_ent_wiki_sm-3.7.0/xx_ent_wiki_sm-3.7.0-py3-none-any.whl
+
 # ── Scraping & Ingestion ──────────────────────────────────────────────────────
 beautifulsoup4==4.12.3
 trafilatura==1.9.0

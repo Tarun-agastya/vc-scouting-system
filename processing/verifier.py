@@ -115,8 +115,10 @@ def _layer2_deep_recheck(record) -> dict:
     """Synchronous — dispatched via run_in_executor by the caller."""
     from reasoning.qwen_client import qwen_client
 
+    from reasoning.pseudonymize import record_people
+
     prompt = _build_recheck_prompt(record)
-    return qwen_client.recheck_record(prompt)
+    return qwen_client.recheck_record(prompt, known_names=record_people(record), keep=[record.name or ""])
 
 
 async def _recheck_one(db, record) -> str:

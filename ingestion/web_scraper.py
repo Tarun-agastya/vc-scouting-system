@@ -582,6 +582,12 @@ class WebScraper:
             max_pages = settings.crawl_max_pages
         t0 = time.time()
         num_workers = settings.max_qwen_workers
+        # C3 (Dec 2026): when extraction goes to the cloud there is no GPU to
+        # queue for, so several chunks are read at once. Local calls still go
+        # one at a time (QwenClient's semaphore), whatever this number is.
+        from reasoning import cloud_llm
+        if cloud_llm.routed("extract_startups"):
+            num_workers = max(num_workers, settings.cloud_llm_concurrency)
 
         page_queue    = asyncio.Queue(maxsize=settings.page_queue_size)
         chunk_queue   = asyncio.Queue(maxsize=settings.chunk_queue_size)

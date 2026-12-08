@@ -114,6 +114,7 @@ async def _resolve_field_updates(db, limit: int, apply: bool, stats: dict,
     from processing.field_adjudicator import adjudicate_field_group, group_may_auto_apply
     from processing.review_actions import record_rejection, settle_field_keep
     from processing.scout_controller import scout_controller
+    from processing.gpu_lock import gpu_for
 
     query = db.query(DuplicateReview).filter(
         DuplicateReview.status == "pending",
@@ -192,7 +193,7 @@ async def _resolve_field_updates(db, limit: int, apply: bool, stats: dict,
         current = getattr(master, field, None)  # the LIVE value — never change["old"]
         candidates = [c.get("new") for _r, c in items]
 
-        async with scout_controller.gpu_mutex:
+        async with gpu_for("adjudicate"):
             res = await loop.run_in_executor(
                 None, adjudicate_field_group, master, field, current, candidates)
 
@@ -346,6 +347,7 @@ async def _resolve_duplicates(db, limit: int, apply: bool, stats: dict,
     from processing.dedup_adjudicator import adjudicate_pair, may_auto_apply
     from processing.review_actions import record_rejection, settle_field_keep
     from processing.scout_controller import scout_controller
+    from processing.gpu_lock import gpu_for
 
     query = db.query(DuplicateReview).filter(
         DuplicateReview.status == "pending",
@@ -381,7 +383,7 @@ async def _resolve_duplicates(db, limit: int, apply: bool, stats: dict,
         if incoming is None:
             incoming = r.incoming_data or {}  # incoming was never inserted as its own row
 
-        async with scout_controller.gpu_mutex:
+        async with gpu_for("adjudicate"):
             res = await loop.run_in_executor(None, adjudicate_pair, master, incoming)
 
         if not res:

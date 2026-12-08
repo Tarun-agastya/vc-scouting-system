@@ -51,6 +51,7 @@ async def explain_pending_reviews(limit: int = 30) -> int:
     from database.models import DuplicateReview
     from reasoning.qwen_client import qwen_client
     from processing.scout_controller import scout_controller
+    from processing.gpu_lock import gpu_for
 
     db = SessionLocal()
     try:
@@ -71,8 +72,9 @@ async def explain_pending_reviews(limit: int = 30) -> int:
             prompt = _build_prompt(review)
             try:
                 # One at a time under the GPU mutex — never fights ingestion.
-                async with scout_controller.gpu_mutex:
-                    text = await loop.run_in_executor(None, qwen_client.generate, prompt)
+                async with gpu_for("explain_review"):
+                    text = await loop.run_in_executor(
+                        None, lambda: qwen_client.generate(prompt, task="explain_review", ref=str(review.id)))
                 review.llm_explanation = (text or "").strip()[:2000]
                 db.commit()
                 done += 1

@@ -85,8 +85,16 @@ class ExtractionPipeline:
             return []
 
         all_startups: List[dict] = []
-        for i, chunk in enumerate(relevant, 1):
-            extracted = self._extract_from_chunk(chunk, source_url, i, kept)
+        # Side by side when extraction goes to the cloud (C3); _extract_from_chunk
+        # never raises, so every result is ok. Order is kept.
+        from reasoning import cloud_llm
+        results = cloud_llm.map_ordered(
+            ("extract_startups",),
+            lambda pair: self._extract_from_chunk(pair[1], source_url, pair[0], kept),
+            list(enumerate(relevant, 1)))
+        for ok, extracted in results:
+            if not ok:
+                extracted = []
             # Attach published_date so the caller can pass it to upsert_startup
             if published_date:
                 for s in extracted:

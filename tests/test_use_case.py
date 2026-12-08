@@ -291,3 +291,46 @@ def test_the_why_line_does_not_repeat_the_fit():
          "reason": "Strong: removes personal data before AI — exactly what the need asks.",
          "usp_line": "x", "usp_line_de": "x"}
     assert use_case.apply_judgement(c, j)["reason"] == "removes personal data before AI — exactly what the need asks."
+
+
+def test_judging_runs_side_by_side_only_when_the_cloud_judges(db, monkeypatch):
+    """C3 (Dec 2026): with judge_fit in the cloud, several batches go at once
+    and skip the GPU lock; locally, one at a time as always. Order is kept."""
+    import threading
+    import time as _time
+    from config import settings
+    from reasoning import cloud_llm
+
+    cands = [{"id": None, "name": f"PYTEST Cand {i}", "short_description": None, "description": "Beton.",
+              "relevance_score": 0.5, "matched_signals": []} for i in range(8)]
+    monkeypatch.setattr(use_case, "search_db", lambda db, bd: {"areas": [cands], "pool": 8, "left_out": {}})
+    monkeypatch.setattr(settings, "usecase_judge_batch", 2)
+    monkeypatch.setattr(settings, "cloud_llm_concurrency", 4)
+    state = {"now": 0, "max": 0, "order": []}
+    guard = threading.Lock()
+
+    def judge(area, batch):
+        with guard:
+            state["now"] += 1
+            state["max"] = max(state["max"], state["now"])
+        _time.sleep(0.05)
+        with guard:
+            state["now"] -= 1
+            state["order"] += [c["name"] for c in batch]
+        return [{"fit": "partial", "reason": "r", "quote": "", "grounded": False, "usp_line": ""} for _ in batch]
+    monkeypatch.setattr(use_case, "judge_batch", judge)
+    merged = {}
+    monkeypatch.setattr(use_case, "merge_results", lambda db, uc, bd, judged: merged.update(
+        names=[c["name"] for _, _, c, _ in judged]))
+
+    uc = _use_case(db)
+    with actor.acting_as(MEMBER):
+        asyncio.run(use_case.analyse(str(uc.id)))
+    assert state["max"] == 1, "the local model judges one batch at a time"
+
+    state.update(max=0, order=[])
+    monkeypatch.setattr(cloud_llm, "routed", lambda task: task == "judge_fit")
+    with actor.acting_as(MEMBER):
+        asyncio.run(use_case.analyse(str(uc.id)))
+    assert state["max"] >= 2, "the cloud judges several batches at once"
+    assert merged["names"] == [c["name"] for c in cands], "results keep their order"

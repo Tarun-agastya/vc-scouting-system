@@ -458,23 +458,16 @@ def _verify_sync(prompt: str) -> dict:
     across 1,200 companies is high-volume work. It is also exactly what the
     deferred Phase T-5 recommended for the recheck path.
     """
-    import ollama
-    from config import settings
+    from reasoning.qwen_client import qwen_client
 
-    client = ollama.Client(host=settings.ollama_base_url, timeout=120)
-    resp = client.chat(
-        model=settings.ollama_extract_model,
-        messages=[
-            {"role": "system",
-             "content": "You verify public facts about established German companies. "
-                        "Answer only from the supplied search results. Never invent a value."},
-            {"role": "user", "content": prompt},
-        ],
-        format=_VERDICT_SCHEMA,
-        options={"temperature": 0, "num_predict": 800},
-    )
-    import json as _json
-    return _json.loads(resp["message"]["content"])
+    # The cloud model when "regional_enrich" is switched on, else the small
+    # local model on a 120 s client, exactly as before.
+    data, _model = qwen_client.routed_json(
+        "regional_enrich",
+        "You verify public facts about established German companies. "
+        "Answer only from the supplied search results. Never invent a value.",
+        prompt, _VERDICT_SCHEMA, num_predict=800, extract_model=True, ref="regional")
+    return data
 
 
 async def enrich_one(company) -> dict:
@@ -485,6 +478,7 @@ async def enrich_one(company) -> dict:
     """
     from ingestion.web_search import search
     from processing.scout_controller import scout_controller
+    from processing.gpu_lock import gpu_for
 
     loop = asyncio.get_event_loop()
     try:
@@ -498,7 +492,7 @@ async def enrich_one(company) -> dict:
         return {}
 
     prompt = build_prompt(company, results)
-    async with scout_controller.gpu_mutex:
+    async with gpu_for("regional_enrich"):
         try:
             verdict = await loop.run_in_executor(None, lambda: _verify_sync(prompt))
         except Exception as exc:

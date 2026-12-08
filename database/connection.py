@@ -77,6 +77,8 @@ _LATE_COLUMNS = [
     ("startups", "website_status", "VARCHAR(12)"),
     ("startups", "website_checked_at", "TIMESTAMP"),
     ("startups", "website_fail_streak", "INTEGER DEFAULT 0"),
+    # Cloud model C1 (Dec 2026): names masked per call.
+    ("cloud_llm_calls", "names_masked", "INTEGER DEFAULT 0"),
 ]
 
 

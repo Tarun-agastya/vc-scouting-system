@@ -84,7 +84,7 @@ async def plan(use_case_id: str, ai: int) -> dict:
             return {"skipped": "no such need"}
         area = bd["areas"][ai]
         queries = await _gpu(qwen_client.write_search_queries, area["title"], area["summary"],
-                             area["keywords"], bd["criteria"]["region"])
+                             area["keywords"], bd["criteria"]["region"], tasks=("write_search_queries",))
         entry = set_queries(uc, ai, queries, area_title=area["title"], planned_at=_now(),
                             planned_by=actor.who_or_automatic(), status="planned", error=None)
         _event(db, uc.id, "web_planned", {"area": area["title"], "queries": len(entry["queries"]),
@@ -218,7 +218,8 @@ async def search(use_case_id: str, ai: int, paid: bool = False,
             if cancelled():
                 break
             progress({"step": "reading", "page": i + 1, "pages": len(pages), "queries_sent": sent})
-            raw += await _gpu(_read_and_extract, url, settings.usecase_web_page_chars)
+            raw += await _gpu(_read_and_extract, url, settings.usecase_web_page_chars,
+                              tasks=("extract_startups", "label_entities"))
 
         # Rules, "is it a startup?", already in HubDrive, already found.
         have = {fold(c.name or "") for c in db.query(UseCaseCandidate).filter(
@@ -263,7 +264,7 @@ async def search(use_case_id: str, ai: int, paid: bool = False,
             progress({"step": "judging", "judged": k, "total": len(cands), "queries_sent": sent})
             batch = cands[k:k + step]
             try:
-                verdicts += await _gpu(judge_batch, area, batch)
+                verdicts += await _gpu(judge_batch, area, batch, tasks=("judge_fit",))
             except Exception as exc:
                 logger.warning(f"[UseCaseWeb] judging failed for one batch: {type(exc).__name__}")
                 verdicts += [{"fit": "unjudged", "reason": "The model could not be reached for this one.",

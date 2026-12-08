@@ -45,18 +45,16 @@ def founder_names(db=None) -> set:
     global _founders_cache
     if _founders_cache is not None:
         return _founders_cache
-    from database.models import Founder
+    # Founders live in Startup.raw_data["founders"]; the Founder table is
+    # empty (found 8 Dec 2026 — this check matched nothing until then).
+    from reasoning.pseudonymize import load_stored_names
 
     own = db is None
     if own:
         from database.connection import SessionLocal
         db = SessionLocal()
     try:
-        names = set()
-        for (n,) in db.query(Founder.name).all():
-            f = _fold(n)
-            if len(f.split()) >= 2:
-                names.add(f)
+        names = {f for f in (_fold(n) for n in load_stored_names(db)) if len(f.split()) >= 2}
         _founders_cache = names
         return names
     finally:

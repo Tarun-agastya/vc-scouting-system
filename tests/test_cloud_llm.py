@@ -5,6 +5,8 @@ shut until data protection approves, and even then:
   - only through reasoning/cloud_llm.py — no other file calls a cloud model
   - a private task (the pasted partner email, pitch decks, outreach) never
     goes, whatever the settings say
+  - a text naming a partner (or any use case's private term) is never sent
+  - people's names go out as [PERSON_n] and come back as names
   - emails and phone numbers are cut out before anything is sent
   - each call is recorded without its text
   - any failure falls back to the local model
@@ -26,6 +28,14 @@ def _schema():
     from database.connection import init_db
     init_db()
 
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cloud_state(monkeypatch):
+    """The cool-down and the budget counters are process-wide on purpose;
+    every test starts rested and with nothing spent."""
+    monkeypatch.setattr(cloud_llm, "_cooldown_until", 0.0)
+    monkeypatch.setattr(cloud_llm, "_usage", lambda: {"at": 0, "calls_today": 0, "chars_month": 0})
 
 @pytest.fixture
 def switched_on(monkeypatch):
@@ -130,3 +140,79 @@ def test_only_the_gate_talks_to_a_cloud_model():
             if any(n.split(".")[0] in ("openai", "anthropic", "azure") for n in names):
                 bad.append(f"{rel} imports {names}")
     assert not bad, bad
+
+
+# ── C1 (8 Dec 2026): partner guard and people's names ─────────────────────────
+
+@pytest.fixture
+def partners(monkeypatch):
+    monkeypatch.setattr(cloud_llm, "partner_terms", lambda: ["DACHSER", "Petra Langer"])
+    from reasoning import pseudonymize
+    monkeypatch.setattr(pseudonymize, "_stored_names", lambda: ("Garry Lazovskis",))
+
+
+def test_a_text_naming_a_partner_is_never_sent(switched_on, partners, db):
+    from database.models import CloudLLMCall
+
+    with pytest.raises(cloud_llm.CloudUnavailable, match="partner_term"):
+        cloud_llm.chat_json("judge_fit", "system", "Need for Dachser: low-carbon concrete.",
+                            {"type": "object"}, ref="PYTEST partner")
+    assert switched_on == []
+    row = db.query(CloudLLMCall).filter(CloudLLMCall.ref == "PYTEST partner").one()
+    assert (row.ok, row.error, row.chars_sent) == (False, "partner_term", 0)
+
+
+def test_partner_words_inside_other_words_do_not_block(partners):
+    assert not cloud_llm.names_a_partner("Dachserien are not a partner")
+    assert cloud_llm.names_a_partner("ein Auftrag von dachser.")
+
+
+def test_when_the_partner_list_cannot_be_read_nothing_is_sent(switched_on, monkeypatch):
+    def broken():
+        raise RuntimeError("db down")
+    monkeypatch.setattr(cloud_llm, "partner_terms", broken)
+    with pytest.raises(cloud_llm.CloudUnavailable, match="partner_check_failed"):
+        cloud_llm.chat_json("judge_fit", "s", "u", {}, ref="PYTEST")
+    assert switched_on == []
+
+
+def test_names_are_masked_going_out_and_restored_coming_back(switched_on, partners, monkeypatch, db):
+    from database.models import CloudLLMCall
+
+    def fake_post(url, headers, body, timeout):
+        switched_on.append({"body": body})
+        return {"choices": [{"message": {"content": json.dumps(
+            {"founders": ["[PERSON_1]", "PERSON_2"], "reason": "Built by [PERSON_1]."})}}]}
+    monkeypatch.setattr(cloud_llm, "_post", fake_post)
+
+    out = cloud_llm.chat_json(
+        "judge_fit", "system",
+        "Astra Labs: Gründerin Anna Berg und Max Kühn. Dr. Vivien Karl advises; Garry Lazovskis invests. "
+        "Lena Vogt runs sales.",
+        {"type": "object"}, ref="PYTEST names", known_names=["Lena Vogt"], keep=["Astra Labs"])
+    sent = json.dumps(switched_on[0]["body"], ensure_ascii=False)
+    for name in ("Anna Berg", "Max Kühn", "Vivien Karl", "Garry Lazovskis", "Lena Vogt"):
+        assert name not in sent, name
+    assert "Astra Labs" in sent
+    real = {"Anna Berg", "Max Kühn", "Vivien Karl", "Dr. Vivien Karl", "Garry Lazovskis", "Lena Vogt"}
+    assert set(out["founders"]) <= real and out["reason"].split("by ")[1].rstrip(".") in real
+    assert "PERSON" not in json.dumps(out)
+    row = db.query(CloudLLMCall).filter(CloudLLMCall.ref == "PYTEST names").one()
+    assert row.ok and row.names_masked >= 5      # the name recogniser may find one more form
+
+
+def test_stored_founders_are_found_for_masking_and_the_search_guard(db):
+    """Founders live in Startup.raw_data["founders"]; the Founder table is
+    empty. Until 8 Dec 2026 the web-search guard read only the table and so
+    blocked no founder name at all."""
+    from processing import query_guard
+    from reasoning.pseudonymize import load_stored_names
+
+    names = load_stored_names(db)
+    assert len(names) > 100
+    query_guard._founders_cache = None
+    folded = query_guard.founder_names(db)
+    assert len(folded) > 100
+    some = sorted(folded)[0]
+    ok, reasons = query_guard.check(f"{some} startup", founders=folded)
+    assert not ok and "a person's name" in reasons

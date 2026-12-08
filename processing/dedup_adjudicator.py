@@ -47,7 +47,6 @@ or key. `settings.adjudicator_model` can point it elsewhere once a cloud key
 exists; the prompt and schema are provider-independent. Volume is low (tens of
 pairs), so this is a good first candidate to move, not a cost risk either way.
 """
-import json
 import logging
 from typing import Optional
 
@@ -134,16 +133,15 @@ def adjudicate_pair(record_a, record_b, *, model: Optional[str] = None) -> Optio
     model = model or getattr(settings, "adjudicator_model", None) or settings.ollama_reason_model
     prompt = _PROMPT.format(a=_card(record_a), b=_card(record_b))
 
+    from reasoning.pseudonymize import record_people
+
     try:
-        response = qwen_client._client().chat(
-            model=model,
-            messages=[{"role": "system", "content": _SYSTEM},
-                      {"role": "user", "content": prompt}],
-            format=_ADJUDICATION_SCHEMA,
-            think=False,
-            options={"temperature": 0, "num_predict": 600},
-        )
-        data = json.loads(response["message"]["content"])
+        # The cloud model when "adjudicate" is switched on, else the local one.
+        data, model = qwen_client.routed_json(
+            "adjudicate", _SYSTEM, prompt, _ADJUDICATION_SCHEMA, num_predict=600, model=model,
+            ref=f"pair {getattr(record_a, 'id', '')}",
+            known_names=record_people(record_a) + record_people(record_b),
+            keep=[getattr(record_a, "name", None) or "", getattr(record_b, "name", None) or ""])
     except Exception as exc:
         logger.warning(f"[Adjudicator] call failed: {type(exc).__name__}: {exc}")
         return None

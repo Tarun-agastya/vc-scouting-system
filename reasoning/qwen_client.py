@@ -675,6 +675,63 @@ class QwenClient:
             )
         return self._site_strategy_ollama_client
 
+    # ── The cloud model (reasoning/cloud_llm.py) ──────────────────────────
+    # Every public task asks _cloud_first before its local call. It returns
+    # the cloud's answer only when that task is approved and switched on
+    # (cloud_llm.routed) and the call went through the privacy steps and
+    # succeeded; otherwise None, and the caller runs its local code exactly
+    # as before. With the master switch off (the default) nothing changes.
+
+    @staticmethod
+    def _cloud_first(task: str, system: str, prompt: str, schema: Optional[dict], max_tokens: int,
+                     ref: Optional[str] = None, known_names=(), keep=()):
+        from reasoning import cloud_llm
+        if not task or not cloud_llm.routed(task):
+            return None
+        try:
+            if schema is None:
+                return cloud_llm.chat_text(task, system, prompt, max_tokens=max_tokens, ref=ref,
+                                           known_names=known_names, keep=keep)
+            return cloud_llm.chat_json(task, system, prompt, schema, max_tokens=max_tokens, ref=ref,
+                                       known_names=known_names, keep=keep)
+        except cloud_llm.CloudUnavailable:
+            return None
+
+    def routed_json(self, task: str, system: str, prompt: str, schema: dict, *, num_predict: int,
+                    model: Optional[str] = None, extract_model: bool = False, ref: Optional[str] = None,
+                    known_names=(), keep=()) -> tuple:
+        """(answer, model that gave it) for callers outside this class — the
+        Review Inbox adjudicators, the researcher, regional enrichment. Cloud
+        first when `task` is switched on, else ONE local call with the same
+        options those callers always used (no retry, no semaphore: their own
+        policy is unchanged). Raises on local failure, as their direct
+        Ollama call did."""
+        from contextlib import nullcontext
+        from reasoning import cloud_llm
+
+        tried_cloud = cloud_llm.routed(task)
+        out = self._cloud_first(task, system, prompt, schema, num_predict, ref, known_names, keep)
+        if out is not None:
+            return out, settings.cloud_llm_model
+        # The caller skipped the GPU lock because the cloud was meant to answer
+        # (processing/gpu_lock.gpu_for); falling back, queue for the local
+        # model at least within this process.
+        queue = self._semaphore if tried_cloud else nullcontext()
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
+        with queue:
+            if extract_model:
+                # regional/enrich.py: the SMALL model on its own 120 s client (see _verify_sync there)
+                model = model or settings.ollama_extract_model
+                response = self._classify_client().chat(
+                    model=model, messages=messages, format=schema,
+                    options={"temperature": 0, "num_predict": num_predict})
+            else:
+                model = model or self.model
+                response = self._client().chat(
+                    model=model, messages=messages, format=schema, think=False,
+                    options={"temperature": 0, "num_predict": num_predict})
+        return json.loads(response["message"]["content"]), model
+
     def extract_startups(self, text: str, chunk_kind: Optional[str] = None) -> list:
         """
         Extract startup entities from text using the small fast extraction model.
@@ -715,36 +772,43 @@ class QwenClient:
             {"role": "user",   "content": prompt},
         ]
 
+        cloud = self._cloud_first("extract_startups", SYSTEM_EXTRACTOR, prompt, _STARTUP_EXTRACTION_SCHEMA,
+                                  3000, ref=f"chunk {len(text)} chars")
         last_exc: Exception = RuntimeError("no attempts made")
         for attempt in range(2):
             try:
-                with self._semaphore:
-                    response = self._extract_client().chat(
-                        model=settings.ollama_extract_model,
-                        messages=messages,
-                        format=_STARTUP_EXTRACTION_SCHEMA,
-                        # think=False here too (17 Sep 2026). It was set on
-                        # every reasoning-model call in Aug but never on this
-                        # one, because the extraction model of the day
-                        # (qwen2.5:7b-instruct) has no thinking mode and so
-                        # didn't need it. That made the extraction path
-                        # quietly unable to run ANY Qwen3-generation model:
-                        # measured on this machine, qwen3:8b and qwen3.5:9b
-                        # both scored 0.00 precision and 0.00 recall on a
-                        # 5-case extraction set, timing out on 9 of 10 calls,
-                        # because the reasoning block consumes the whole
-                        # num_predict budget before the constrained JSON is
-                        # ever emitted.
-                        #
-                        # Harmless on a non-thinking model — A/B'd on the same
-                        # input: 35.1s with, 37.8s without, byte-identical
-                        # output. So this is set unconditionally rather than
-                        # sniffing the model name, which would need updating
-                        # for every future model.
-                        think=False,
-                        options={"temperature": 0, "num_predict": 3000},
-                    )
-                data = json.loads(response["message"]["content"])
+                if cloud is not None:
+                    # The cloud's answer goes through exactly the same checks
+                    # below (names, labels, grounding against THIS text).
+                    data, cloud = cloud, None
+                else:
+                    with self._semaphore:
+                        response = self._extract_client().chat(
+                            model=settings.ollama_extract_model,
+                            messages=messages,
+                            format=_STARTUP_EXTRACTION_SCHEMA,
+                            # think=False here too (17 Sep 2026). It was set on
+                            # every reasoning-model call in Aug but never on this
+                            # one, because the extraction model of the day
+                            # (qwen2.5:7b-instruct) has no thinking mode and so
+                            # didn't need it. That made the extraction path
+                            # quietly unable to run ANY Qwen3-generation model:
+                            # measured on this machine, qwen3:8b and qwen3.5:9b
+                            # both scored 0.00 precision and 0.00 recall on a
+                            # 5-case extraction set, timing out on 9 of 10 calls,
+                            # because the reasoning block consumes the whole
+                            # num_predict budget before the constrained JSON is
+                            # ever emitted.
+                            #
+                            # Harmless on a non-thinking model — A/B'd on the same
+                            # input: 35.1s with, 37.8s without, byte-identical
+                            # output. So this is set unconditionally rather than
+                            # sniffing the model name, which would need updating
+                            # for every future model.
+                            think=False,
+                            options={"temperature": 0, "num_predict": 3000},
+                        )
+                    data = json.loads(response["message"]["content"])
                 startups = [_normalize_startup(s) for s in data.get("startups", [])]
 
                 junk_cfg = get_institutional_junk_config()
@@ -781,7 +845,7 @@ class QwenClient:
 
         raise last_exc
 
-    def recheck_record(self, prompt: str) -> dict:
+    def recheck_record(self, prompt: str, known_names=(), keep=()) -> dict:
         """
         Phase H-3 Layer 2: ask the 14B reasoning model whether a stored
         record's fields are actually supported by its own source_excerpt.
@@ -816,6 +880,10 @@ class QwenClient:
         """
         from reasoning.prompts import SYSTEM_VERIFIER
 
+        cloud = self._cloud_first("recheck_record", SYSTEM_VERIFIER, prompt, _VERIFICATION_SCHEMA, 3000,
+                                  known_names=known_names, keep=keep)
+        if cloud is not None:
+            return cloud
         messages = [
             {"role": "system", "content": SYSTEM_VERIFIER},
             {"role": "user", "content": prompt},
@@ -855,16 +923,23 @@ class QwenClient:
             return {}
         prompt = ENTITY_LABEL_PROMPT.format(names="\n".join(f"- {n}" for n in names), text=text)
         try:
-            with self._semaphore:
-                response = self._extract_client().chat(
-                    model=settings.ollama_extract_model,
-                    messages=[{"role": "system", "content": SYSTEM_EXTRACTOR},
-                              {"role": "user", "content": prompt}],
-                    format=_ENTITY_LABEL_SCHEMA, think=False,
-                    options={"temperature": 0, "num_predict": 40 + 30 * len(names)},
-                )
+            # The names are what is being labelled, so they are kept as
+            # written — a person's name among them is masked only when it
+            # is a known person (then "[PERSON_1]" is the honest answer).
+            data = self._cloud_first("label_entities", SYSTEM_EXTRACTOR, prompt, _ENTITY_LABEL_SCHEMA,
+                                     40 + 30 * len(names), keep=names)
+            if data is None:
+                with self._semaphore:
+                    response = self._extract_client().chat(
+                        model=settings.ollama_extract_model,
+                        messages=[{"role": "system", "content": SYSTEM_EXTRACTOR},
+                                  {"role": "user", "content": prompt}],
+                        format=_ENTITY_LABEL_SCHEMA, think=False,
+                        options={"temperature": 0, "num_predict": 40 + 30 * len(names)},
+                    )
+                data = json.loads(response["message"]["content"])
             out = {}
-            for lab in json.loads(response["message"]["content"]).get("labels") or []:
+            for lab in data.get("labels") or []:
                 key = (lab.get("name") or "").strip().lower()
                 if key and lab.get("entity_type") in ENTITY_TYPES:
                     out[key] = {"type": lab["entity_type"], "name_is_stated": lab.get("name_is_stated")}
@@ -885,13 +960,10 @@ class QwenClient:
         prompt = ENTITY_JUDGE_PROMPT.format(
             name=name, text=(text or "")[:2000], description=description or "—",
             founders=", ".join(founders or []) or "—")
-        from reasoning import cloud_llm
-        if cloud_llm.routed("judge_entity"):
-            try:
-                return cloud_llm.chat_json("judge_entity", SYSTEM_VERIFIER, prompt, _ENTITY_JUDGE_SCHEMA,
-                                           max_tokens=800, ref=name)
-            except cloud_llm.CloudUnavailable:
-                pass
+        cloud = self._cloud_first("judge_entity", SYSTEM_VERIFIER, prompt, _ENTITY_JUDGE_SCHEMA, 800,
+                                  ref=name, known_names=founders or (), keep=[name])
+        if cloud is not None:
+            return cloud
         messages = [{"role": "system", "content": SYSTEM_VERIFIER}, {"role": "user", "content": prompt}]
         last_exc: Exception = RuntimeError("no attempts made")
         for attempt in range(2):
@@ -910,21 +982,18 @@ class QwenClient:
         raise last_exc
 
     def _structured(self, prompt: str, schema: dict, num_predict: int, tag: str,
-                    task: Optional[str] = None, ref: Optional[str] = None) -> dict:
+                    task: Optional[str] = None, ref: Optional[str] = None, keep=()) -> dict:
         """One reasoning-model call with structured output, one retry — the
         shape judge_entity uses. Raises on repeated failure.
 
         `task` names it for reasoning/cloud_llm.py: when (and only when) that
         task is approved and switched on for the cloud model, it goes there
         first; any cloud failure falls back to the local model here."""
-        from reasoning import cloud_llm
         from reasoning.prompts import SYSTEM_USE_CASE
 
-        if task and cloud_llm.routed(task):
-            try:
-                return cloud_llm.chat_json(task, SYSTEM_USE_CASE, prompt, schema, max_tokens=num_predict, ref=ref)
-            except cloud_llm.CloudUnavailable:
-                pass
+        cloud = self._cloud_first(task, SYSTEM_USE_CASE, prompt, schema, num_predict, ref=ref, keep=keep)
+        if cloud is not None:
+            return cloud
         messages = [{"role": "system", "content": SYSTEM_USE_CASE}, {"role": "user", "content": prompt}]
         last_exc: Exception = RuntimeError("no attempts made")
         for attempt in range(2):
@@ -968,7 +1037,7 @@ class QwenClient:
         listing = "\n\n".join(f"[{s['n']}] {s['name']}\n{s['text']}" for s in startups)
         prompt = USE_CASE_FIT_PROMPT.format(title=title, summary=summary, startups=listing)
         return self._structured(prompt, _USE_CASE_FIT_SCHEMA, 420 * max(1, len(startups)), "UseCaseFit",
-                                task="judge_fit")
+                                task="judge_fit", keep=[s["name"] for s in startups if s.get("name")])
 
     def write_search_queries(self, title: str, summary: str, keywords: list, region: str) -> list:
         """
@@ -985,7 +1054,7 @@ class QwenClient:
                                task="write_search_queries")
         return [q for q in (out.get("queries") or []) if isinstance(q, str)][:5]
 
-    def web_verify_record(self, prompt: str) -> dict:
+    def web_verify_record(self, prompt: str, known_names=(), keep=()) -> dict:
         """
         Phase W: like recheck_record, but fed live web-search snippets
         instead of a stored source_excerpt, and the model IS allowed to
@@ -1005,6 +1074,10 @@ class QwenClient:
         """
         from reasoning.prompts import SYSTEM_WEB_VERIFIER
 
+        cloud = self._cloud_first("web_verify_record", SYSTEM_WEB_VERIFIER, prompt, _WEB_VERIFICATION_SCHEMA,
+                                  3000, known_names=known_names, keep=keep)
+        if cloud is not None:
+            return cloud
         messages = [
             {"role": "system", "content": SYSTEM_WEB_VERIFIER},
             {"role": "user", "content": prompt},
@@ -1087,17 +1160,21 @@ class QwenClient:
             {"role": "system", "content": SYSTEM_CLASSIFIER},
             {"role": "user", "content": prompt},
         ]
+        cloud = self._cloud_first("classify_startup", SYSTEM_CLASSIFIER, prompt, schema, 250, ref=name, keep=[name])
         last_exc: Exception = RuntimeError("no attempts made")
         for attempt in range(2):
             try:
-                with self._semaphore:
-                    response = self._classify_client().chat(
-                        model=settings.ollama_extract_model,
-                        messages=messages,
-                        format=schema,
-                        options={"temperature": 0, "num_predict": 250},
-                    )
-                data = json.loads(response["message"]["content"])
+                if cloud is not None:
+                    data, cloud = cloud, None      # same cluster-belongs-to-industry check below
+                else:
+                    with self._semaphore:
+                        response = self._classify_client().chat(
+                            model=settings.ollama_extract_model,
+                            messages=messages,
+                            format=schema,
+                            options={"temperature": 0, "num_predict": 250},
+                        )
+                    data = json.loads(response["message"]["content"])
                 industry = data.get("industry")
                 cluster = data.get("tech_cluster")
                 business_model = data.get("business_model")
@@ -1182,6 +1259,9 @@ class QwenClient:
         }
 
         prompt = SITE_STRATEGY_PROMPT.format(**_site_strategy_context(url, signals, deterministic, own_pattern))
+        cloud = self._cloud_first("site_strategy", SYSTEM_SITE_STRATEGIST, prompt, schema, 1500, ref=url)
+        if cloud is not None and cloud.get("profiles"):
+            return cloud["profiles"]
         messages = [
             {"role": "system", "content": SYSTEM_SITE_STRATEGIST},
             {"role": "user", "content": prompt},
@@ -1222,11 +1302,19 @@ class QwenClient:
         temperature: float = 0.1,
         max_tokens: int = 1500,
         num_ctx: int = 8192,
+        task: Optional[str] = None,
+        ref: Optional[str] = None,
     ) -> str:
         """
         Single-turn generation. No conversation history.
         Returns clean text with <think> blocks stripped.
+
+        `task` (a public task of reasoning/cloud_llm.py) lets the cloud model
+        answer when that task is switched on; untagged calls stay local.
         """
+        cloud = self._cloud_first(task, system or "", prompt, None, max_tokens, ref=ref)
+        if cloud is not None:
+            return cloud
         messages = []
         if system:
             messages.append({"role": "system", "content": system})
