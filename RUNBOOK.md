@@ -428,13 +428,44 @@ export OLLAMA_MAX_LOADED_MODELS=2    # 7B extract + 14B reason together
 export OLLAMA_NUM_PARALLEL=1         # one request at a time — prevents GPU oversubscription
 ```
 
+### 8.1 The company GPT (GPT-6 Luna) — off until data protection approves
+
+HubDrive can send some AI jobs to the company GPT (GT Hub's own ChatGPT, through Alois Müller's group service). It is **built but switched off** (Dec 2026). Everything about it is in `reasoning/cloud_llm.py`, and nothing else may call a cloud model (a test enforces it).
+
+**Settings (`.env`; the key is never printed or logged):**
+
+| Variable | Purpose |
+|---|---|
+| `CLOUD_LLM_ENABLED` | Master switch, default `false`. `false` = everything local, on the next call. |
+| `CLOUD_LLM_BASE_URL` / `CLOUD_LLM_API_KEY` / `CLOUD_LLM_AUTH` | From IT. `AUTH` is `bearer` or `api-key` (Azure). |
+| `CLOUD_LLM_MODEL` | `gpt-6-luna` |
+| `CLOUD_LLM_TASKS` | Comma-separated jobs that may use it, e.g. `judge_fit,judge_entity`. Add a job only after its benchmark (plan C4) and the owner's OK. |
+| `CLOUD_LLM_DAILY_CALLS` / `CLOUD_LLM_MONTHLY_CHARS` | Spending caps (3000 / 60M). At the cap the local model takes over; nothing stops. |
+| `CLOUD_LLM_CONCURRENCY` | Cloud calls at once (4). |
+| `CLOUD_LLM_COOLDOWN_S` | Rest after a failed call (300 s); everything is local and under the GPU lock meanwhile. |
+
+**Switch it off (or back on):** set `CLOUD_LLM_ENABLED=false` (or remove a job from `CLOUD_LLM_TASKS`) in `.env`, then restart both services:
+```bash
+launchctl kickstart -k gui/$(id -u)/com.vcscouting.api
+launchctl kickstart -k gui/$(id -u)/com.vcscouting.worker
+```
+
+**What never leaves the Mac, whatever the settings:** the pasted partner email and its breakdown, the partner's name (a text that names any partner or use-case private term is not sent at all), pitch decks, people's names (replaced by `[PERSON_n]` before sending, put back after), email addresses and phone numbers. Embeddings always stay local.
+
+**Where to look:**
+- Dashboard → Overview → **Company GPT** card: on/off, jobs, calls today, text sent this month, names replaced, calls kept local, last error.
+- `curl -s localhost:8000/usage/cloud-llm` — the same as JSON.
+- The nightly digest has a "Company GPT this month" line once it is on, and flags the limit or a failure rate above 20%.
+- `cloud_llm_calls` table: one row per call — task, who, when, characters, names masked, ok or error. **Never the text.** It is the data-protection record of what left the Mac; don't put test rows in it (tests mark theirs `PYTEST`).
+- `python3 scripts/pseudonymize_leakcheck.py` — read-only: how many founder names would still be readable after masking (target 0; `--no-stored` measures names HubDrive doesn't know yet).
+
 ---
 
 ## 9. Hard rules
 
 Things that will break the system or corrupt data if ignored.
 
-- ❌ **All inference stays local.** Never configure a cloud LLM provider. The only sanctioned outbound calls are web *search* (§8) and the e-paper/Gmail logins.
+- ❌ **All inference stays local, except through the company GPT door (§8.1)** — and that only for jobs data protection has approved and the owner has listed in `CLOUD_LLM_TASKS`. Never add another cloud provider or call one from anywhere else. Other sanctioned outbound calls: web *search* (§8) and the e-paper/Gmail logins.
 - ❌ **Never run the ingestion CLI while the API is running** (§6).
 - ❌ **Never auto-apply a field value when multiple pending reviews disagree** (§5).
 - ❌ **Never commit `.env` or anything in `credentials/`.**

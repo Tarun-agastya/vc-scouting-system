@@ -104,6 +104,29 @@ def build_digest(db, hours: int = 26) -> tuple:
     if recent:
         lines.append(f"{recent} merge(s) can still be undone from the Review Inbox (Recent merges).")
 
+    # ── the company GPT (reasoning/cloud_llm.py, C5): what left the Mac ─────
+    try:
+        from reasoning import cloud_llm
+        cl = cloud_llm.status(db)
+    except Exception as exc:
+        cl = None
+        problems.append(f"Company GPT status could not be read ({type(exc).__name__}).")
+    if cl and (cl["enabled"] or cl["month"]["calls"]):
+        m = cl["month"]
+        jobs = [t["task"] for t in cl["tasks"] if t["routed"]]
+        fell_back = m["failed"] + m["stopped_budget"]
+        share = f"{round(100 * m['failed'] / m['calls'])}%" if m["calls"] else "0%"
+        lines.append(f"Company GPT this month: {m['calls']} calls ({cl['today']['calls']} today), "
+                     f"{m['chars_sent'] // 1000}k characters, {m['names_masked']} names replaced, "
+                     f"{m['refused_partner']} kept local because they named a partner, "
+                     f"{fell_back} answered locally instead ({share} failed). "
+                     f"Jobs on: {', '.join(jobs) or 'none'}.")
+        if cl["over_budget"]:
+            problems.append("Company GPT limit reached — the local model is doing its jobs until the limit resets.")
+        if m["calls"] >= 20 and m["failed"] / m["calls"] > 0.2:
+            problems.append(f"Company GPT failed on {share} of calls this month"
+                            + (f" (last: {cl['last_error']['error']})." if cl.get("last_error") else "."))
+
     # ── the queue and the trust ledger ─────────────────────────────────────
     pending = dict(db.query(DuplicateReview.review_type, func.count())
                    .filter(DuplicateReview.status == "pending")

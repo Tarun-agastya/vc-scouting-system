@@ -95,6 +95,9 @@ def test_a_cloud_failure_falls_back_to_the_local_model(switched_on, monkeypatch)
     def boom(*a, **k):
         raise TimeoutError("slow")
     monkeypatch.setattr(cloud_llm, "_post", boom)
+    # judge_fit_batch passes no ref, so its log row couldn't be cleaned up as
+    # PYTEST — and it would sit in the real call log (it did, 33 rows, 8 Dec).
+    monkeypatch.setattr(cloud_llm, "_record", lambda *a, **k: None)
 
     class Local:
         def chat(self, **kw):
@@ -216,3 +219,28 @@ def test_stored_founders_are_found_for_masking_and_the_search_guard(db):
     some = sorted(folded)[0]
     ok, reasons = query_guard.check(f"{some} startup", founders=folded)
     assert not ok and "a person's name" in reasons
+
+
+def test_tests_leave_nothing_in_the_real_call_log(db):
+    """The call log is the data-protection record of what left the Mac.
+    With the cloud never set up, any row in it can only be a test's."""
+    from database.models import CloudLLMCall
+    if settings.cloud_llm_enabled or cloud_llm.configured():
+        pytest.skip("the cloud is set up here; real rows are expected")
+    stray = db.query(CloudLLMCall).filter(~CloudLLMCall.ref.like("PYTEST%") | CloudLLMCall.ref.is_(None)).count()
+    assert stray == 0, f"{stray} call-log row(s) not marked PYTEST"
+
+
+def test_status_counts_what_left_and_what_was_kept_back(switched_on, partners, db):
+    before = cloud_llm.status(db)
+    cloud_llm.chat_json("judge_fit", "s", "Gründerin Anna Berg baut Beton.", {"type": "object"}, ref="PYTEST st1")
+    with pytest.raises(cloud_llm.CloudUnavailable):
+        cloud_llm.chat_json("judge_fit", "s", "Für DACHSER: Beton.", {"type": "object"}, ref="PYTEST st2")
+    after = cloud_llm.status(db)
+    d = {k: after["month"][k] - before["month"][k] for k in after["month"]}
+    assert d["calls"] == 1 and d["failed"] == 0 and d["names_masked"] >= 1 and d["refused_partner"] == 1
+    assert after["today"]["calls"] - before["today"]["calls"] == 1
+    fit = next(t for t in after["tasks"] if t["task"] == "judge_fit")
+    assert fit["routed"] and after["live"]
+    assert "pitch decks" in after["never_sent"]
+    assert "Anna Berg" not in json.dumps(after, ensure_ascii=False)

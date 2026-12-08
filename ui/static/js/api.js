@@ -161,6 +161,8 @@ export const api = {
   /** Name type-ahead (⌘K palette) — keyword only, a few ms per keystroke. */
   /** Paid web-search credits left (Tavily, Exa, Serper) — cached 60 s server-side. */
   searchCredits: (refresh = false) => get("/usage/credits", refresh ? { refresh: true } : {}),
+  /** The company GPT (cloud model): on/off per task, this month's use, caps — never what was sent. */
+  cloudLlm: () => get("/usage/cloud-llm"),
   suggestStartups: (q, limit = 6) => get("/scout/suggest", { q, limit }),
   bulkDeleteStartups: (ids, block = false, reason) => post("/scout/startups/bulk-delete", { ids, block }, { timeout: 120000, reason }),
   deleteStartup: (id, block = false, reason) => del(`/scout/startup/${id}`, { confirm: "true", block: block ? "true" : "false" }, reason),

@@ -40,8 +40,8 @@ export default {
           <p>Our own startup database: about 3,700 startups from DACH and Europe, collected from public
           sources and checked by an AI. Use it to find startups for a partner's use case, read their
           profiles and prepare one-pagers.</p>
-          <p class="dim" style="margin:0">Everything, including the AI, runs on one Mac in our office.
-          No data goes to ChatGPT or any other cloud AI.</p>
+          <div id="guide-ai"><p class="dim" style="margin:0">Everything, including the AI, runs on one Mac in our office.
+          No data goes to ChatGPT or any other cloud AI.</p></div>
           <div class="row guide__me" id="guide-me"></div>
         </div>
 
@@ -103,6 +103,20 @@ export default {
         <p class="dim" style="font-size:12px;margin:0">Something wrong or not working? Tell a HubDrive admin.
         If HubDrive doesn't open at all, the office Mac may be off — an admin can see why.</p>
       </div>`;
+
+    // What the AI promise really is right now (reasoning/cloud_llm.py): the
+    // sentence above stays while no job uses the company GPT; once one does,
+    // this says which jobs and what never goes there. Fixed sentences, the
+    // job names in their own items, so the German translation finds them.
+    api.cloudLlm().then((s) => {
+      const box = el.querySelector("#guide-ai");
+      const jobs = (s.tasks || []).filter((t) => t.routed);
+      if (!box || !s.live || !jobs.length) return;
+      box.innerHTML = `
+        <p class="dim" style="margin:0">HubDrive runs on one Mac in our office. A few jobs also use the company GPT, GT Hub's own ChatGPT, approved by data protection:</p>
+        <ul class="guide__list" style="margin:6px 0">${jobs.map((t) => `<li>${esc(t.label)}</li>`).join("")}</ul>
+        <p class="dim" style="margin:0">Partner emails, partner names and pitch decks never go there. Names of people are replaced before anything is sent, and email addresses and phone numbers are removed.</p>`;
+    }).catch(() => {});
 
     api.whoami().then((me) => {
       const box = el.querySelector("#guide-me");

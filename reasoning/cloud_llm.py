@@ -36,9 +36,11 @@ Settings (config/__init__.py, the key in .env only):
   cloud_llm_tasks      comma-separated task names to send, e.g. "judge_fit"
   cloud_llm_auth       "bearer" (Authorization header) or "api-key" (Azure)
 
-When it is switched on for any task, update the User guide
-(ui/static/js/views/guide.js), which still promises colleagues that no data
-goes to a cloud AI.
+What colleagues see follows status() by itself: the Overview's "Company GPT"
+card, and the User guide's promise (guide.js), which says "no data goes to
+ChatGPT" only while no job is routed and lists the jobs once any is. The
+nightly digest reports the month once it is on. RUNBOOK.md §8.1 has the
+switch-off steps.
 """
 import json
 import logging
@@ -379,22 +381,60 @@ def _call(task, system, user, response_format, max_tokens, ref, benchmark, known
 
 
 def status(db) -> dict:
-    """For the dashboard and the owner: what is on, and what was sent."""
+    """For the dashboard, the User guide and the digest: what is on, what was
+    sent this month, what was kept back, and the caps — never what was sent."""
     from datetime import datetime
     from sqlalchemy import func
     from config import settings
     from database.models import CloudLLMCall
 
-    month = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    calls = dict(db.query(CloudLLMCall.task, func.count()).filter(CloudLLMCall.at >= month)
-                 .group_by(CloudLLMCall.task).all())
-    failed = dict(db.query(CloudLLMCall.task, func.count()).filter(CloudLLMCall.at >= month,
-                                                                   CloudLLMCall.ok.is_(False))
-                  .group_by(CloudLLMCall.task).all())
+    now = datetime.utcnow()
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month = day.replace(day=1)
+    in_month = CloudLLMCall.at >= month
+    sent = CloudLLMCall.chars_sent > 0
+    by_task = {t: {"calls": 0, "failed": 0} for t in TASKS}
+    for task, ok, n in (db.query(CloudLLMCall.task, CloudLLMCall.ok, func.count())
+                        .filter(in_month, sent).group_by(CloudLLMCall.task, CloudLLMCall.ok).all()):
+        if task in by_task:
+            by_task[task]["calls"] += n
+            if not ok:
+                by_task[task]["failed"] += n
+    refused = dict(db.query(CloudLLMCall.error, func.count())
+                   .filter(in_month, CloudLLMCall.chars_sent == 0, CloudLLMCall.error.isnot(None))
+                   .group_by(CloudLLMCall.error).all())
+    chars, masked = db.query(func.coalesce(func.sum(CloudLLMCall.chars_sent), 0),
+                             func.coalesce(func.sum(CloudLLMCall.names_masked), 0)).filter(in_month).one()
+    calls_today = db.query(func.count(CloudLLMCall.id)).filter(CloudLLMCall.at >= day, sent).scalar() or 0
+    last_err = (db.query(CloudLLMCall).filter(in_month, sent, CloudLLMCall.ok.is_(False))
+                .order_by(CloudLLMCall.at.desc()).first())
+    calls = sum(v["calls"] for v in by_task.values())
+    failed = sum(v["failed"] for v in by_task.values())
     listed = listed_tasks()
+    try:
+        budget_hit = over_budget()
+    except Exception:
+        budget_hit = True
     return {
         "enabled": bool(settings.cloud_llm_enabled), "configured": configured(), "model": settings.cloud_llm_model,
+        "live": any(routed(t) for t in TASKS),
+        "cooling_down": cooling_down(), "over_budget": bool(settings.cloud_llm_enabled and budget_hit),
+        "month": {
+            "calls": calls, "failed": failed, "chars_sent": int(chars), "names_masked": int(masked),
+            # sent nothing: the text named a partner (or the list couldn't be read)
+            "refused_partner": refused.get("partner_term", 0) + refused.get("partner_check_failed", 0),
+            "stopped_budget": refused.get("budget", 0),
+        },
+        "today": {"calls": int(calls_today)},
+        "caps": {"daily_calls": settings.cloud_llm_daily_calls,
+                 "monthly_chars": settings.cloud_llm_monthly_chars,
+                 "concurrency": settings.cloud_llm_concurrency},
+        "last_error": ({"task": last_err.task, "error": last_err.error,
+                        "at": last_err.at.isoformat() + "Z"} if last_err else None),
+        "never_sent": ["the pasted partner email and what is read from it",
+                       "the partner's name", "pitch decks",
+                       "people's names (replaced before sending)", "email addresses and phone numbers"],
         "tasks": [{"task": t, "label": label, "private": private, "listed": t in listed, "routed": routed(t),
-                   "calls_this_month": calls.get(t, 0), "failed_this_month": failed.get(t, 0)}
+                   "calls_this_month": by_task[t]["calls"], "failed_this_month": by_task[t]["failed"]}
                   for t, (label, private) in TASKS.items()],
     }

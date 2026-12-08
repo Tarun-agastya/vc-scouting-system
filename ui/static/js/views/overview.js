@@ -96,6 +96,78 @@ function renderCredits(card, c) {
   });
 }
 
+/* ── Company GPT (C5, Dec 2026) ────────────────────────────────────────────
+   Whether HubDrive uses the company GPT (GPT-6 Luna, GT Hub's ChatGPT), for
+   which jobs, and how much this month — the counts from the call log, never
+   what was sent (reasoning/cloud_llm.py). Text stays in fixed sentences and
+   numbers in their own elements, so the German translation finds them. */
+function usedBar(used, limit) {
+  const pct = limit ? Math.max(0, Math.min(100, (used / limit) * 100)) : 0;
+  const color = pct >= 100 ? "var(--danger)" : pct >= 80 ? "var(--warning)" : "var(--success)";
+  return `<div style="height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin:8px 0 6px">
+    <div style="height:100%;width:${pct.toFixed(1)}%;background:${color}"></div></div>`;
+}
+
+function chars(n) {
+  // 3.4M / 3,4M in German; 60M, not 60.0M
+  const loc = document.documentElement.lang === "de" ? "de-DE" : "en-GB";
+  return n >= 1e6 ? `${Number((n / 1e6).toFixed(1)).toLocaleString(loc)}M` : `${fmt.num(Math.round(n / 1000))}k`;
+}
+
+function renderCloud(card, s) {
+  const m = s.month;
+  const sentTo = s.tasks.filter((t) => t.routed);
+  let state, chip;
+  if (!s.enabled) { state = "Off"; chip = ""; }
+  else if (!s.configured) { state = "Not set up"; chip = "chip--warning"; }
+  else if (s.over_budget) { state = "Budget reached"; chip = "chip--warning"; }
+  else if (s.cooling_down) { state = "Resting after an error"; chip = "chip--warning"; }
+  else if (sentTo.length) { state = "On"; chip = "chip--brand"; }
+  else { state = "No job switched on"; chip = ""; }
+  const used = s.enabled || m.calls > 0;
+  card.innerHTML = `
+    <div class="card__head">
+      <span class="card__title">Company GPT</span>
+      <span class="chip ${chip}">${esc(state)}</span>
+      <span class="dim" style="font-size:12px;margin-left:auto">${esc(s.model)}</span>
+    </div>
+    ${!s.enabled ? `
+      <p class="dim" style="margin:4px 0 0">All AI work runs on our own Mac. The company GPT is switched on job by job, and only after data protection has approved it.</p>` : ""}
+    ${used ? `
+    <div class="kpis" style="margin-top:8px">
+      <div class="kpi"><div class="kpi__label">Calls today</div>
+        <div class="kpi__value">${fmt.num(s.today.calls)}</div>
+        ${usedBar(s.today.calls, s.caps.daily_calls)}
+        <div class="kpi__meta">of ${fmt.num(s.caps.daily_calls)} a day</div></div>
+      <div class="kpi"><div class="kpi__label">Text sent this month</div>
+        <div class="kpi__value">${chars(m.chars_sent)}</div>
+        ${usedBar(m.chars_sent, s.caps.monthly_chars)}
+        <div class="kpi__meta">of ${chars(s.caps.monthly_chars)} characters a month</div></div>
+      <div class="kpi"><div class="kpi__label">Names replaced</div>
+        <div class="kpi__value">${fmt.num(m.names_masked)}</div>
+        <div class="kpi__meta">people's names swapped for placeholders before sending</div></div>
+      <div class="kpi"><div class="kpi__label">Kept on our Mac</div>
+        <div class="kpi__value">${fmt.num(m.refused_partner)}</div>
+        <div class="kpi__meta">calls not sent because the text named a partner</div></div>
+      <div class="kpi"><div class="kpi__label">Answered locally instead</div>
+        <div class="kpi__value">${fmt.num(m.failed + m.stopped_budget)}</div>
+        <div class="kpi__meta">the company GPT failed or the limit was reached</div></div>
+    </div>` : ""}
+    <div class="grid-2" style="margin-top:10px">
+      <div>
+        <div class="kpi__label">Jobs that use it</div>
+        ${sentTo.length ? `<ul class="guide__list" style="margin:6px 0 0">${sentTo.map((t) =>
+          `<li><span>${esc(t.label)}</span> <span class="dim">· ${fmt.num(t.calls_this_month)}</span></li>`).join("")}</ul>`
+          : `<p class="dim" style="margin:6px 0 0">None.</p>`}
+      </div>
+      <div>
+        <div class="kpi__label">Never sent</div>
+        <ul class="guide__list" style="margin:6px 0 0">${s.never_sent.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
+      </div>
+    </div>
+    ${s.last_error ? `<div class="dim" style="font-size:12px;margin-top:8px">Last error: <span>${esc(s.last_error.error)}</span> · <span>${esc(fmt.dateTime(s.last_error.at))}</span></div>` : ""}`;
+}
+
 function skeletonGrid(n, cls) {
   return `<div class="${cls}">${Array.from({ length: n })
     .map(() => `<div class="skeleton" style="height:96px"></div>`).join("")}</div>`;
@@ -125,6 +197,17 @@ export default {
       <span class="dim" style="font-size:12px">checking…</span></div>`;
     api.searchCredits().then((c) => renderCredits(creditsCard, c)).catch((err) => {
       creditsCard.innerHTML = `<div class="card__head"><span class="card__title">Web-search credits</span>
+        <span class="dim" style="font-size:12px">couldn't check: ${esc(err.message)}</span></div>`;
+    });
+
+    const cloudCard = document.createElement("div");
+    cloudCard.className = "card";
+    cloudCard.id = "cloud-card";
+    cloudCard.style.marginTop = "var(--gap)";
+    cloudCard.innerHTML = `<div class="card__head"><span class="card__title">Company GPT</span>
+      <span class="dim" style="font-size:12px">checking…</span></div>`;
+    api.cloudLlm().then((s) => renderCloud(cloudCard, s)).catch((err) => {
+      cloudCard.innerHTML = `<div class="card__head"><span class="card__title">Company GPT</span>
         <span class="dim" style="font-size:12px">couldn't check: ${esc(err.message)}</span></div>`;
     });
 
@@ -214,6 +297,7 @@ export default {
       // Paid search credits — fetched once on open (above), so a provider
       // being unreachable can never break the rest of the overview.
       el.appendChild(creditsCard);
+      el.appendChild(cloudCard);
 
       // Charts row 1: tier donut + growth
       const chartsRow1 = document.createElement("div");
