@@ -406,6 +406,24 @@ async def legitimacy_check(p, job):
     await check_held(limit=p.get("limit", 40))
 
 
+async def full_check(p, job):
+    """Every startup and likely duplicate on the company GPT
+    (processing/full_check.py). params: {"apply": bool}."""
+    from processing import jobs
+    from processing.full_check import run
+    apply = bool((job.get("params") or {}).get("apply"))
+    return await _in_thread(lambda: run(lambda prog: jobs.set_progress(job["id"], prog), apply=apply))
+
+
+async def review_cleanup(p, job):
+    """The Review Inbox's "Clear up with ChatGPT" button (15 Dec 2026):
+    every approved step on the company GPT, with progress
+    (processing/review_cleanup.py)."""
+    from processing import jobs
+    from processing.review_cleanup import run
+    return await run(lambda prog: jobs.set_progress(job["id"], prog))
+
+
 async def standing_search(p, job):
     """Ask HubDrive U3: the day's new startups against every open use case.
     No model — ranking only. Recorded so the morning digest can say so."""
@@ -451,4 +469,6 @@ HANDLERS = {
     "legitimacy_check": legitimacy_check,
     "use_case_web_plan": use_case_web_plan, "use_case_web": use_case_web, "contact_find": contact_find,
     "standing_search": standing_search, "site_watch": site_watch,
+    "review_cleanup": review_cleanup,
+    "full_check": full_check,
 }

@@ -270,6 +270,11 @@ export const api = {
   resolverLastRun: () => get("/reviews/resolver/last-run"),
   /** A4: per-field human-agreement ledger and what it currently earns. */
   autonomy: () => get("/reviews/autonomy"),
+  /** "Clear up with ChatGPT" (15 Dec 2026): the last run, its progress, and whether it can run now. */
+  reviewCleanup: () => get("/reviews/cleanup"),
+  startReviewCleanup: () => post("/reviews/cleanup"),
+  fullCheck: () => get("/reviews/full-check"),
+  startFullCheck: (apply = false) => post("/reviews/full-check", { apply }),
   /**
    * Phase Z-4 (12 Aug): act on EVERY review matching a filter, not just a
    * loaded page — the queue-clearing endpoints. Both re-embed/re-score per

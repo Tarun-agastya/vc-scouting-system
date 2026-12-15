@@ -72,6 +72,8 @@ export default {
 
     el.innerHTML = `
       <div class="stack">
+        <div id="cleanup-card"></div>
+        <div id="fullcheck-card"></div>
         <div id="resolver-card"></div>
         <div class="kpis" id="counts"></div>
         <div class="row wrap" id="type-tabs" style="gap:6px"></div>
@@ -118,6 +120,162 @@ export default {
       </div>`;
 
     const resolverCardEl = el.querySelector("#resolver-card");
+    const cleanupEl = el.querySelector("#cleanup-card");
+
+    /* "Clear up with ChatGPT" (15 Dec 2026): one click runs every step the
+       owner approved on the company GPT (processing/review_cleanup.py) —
+       tidy, judge, merge clear duplicates, look up field changes on the
+       startups' own sites, check "Is this a startup?". Admins only; every
+       merge and applied value can be undone. */
+    let cleanupTimer = null, isAdmin = false;
+    api.whoami().then((me) => { isAdmin = me.role === "admin"; loadCleanup(); loadFullCheck(); })
+      .catch(() => { loadCleanup(); loadFullCheck(); });
+
+    function cleanupSummary(res) {
+      if (!res) return "";
+      if (res.refused) return `Didn't run: ${esc(res.refused)}`;
+      const s = res.steps || {};
+      const n = (v) => Number(v || 0);
+      const left0 = Object.values(res.after || {}).reduce((a, b) => a + b, 0);
+      // 15 Dec 2026: seven clicks in a row "did nothing" — ChatGPT had already
+      // judged every open question that day. Say so instead of "0 settled".
+      if (!n(res.closed)) return `<span>Nothing new to settle: ChatGPT has already judged all ${left0} open questions.</span> <span>What's left needs a person — each one shows ChatGPT's reasoning.</span>`;
+      const bits = [`${n(res.closed)} questions settled`];
+      if (n(s.merge && s.merge.merged)) bits.push(`${n(s.merge.merged)} duplicates merged`);
+      if (n(s.research && s.research.auto_applied)) bits.push(`${n(s.research.auto_applied)} values corrected from own websites`);
+      if (n(s["startup?"] && s["startup?"].rejected)) bits.push(`${n(s["startup?"].rejected)} non-startups kept out`);
+      const left = Object.values(res.after || {}).reduce((a, b) => a + b, 0);
+      bits.push(`${left} left for you`);
+      return bits.map((b) => `<span>${b}</span>`).join(" · ");
+    }
+
+    async function loadCleanup() {
+      let st;
+      try { st = await api.reviewCleanup(); } catch { cleanupEl.innerHTML = ""; return; }
+      const last = st.last;
+      const running = last && (last.status === "queued" || last.status === "running");
+      const open = Object.values(st.pending || {}).reduce((a, b) => a + b, 0);
+      let body;
+      if (running) {
+        const p = last.progress || {};
+        body = `<div class="row" style="gap:10px;align-items:center">
+            <span class="spinner"></span>
+            <strong>Clearing up with ChatGPT…</strong>
+            <span class="dim">${p.step ? `<span>Step ${p.step} of ${p.of}</span> · <span>${esc(p.label || "")}</span>` : "waiting for the worker"}</span>
+          </div>`;
+      } else {
+        const lastLine = last && last.finished_at
+          ? `<div class="dim" style="font-size:12px;margin-top:6px"><span>Last clear-up ${fmt.dateTime(last.finished_at)}</span>:
+               ${last.status === "failed" ? `<span>failed</span> — ${esc(last.error || "")}` : cleanupSummary(last.result)}</div>` : "";
+        const disabled = !st.ready || !isAdmin || open === 0;
+        const why = !st.ready ? esc(st.why_not || "") : !isAdmin ? "Only a HubDrive admin can start a clear-up." : open === 0 ? "Nothing is open." : "";
+        body = `<div class="row wrap" style="gap:12px;align-items:center">
+            <button class="btn btn--primary" id="cleanup-go" ${disabled ? "disabled" : ""} title="${why}">Clear up with ChatGPT</button>
+            <span class="dim" style="font-size:12.5px;flex:1;min-width:260px">The company GPT works through all ${open} open questions:
+              tidies values written differently, settles what it is sure of, merges clear duplicates,
+              looks field changes up on the startups' own websites and checks "Is this a startup?".
+              Every merge and every changed value can be undone.</span>
+          </div>${lastLine}`;
+      }
+      cleanupEl.innerHTML = `<div class="card">${body}</div>`;
+      const go = cleanupEl.querySelector("#cleanup-go");
+      if (go) go.addEventListener("click", startCleanup);
+      clearTimeout(cleanupTimer);
+      if (running) cleanupTimer = setTimeout(loadCleanup, 4000);
+      else if (cleanupEl.dataset.wasRunning === "1") {
+        loadCounts(); loadList(); loadResolverCard();
+        if (last && last.status === "done") toast(`Clear-up finished: ${Number((last.result || {}).closed || 0)} questions settled`);
+      }
+      cleanupEl.dataset.wasRunning = running ? "1" : "0";
+    }
+
+    /* Full check (15 Dec 2026): every startup and likely duplicate on the
+       company GPT — processing/full_check.py. A report first; "Apply" acts on
+       that report's verdicts (they are reused, not paid for twice). */
+    const fullEl = el.querySelector("#fullcheck-card");
+    let fullTimer = null;
+
+    function fullSummary(r) {
+      if (!r) return "";
+      if (r.refused) return `<span>Didn't run: ${esc(r.refused)}</span>`;
+      const n = (k) => Number(r[k] || 0);
+      const pairsSame = Object.entries(r).filter(([k]) => k.startsWith("pair:same_company")).reduce((a, [, v]) => a + v, 0);
+      const bits = [`<span>${n("startups")} startups checked</span>`];
+      if (r.apply) {
+        bits.push(`<span>${n("moved_out")} moved to Kept out</span>`, `<span>${n("asked")} new "Is this a startup?" questions</span>`,
+                  `<span>${n("duplicate_questions")} duplicate questions</span>`, `<span>${n("merged")} duplicates merged</span>`);
+      } else {
+        bits.push(`<span>${n("move_out")} clear non-startups</span>`, `<span>${n("ask")} doubtful names</span>`,
+                  `<span>${n("flag")} to look at (old/large, wrong website)</span>`, `<span>${pairsSame} likely duplicates</span>`);
+      }
+      return bits.join(" · ");
+    }
+
+    async function loadFullCheck() {
+      let st;
+      try { st = await api.fullCheck(); } catch { fullEl.innerHTML = ""; return; }
+      const last = st.last;
+      const running = last && (last.status === "queued" || last.status === "running");
+      let body;
+      if (running) {
+        const p = last.progress || {};
+        body = `<div class="row" style="gap:10px;align-items:center"><span class="spinner"></span>
+            <strong>Full check running…</strong>
+            <span class="dim">${p.label ? `<span>${esc(p.label)}</span> · ${p.done || 0}/${p.total || "?"}` : "waiting for the worker"}</span></div>`;
+      } else {
+        const res = last && last.status === "done" ? last.result || {} : null;
+        const canApply = res && !res.apply && !res.refused;
+        const dis = !st.ready || !isAdmin;
+        const why = !st.ready ? esc(st.why_not || "") : !isAdmin ? "Only a HubDrive admin can start a full check." : "";
+        const lastLine = last && last.finished_at
+          ? `<div class="dim" style="font-size:12px;margin-top:6px"><span>Last full check ${fmt.dateTime(last.finished_at)}</span>${res && !res.apply ? " <span>(report only)</span>" : ""}:
+               ${last.status === "failed" ? `<span>failed</span> — ${esc(last.error || "")}` : fullSummary(res)}</div>` : "";
+        body = `<div class="row wrap" style="gap:12px;align-items:center">
+            <button class="btn" id="fullcheck-go" ${dis ? "disabled" : ""} title="${why}">Full check of all startups</button>
+            ${canApply ? `<button class="btn btn--primary" id="fullcheck-apply" ${dis ? "disabled" : ""} title="${why}">Apply this report</button>` : ""}
+            <span class="dim" style="font-size:12.5px;flex:1;min-width:260px">ChatGPT looks at every stored startup — is it really a startup, under its own name, with its own website? — and at every likely duplicate. First a report; nothing changes until you apply it.</span>
+          </div>${lastLine}`;
+      }
+      fullEl.innerHTML = `<div class="card">${body}</div>`;
+      fullEl.querySelector("#fullcheck-go")?.addEventListener("click", () => startFullCheck(false));
+      fullEl.querySelector("#fullcheck-apply")?.addEventListener("click", () => startFullCheck(true));
+      clearTimeout(fullTimer);
+      if (running) fullTimer = setTimeout(loadFullCheck, 5000);
+      else if (fullEl.dataset.wasRunning === "1") { loadCounts(); loadList(); loadCleanup(); }
+      fullEl.dataset.wasRunning = running ? "1" : "0";
+    }
+
+    async function startFullCheck(apply) {
+      const msg = apply
+        ? "Apply the full check?\n\n"
+          + "• Clear non-startups (hubs, programmes, events, funds, media, descriptions) go to Kept out (restorable).\n"
+          + "• People's names and doubtful records become \"Is this a startup?\" questions.\n"
+          + "• Likely duplicates become duplicate questions; clear ones are merged (Undo under Recent merges).\n"
+          + "• Old or large companies and wrong websites are only listed — nothing changes for them.\n\n"
+          + "Records you restored, confirmed, marked interesting or put in a use case are never moved."
+        : "Run a full check of every startup?\n\nChatGPT reads every record (about $5–8 of this month's budget, 15–30 minutes). It only reports — nothing changes until you apply.";
+      if (!confirmAction(msg)) return;
+      try {
+        await api.startFullCheck(apply);
+        toast(apply ? "Applying the full check — you can keep working" : "Full check started — you can keep working");
+      } catch (err) { toast(err.message, "error"); }
+      loadFullCheck();
+    }
+
+    async function startCleanup() {
+      if (!confirmAction("Clear up the Review Inbox with ChatGPT?\n\n"
+          + "• Values written differently and impossible staff sizes: the stored value is kept.\n"
+          + "• What the company GPT is sure of is settled; the rest stays for you with its reasoning.\n"
+          + "• Duplicates are merged only when it is sure AND they share their website or a founder (Undo under Recent merges).\n"
+          + "• A field is changed only from the startup's own website (shown in its History).\n"
+          + "• Clear non-startups go to Kept out (restorable).\n\n"
+          + "It runs in the background and takes a few minutes.")) return;
+      try {
+        await api.startReviewCleanup();
+        toast("Clear-up started — you can keep working");
+      } catch (err) { toast(err.message, "error"); }
+      loadCleanup();
+    }
     const countsEl = el.querySelector("#counts");
     const queueActions = el.querySelector("#queue-actions");
     const bulkToolbar = el.querySelector("#bulk-toolbar");
@@ -320,7 +478,7 @@ export default {
         const [groupsRes, singlesRes, dupRes] = await Promise.all([
           wantGroups ? api.listReviewsGrouped({ ...commonFilters, limit: PAGE_SIZE, offset: groupsGetOffset ? state.offset : 0 }) : Promise.resolve({ groups: [] }),
           wantSingles ? api.listReviews({ ...commonFilters, review_type: (state.type && state.type !== "field_update") ? state.type : undefined, limit: PAGE_SIZE, offset: singlesGetOffset ? state.offset : 0 }) : Promise.resolve({ reviews: [] }),
-          wantDupGroups ? api.listDuplicateGroups({ q: commonFilters.q, risk_level: commonFilters.risk_level, evidence_level: commonFilters.evidence_level, limit: 1000 }) : Promise.resolve({ groups: [] }),
+          wantDupGroups ? api.listDuplicateGroups({ q: commonFilters.q, risk_level: commonFilters.risk_level, evidence_level: commonFilters.evidence_level, run_id: commonFilters.run_id, limit: 1000 }) : Promise.resolve({ groups: [] }),
         ]);
         // The 10s poll used to rebuild the list AND the open review every
         // time — the detail pane flashed a spinner, re-fetched the review and
@@ -1615,6 +1773,8 @@ export default {
       document.removeEventListener("keydown", onKeydown);
       stopEsc();
       stopPoll();
+      clearTimeout(cleanupTimer);
+      clearTimeout(fullTimer);
     };
   },
 };

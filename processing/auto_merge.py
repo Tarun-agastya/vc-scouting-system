@@ -90,6 +90,41 @@ def real_domain(website: Optional[str]) -> Optional[str]:
     return _identity_domain(cleaned) if cleaned else None
 
 
+# Subdomains of one company's site are one website (15 Dec 2026: en.smapone.com
+# vs smapone.com and api.echobot.de vs echobot.de blocked merges as "two real
+# domains"). matcher.extract_domain only strips "www.", and fingerprints are
+# built from it, so the comparison is widened here, not there.
+_TWO_LEVEL = {"co.uk", "org.uk", "ac.uk", "com.au", "co.at", "or.at", "ac.at", "gv.at", "co.nz",
+              "co.jp", "com.br", "co.il", "co.in", "com.cn", "com.tr", "co.za"}
+# a site builder's subdomain is the tenant's own site, never the builder's
+_PLATFORMS = {"wixsite.com", "vercel.app", "netlify.app", "herokuapp.com", "carrd.co", "framer.website",
+              "framer.ai", "framer.app", "squarespace.com", "wordpress.com", "blogspot.com", "myshopify.com",
+              "azurewebsites.net", "web.app", "pages.dev", "jimdosite.com", "webflow.io", "notion.site",
+              "github.io", "softr.app", "super.site"}
+# a newsletter's tracking or mail host is not anyone's company website
+_NOT_A_SITE = {"mail", "newsletter", "email", "click", "links", "track", "tracking"}
+
+
+def site_key(domain: Optional[str]) -> Optional[str]:
+    """The website a domain belongs to: "en.smapone.com" -> "smapone.com";
+    "acme.webflow.io" stays itself; "mail.gruenderszene.de" -> None."""
+    if not domain:
+        return None
+    labels = domain.lower().strip(".").split(".")
+    if len(labels) > 2 and labels[0] in _NOT_A_SITE:
+        return None
+    n = 3 if ".".join(labels[-2:]) in _TWO_LEVEL else 2
+    reg = ".".join(labels[-n:])
+    if reg in _PLATFORMS or reg in _multitenant():
+        return domain.lower()
+    return reg
+
+
+def _multitenant() -> set:
+    from processing.matcher import _multitenant_domains
+    return _multitenant_domains()
+
+
 def same_entity(a, b) -> tuple:
     """
     (True, "rule text") when a and b are safely the same company, else
@@ -122,7 +157,7 @@ def same_entity(a, b) -> tuple:
                 return False, "a record is flagged by verification"
 
     da, db_ = real_domain(_get(a, "website")), real_domain(_get(b, "website"))
-    if da and db_ and da != db_:
+    if da and db_ and site_key(da) != site_key(db_):
         return False, f"two real domains ({da} vs {db_})"
 
     for f in _CONFLICT_FIELDS:
@@ -173,7 +208,7 @@ def model_and_signal(review, keeper, loser) -> tuple:
         return False, "the model is not sure they are the same company"
     if not str(adj.get("model") or "").startswith("gpt-"):
         return False, "judged by the local model, not the company GPT"
-    da, db_ = real_domain(_get(keeper, "website")), real_domain(_get(loser, "website"))
+    da, db_ = site_key(real_domain(_get(keeper, "website"))), site_key(real_domain(_get(loser, "website")))
     if da and db_ and da != db_:
         return False, "different websites"
     raw_k, raw_l = _get(keeper, "raw_data") or {}, _get(loser, "raw_data") or {}

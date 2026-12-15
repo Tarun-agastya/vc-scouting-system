@@ -73,6 +73,7 @@ TASKS = {
     "judge_fit":           ("Ask HubDrive: judge how a startup fits a need", False),
     "write_search_queries": ("Ask HubDrive: write web searches for a need", False),
     "adjudicate":          ("Review Inbox: duplicate and field decisions", False),
+    "full_check":          ("Full check: is every stored startup really a startup?", False),
     "recheck_record":      ("Recheck a stored startup against its source text", False),
     "label_entities":      ("Label names in a text: startup, person, event…", False),
     "site_strategy":       ("Decide how to crawl a source site", False),

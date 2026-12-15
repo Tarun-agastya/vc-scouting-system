@@ -75,7 +75,7 @@ def load_group(db, record_id: str):
 
 
 def list_groups(db, *, q: Optional[str] = None, risk_level: Optional[str] = None,
-                evidence_level: Optional[str] = None) -> list:
+                evidence_level: Optional[str] = None, run_id: Optional[str] = None) -> list:
     """One dict per group, newest activity first, for the inbox list."""
     from database.models import Startup
 
@@ -95,6 +95,8 @@ def list_groups(db, *, q: Optional[str] = None, risk_level: Optional[str] = None
         risk = "high" if any(r.risk_level == "high" for r in members) else members[0].risk_level
         if risk_level and risk != risk_level:
             continue
+        if run_id and not any(r.run_id == run_id for r in members):
+            continue                    # the inbox is filtered to one batch (15 Dec 2026 bug)
         levels = {(r.evidence or {}).get("evidence_level") for r in members}
         if evidence_level and evidence_level not in levels:
             continue

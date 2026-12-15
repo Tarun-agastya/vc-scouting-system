@@ -324,6 +324,66 @@ def resolver_last_run(db: Session = Depends(get_db)):
     return out
 
 
+# NOTE: declared BEFORE @router.get("/{review_id}"), which would otherwise swallow it.
+@router.get("/cleanup")
+def cleanup_status(db: Session = Depends(get_db)):
+    """The last "Clear up with ChatGPT" run: running or not, its progress, and
+    what it settled — plus whether it can run now and how many are open."""
+    from processing import jobs
+    from processing.review_cleanup import pending_counts, ready
+    ok, why = ready()
+    return {"ready": ok, "why_not": why or None, "pending": pending_counts(db),
+            "last": jobs.latest("review_cleanup")}
+
+
+@router.post("/cleanup")
+def cleanup_start(request: Request):
+    """Queue a clear-up (processing/review_cleanup.py) in the worker. Admins
+    only: it merges duplicates and applies researched values (each undoable).
+    One at a time."""
+    from api.identity import require_admin
+    from processing import actor, jobs
+    from processing.review_cleanup import ready
+    require_admin(request)
+    ok, why = ready()
+    if not ok:
+        raise HTTPException(status_code=409, detail=f"Can't clear up now: {why}.")
+    if jobs.unfinished("review_cleanup"):
+        raise HTTPException(status_code=409, detail="A clear-up is already running.")
+    job_id = jobs.enqueue("review_cleanup", {}, requested_by=actor.who_or_automatic())
+    return {"status": "queued", "job_id": job_id}
+
+
+@router.get("/full-check")
+def full_check_status():
+    """The last full check of every startup (processing/full_check.py)."""
+    from processing import jobs
+    from processing.full_check import ready
+    ok, why = ready()
+    return {"ready": ok, "why_not": why or None, "last": jobs.latest("full_check")}
+
+
+class FullCheckRequest(BaseModel):
+    apply: bool = False
+
+
+@router.post("/full-check")
+def full_check_start(request: Request, body: FullCheckRequest = FullCheckRequest()):
+    """Queue a full check — report only unless apply. Admins only: apply moves
+    clear non-startups to Kept out and merges duplicates (each restorable)."""
+    from api.identity import require_admin
+    from processing import actor, jobs
+    from processing.full_check import ready
+    require_admin(request)
+    ok, why = ready()
+    if not ok:
+        raise HTTPException(status_code=409, detail=f"Can't run the full check now: {why}.")
+    if jobs.unfinished("full_check"):
+        raise HTTPException(status_code=409, detail="A full check is already running.")
+    job_id = jobs.enqueue("full_check", {"apply": bool(body.apply)}, requested_by=actor.who_or_automatic())
+    return {"status": "queued", "job_id": job_id}
+
+
 @router.get("/autonomy")
 def autonomy(db: Session = Depends(get_db)):
     """
@@ -486,6 +546,7 @@ def list_duplicate_groups(
     q: Optional[str] = None,
     risk_level: Optional[str] = None,
     evidence_level: Optional[str] = None,
+    run_id: Optional[str] = None,
     limit: int = 200,
     offset: int = 0,
     db: Session = Depends(get_db),
@@ -493,7 +554,7 @@ def list_duplicate_groups(
     """Pending possible duplicates collapsed to one entry per company, every copy listed."""
     from processing.duplicate_groups import list_groups
 
-    groups = list_groups(db, q=q, risk_level=risk_level, evidence_level=evidence_level)
+    groups = list_groups(db, q=q, risk_level=risk_level, evidence_level=evidence_level, run_id=run_id)
     return {"total_groups": len(groups),
             "total_reviews": sum(g["review_count"] for g in groups),
             "groups": groups[offset:offset + limit]}

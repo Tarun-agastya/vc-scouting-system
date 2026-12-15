@@ -129,10 +129,10 @@ def _own_site_source(master, source_url) -> bool:
     """The cited page is on the startup's OWN website domain (its site or
     Impressum) — the only source an answer may be applied from (owner,
     15 Dec 2026). Third-party pages, directories and news never qualify."""
-    from processing.auto_merge import real_domain
+    from processing.auto_merge import real_domain, site_key
     if not source_url or not getattr(master, "website", None):
         return False
-    own, cited = real_domain(master.website), real_domain(source_url)
+    own, cited = site_key(real_domain(master.website)), site_key(real_domain(source_url))
     return bool(own and cited and own == cited)
 
 

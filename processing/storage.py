@@ -423,8 +423,15 @@ def clean_company_website(website: str, name: str = "") -> str:
     Returns "" for a rejected value rather than guessing, so the record is
     honestly website-less and the nightly web-verify can fill it properly.
     """
+    import re
     from processing.deduplicator import extract_domain
 
+    # 15 Dec 2026: Sifted scrambles paywalled text, and two records got
+    # "ujdsk://dfhnyd.mt/..." as a website. A web address is http(s) or bare.
+    scheme = re.match(r"\s*([A-Za-z][A-Za-z0-9+.-]*)://", website or "")
+    if scheme and scheme.group(1).lower() not in ("http", "https"):
+        logger.info(f"[Storage] Rejecting non-web address as website for '{name or '?'}': {website}")
+        return ""
     domain = extract_domain(website or "")
     if not domain:
         return website or ""

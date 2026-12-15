@@ -90,3 +90,7 @@ logs/archive/
 
 # built from imagecheck.swift on first use (templates/one_pager/sanitize.py)
 templates/one_pager/tools/imagecheck
+
+# full-check and inbox-agent run results (data, not code)
+reports/full_check/
+reports/inbox_agent/

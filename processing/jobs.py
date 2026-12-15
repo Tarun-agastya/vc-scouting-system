@@ -51,6 +51,8 @@ KINDS = {
     "legitimacy_check":     "Is-it-a-startup check",
     "standing_search":      "Ask HubDrive: nightly search for new startups",
     "site_watch":           "Website and news watch",
+    "review_cleanup":       "Review Inbox: clear up with ChatGPT",
+    "full_check":           "Full check of every startup and duplicate (ChatGPT)",
 }
 
 UNFINISHED = ("queued", "running")

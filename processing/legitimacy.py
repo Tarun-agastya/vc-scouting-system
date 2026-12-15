@@ -394,7 +394,13 @@ def check_one(db, review) -> str:
     judge = qwen_client.judge_entity(row.name, row.source_excerpt or "",
                                      row.short_description or row.description or "", founders)
     ev = dict(review.evidence or {})
-    ev["judge"] = judge
+    # when and by which model — so a clear-up doesn't ask the same model again
+    # (processing/review_cleanup.py)
+    from config import settings
+    from reasoning import cloud_llm
+    model = (cloud_llm.last_usage().get("model") if cloud_llm.routed("judge_entity") else "") \
+        or settings.ollama_reason_model
+    ev["judge"] = {**judge, "at": datetime.utcnow().isoformat(timespec="seconds"), "model": model}
     etype, sure = judge.get("entity_type"), judge.get("confidence") == "high"
     better = (judge.get("company_name") or "").strip()
     if better and _fold(better) == _fold(row.name):
