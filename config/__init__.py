@@ -171,6 +171,16 @@ class Settings(BaseSettings):
     #   cloud   every job on the company GPT; no local model is ever called —
     #           a failed call is retried, then the job fails visibly
     # Embeddings stay on Ollama until IT enables an OpenAI embedding model.
+    # Owner, 15 Dec 2026: a duplicate pair may also be merged when the company
+    # GPT says "same company" with high confidence AND the records share their
+    # own website domain or a founder (processing/auto_merge.model_and_signal).
+    # Snapshot and Undo as every merge; the backup gate still applies.
+    auto_merge_model_signal: bool = True
+    # Owner, 15 Dec 2026: a field the research step looked up is APPLIED when
+    # the company GPT picks a proposed value with high confidence and cites a
+    # page on the startup's own website (never website/name). Logged, undoable.
+    research_apply_own_site: bool = True
+    resolver_max_paid_searches: int = 20       # paid search only when the free engines find nothing
     llm_mode: str = "hybrid"
     # G2: how much text one extraction call reads when the company GPT does it
     # — whole pages instead of the 1,800-character pieces the 7B needed, so

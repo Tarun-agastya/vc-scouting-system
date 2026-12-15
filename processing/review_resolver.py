@@ -71,11 +71,25 @@ def _parse_at(value):
         return None
 
 
-def _fresh(judged_at) -> bool:
-    """Judged recently enough that asking the (deterministic) model again is waste."""
+def _judge_model() -> str:
+    """The model that judges reviews now: the company GPT's smart tier when
+    "adjudicate" goes there, else the local adjudicator."""
+    from config import settings
+    from reasoning import cloud_llm
+    if cloud_llm.routed("adjudicate"):
+        return cloud_llm.model_for("adjudicate")
+    return getattr(settings, "adjudicator_model", None) or settings.ollama_reason_model
+
+
+def _fresh(judged_at, model: str = None) -> bool:
+    """Judged recently enough that asking the (deterministic) model again is
+    waste — by the SAME model. A verdict from another model (the local one,
+    before the move to the company GPT on 15 Dec 2026) is never fresh."""
     from datetime import timedelta
 
     from config import settings
+    if model is not None and model != _judge_model():
+        return False
     return bool(judged_at) and judged_at > datetime.utcnow() - timedelta(days=settings.resolver_rejudge_days)
 
 
@@ -166,12 +180,15 @@ async def _resolve_field_updates(db, limit: int, apply: bool, stats: dict,
                       for r, _c in items
                       if ((r.evidence or {}).get("field_adjudications") or {}).get(field)), None)
         same_inputs = prior is not None and {str(x).strip() for x in prior} == considered
-        return (max(stamps) if stamps else None), same_inputs
+        model = next((((r.evidence or {}).get("field_adjudications") or {}).get(field, {}).get("model")
+                      for r, _c in items
+                      if ((r.evidence or {}).get("field_adjudications") or {}).get(field)), "")
+        return (max(stamps) if stamps else None), same_inputs, model
 
     ordered = []
     for key, items in groups.items():
-        judged_at, same_inputs = _group_state(key, items)
-        if same_inputs and _fresh(judged_at):
+        judged_at, same_inputs, model = _group_state(key, items)
+        if same_inputs and _fresh(judged_at, model):
             continue
         ordered.append((judged_at or datetime.min, key, items))
     ordered.sort(key=lambda t: t[0])
@@ -361,7 +378,7 @@ async def _resolve_duplicates(db, limit: int, apply: bool, stats: dict,
     candidates = []
     for r in query.order_by(DuplicateReview.created_at.asc()).all():
         at = _parse_at(((r.evidence or {}).get("adjudication") or {}).get("at"))
-        if _fresh(at):
+        if _fresh(at, ((r.evidence or {}).get("adjudication") or {}).get("model") or ""):
             continue
         candidates.append((at or datetime.min, r.created_at or datetime.min, r))
     candidates.sort(key=lambda t: (t[0], t[1]))
@@ -473,4 +490,79 @@ async def resolve_pending(limit: int = 120, *, apply: bool = False,
         db.close()
 
     logger.info(f"[Resolver] run complete: {dict(stats)}")
+    return dict(stats)
+
+
+# ── Stored verdicts + rule-based cleanup (15 Dec 2026) ───────────────────────
+
+STAFF_BANDS = {"1-10", "11-50", "51-200", "201-500", "500+"}
+
+
+def _same_value(field: str, old, new) -> bool:
+    """The same value written differently: "Series-A2" / "Series A2",
+    "ES" / "Spain", "München" / "Munich". Comparison only."""
+    from processing.field_policy import norm_value
+    return bool(old) and bool(new) and norm_value(old, field=field) == norm_value(new, field=field)
+
+
+def apply_stored(*, apply: bool = False) -> dict:
+    """
+    Close what the rules already allow, without asking any model again:
+
+      * a proposal that is the stored value written differently, or a staff
+        size that isn't one of HubDrive's bands -> keep the stored value;
+      * the current judge model's stored verdict, when the usual policy allows
+        it (group_may_auto_apply: "keep stored", high confidence, not an
+        identity field; may_auto_apply: "different companies", high) — the
+        same two functions the nightly run uses, so nothing new is allowed.
+
+    Dry run unless apply=True. Every closing is by="resolver" (machine-marked,
+    so it never counts as a person's decision in the trust ledger).
+    """
+    from collections import Counter
+    from database.connection import SessionLocal
+    from database.models import DuplicateReview
+    from processing.dedup_adjudicator import may_auto_apply
+    from processing.field_adjudicator import group_may_auto_apply
+    from processing.review_actions import record_rejection, settle_field_keep
+
+    stats = Counter()
+    db = SessionLocal()
+    try:
+        judge = _judge_model()
+        for r in (db.query(DuplicateReview).filter(DuplicateReview.status == "pending",
+                                                   DuplicateReview.review_type == "field_update").all()):
+            for field, change in list(_proposed(r).items()):
+                if not isinstance(change, dict):
+                    continue
+                old, new = change.get("old"), change.get("new")
+                adj = ((r.evidence or {}).get("field_adjudications") or {}).get(field) or {}
+                if _same_value(field, old, new):
+                    why = "same value, written differently"
+                elif field == "employee_count" and new and str(new).strip() not in STAFF_BANDS:
+                    why = "not one of the staff-size bands"
+                elif adj.get("model") == judge and group_may_auto_apply(adj, field):
+                    why = f"{judge}: keep stored (high)"
+                else:
+                    continue
+                stats[why] += 1
+                if apply:
+                    stats[settle_field_keep(db, r, field, by="resolver")] += 1
+            if apply:
+                db.commit()
+        for r in (db.query(DuplicateReview).filter(DuplicateReview.status == "pending",
+                                                   DuplicateReview.review_type == "possible_duplicate").all()):
+            adj = (r.evidence or {}).get("adjudication") or {}
+            if adj.get("model") == judge and may_auto_apply(adj):
+                stats[f"{judge}: different companies (high)"] += 1
+                if apply:
+                    record_rejection(db, r, commit=False, by="resolver")
+                    stats["closed"] += 1
+        if apply:
+            db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
     return dict(stats)

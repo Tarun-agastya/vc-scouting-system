@@ -233,8 +233,26 @@ def excerpt_around(text: str, name: str, size: int = 2000) -> str:
     return text[start:start + size]
 
 
+# A placeholder left in an answer ("[email]", "[PERSON_3]", "[PARTNER]") is not
+# a value: it must never be stored or proposed as an update (trial, 15 Dec 2026:
+# seven contact emails were nearly replaced by "[email]").
+_LEFT_PLACEHOLDER = re.compile(r"\[(?:email|phone|address|web address|(?:PERSON|EMAIL|PHONE|COMPANY|FIGURE|HIDDEN)_\d+|PARTNER)\]",
+                               re.IGNORECASE)
+
+
+def _drop_placeholders(s: dict) -> dict:
+    for k, v in list(s.items()):
+        if isinstance(v, str) and _LEFT_PLACEHOLDER.search(v):
+            s[k] = "" if k in ("name", "website", "contact_info", "address", "city", "country") or \
+                _LEFT_PLACEHOLDER.fullmatch(v.strip()) else _LEFT_PLACEHOLDER.sub("", v).strip()
+        elif isinstance(v, list):
+            s[k] = [x for x in v if not (isinstance(x, str) and _LEFT_PLACEHOLDER.search(x))]
+    return s
+
+
 def _normalize_startup(s: dict) -> dict:
     """Convert empty-string sentinels to None so upsert_startup sees null values."""
+    s = _drop_placeholders(s)
     for field in _NULLABLE_STR_FIELDS:
         if s.get(field) == "":
             s[field] = None
@@ -775,7 +793,9 @@ class QwenClient:
         tried_cloud = cloud_llm.routed(task)
         out = self._cloud_first(task, system, prompt, schema, num_predict, ref, known_names, keep)
         if out is not None:
-            return out, settings.cloud_llm_model
+            # the model that actually answered (tier and budget decide it),
+            # not the old single-model setting
+            return out, cloud_llm.last_usage().get("model") or cloud_llm.model_for(task)
         # The caller skipped the GPU lock because the cloud was meant to answer
         # (processing/gpu_lock.gpu_for); falling back, queue for the local
         # model at least within this process.

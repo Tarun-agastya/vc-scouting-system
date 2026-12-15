@@ -297,3 +297,23 @@ def test_a_record_is_never_both_keeper_and_loser_in_one_batch(make, db):
         db.query(MergeSnapshot).filter(MergeSnapshot.keeper_id.in_([a, b])).delete(
             synchronize_session=False)
         db.commit()
+
+
+def test_the_company_gpt_merges_only_with_a_hard_sign():
+    """Owner, 15 Dec 2026: model + hard evidence may merge; one opinion alone
+    never does, nor a bare shared surname, nor conflicting websites."""
+    from types import SimpleNamespace as NS
+    from processing.auto_merge import model_and_signal
+    sure = {"adjudication": {"verdict": "same_company", "confidence": "high", "model": "gpt-6.1-sol"}}
+    rec = lambda web=None, founders=(): NS(website=web, raw_data={"founders": list(founders)})
+    ok, why = model_and_signal(NS(evidence=sure), rec("https://acme.de"), rec("https://www.acme.de/team"))
+    assert ok and "same website" in why
+    ok, _ = model_and_signal(NS(evidence=sure), rec(founders=["Anna Berg"]), rec(founders=["anna berg"]))
+    assert ok
+    assert not model_and_signal(NS(evidence=sure), rec(founders=["Nguyen"]), rec(founders=["Nguyen"]))[0]
+    assert not model_and_signal(NS(evidence=sure), rec("https://acme.de"), rec("https://acme.com"))[0]
+    assert not model_and_signal(NS(evidence=sure), rec(), rec())[0], "the model alone never merges"
+    unsure = {"adjudication": {**sure["adjudication"], "confidence": "medium"}}
+    assert not model_and_signal(NS(evidence=unsure), rec("https://acme.de"), rec("https://acme.de"))[0]
+    local = {"adjudication": {**sure["adjudication"], "model": "qwen3:14b"}}
+    assert not model_and_signal(NS(evidence=local), rec("https://acme.de"), rec("https://acme.de"))[0]

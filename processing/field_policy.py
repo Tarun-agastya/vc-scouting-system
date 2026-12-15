@@ -168,8 +168,25 @@ def norm_value(v, *, field: str = None) -> str:
     s = "".join(c for c in s if not unicodedata.combining(c))
     if field == "funding_stage":
         s = s.replace("-", " ")
+        s = re.sub(r"\bstage\b", "", s)            # "Seed-Stage" is "Seed" (15 Dec 2026)
     s = " ".join(s.split())
+    if field == "country" and s in _ISO2:
+        s = _ISO2[s]                                # "ES" is "Spain" (15 Dec 2026)
     return _SYNONYMS.get(s, s)
+
+
+# Two-letter country codes as extraction sometimes writes them (15 Dec 2026:
+# "Spain" vs "ES", "Netherlands" vs "NL" sat in the Review Inbox). Comparison
+# only, used for the country field.
+_ISO2 = {
+    "de": "germany", "at": "austria", "ch": "switzerland", "fr": "france", "it": "italy", "es": "spain",
+    "pt": "portugal", "nl": "netherlands", "be": "belgium", "lu": "luxembourg", "dk": "denmark",
+    "se": "sweden", "no": "norway", "fi": "finland", "is": "iceland", "ie": "ireland",
+    "gb": "united kingdom", "pl": "poland", "cz": "czech republic", "sk": "slovakia", "hu": "hungary",
+    "si": "slovenia", "hr": "croatia", "ro": "romania", "bg": "bulgaria", "gr": "greece", "ee": "estonia",
+    "lv": "latvia", "lt": "lithuania", "mt": "malta", "cy": "cyprus", "us": "united states",
+    "ca": "canada", "il": "israel", "tr": "turkey", "ua": "ukraine", "rs": "serbia",
+}
 
 
 def _ratio(a: str, b: str) -> float:

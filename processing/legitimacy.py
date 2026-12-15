@@ -419,8 +419,11 @@ def check_one(db, review) -> str:
     # was accepted that way (19 Nov 2026). It needs its own website (below)
     # or the owner.
     person_doubt = "model_says_person" in signals
+    # Owner, 15 Dec 2026: the model alone never confirms a startup — its own
+    # website must match the name too (the company GPT called five people in a
+    # "logo grid" startups with high confidence).
     if (not shaped and not person_doubt and sure and judge.get("is_startup") and etype == "startup"
-            and not better) or \
+            and not better and website_matches_name(row.name, row.website)) or \
             (spot and not (sure and not judge.get("is_startup"))):
         close("approved", "accepted by the second opinion" if not spot else "spot check passed")
         return "accepted"

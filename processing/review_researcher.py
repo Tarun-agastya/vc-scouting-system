@@ -61,7 +61,9 @@ logger = logging.getLogger(__name__)
 # field, so group_may_auto_apply (reused unchanged from field_adjudicator)
 # already refuses to auto-close it regardless of verdict; research can still
 # attach useful evidence for a human even though it can never close this one.
-RESEARCH_FIELDS = {"city", "website", "funding_stage", "address", "country", "contact_info"}
+RESEARCH_FIELDS = {"city", "website", "funding_stage", "address", "country", "contact_info",
+                   # 15 Dec 2026: the company GPT can read these off a site too
+                   "employee_count", "founded_year"}
 
 _FIELD_QUERY_HINT = {
     "city": "headquarters location city",
@@ -70,7 +72,111 @@ _FIELD_QUERY_HINT = {
     "address": "company address",
     "country": "headquarters country",
     "contact_info": "contact phone email",
+    "employee_count": "team size employees",
+    "founded_year": "founded year gegründet",
 }
+
+
+_OWN_PAGE = None
+
+
+def _own_site_pages(website: str, max_pages: int = 4) -> list:
+    """The startup's OWN pages — home, Impressum/contact, about/team — as
+    search-result-shaped dicts, read directly (free, and exactly the source an
+    answer may be applied from). The free search engines often returned
+    unrelated pages (15 Dec 2026: a stockbroker for "Ferm Labs")."""
+    import re
+    from urllib.parse import urljoin, urlparse
+    from processing.page_fetch import fetch
+
+    global _OWN_PAGE
+    if _OWN_PAGE is None:
+        _OWN_PAGE = re.compile(r"impressum|imprint|legal|kontakt|contact|about|ueber-uns|uber-uns|über-uns|"
+                               r"team|unternehmen|company|wir", re.I)
+    home = (website or "").strip()
+    if not home:
+        return []
+    if "//" not in home:
+        home = "https://" + home
+    try:
+        first = fetch(home)
+    except Exception:
+        return []
+    if not first.get("ok"):
+        return []
+    site = first["final_url"]
+    out = [{"url": site, "title": "home page", "snippet": " ".join((first.get("text") or "").split())[:2500]}]
+    links = []
+    for href in re.findall(r'href=["\']([^"\'#?]+)', first.get("html") or ""):
+        url = urljoin(site, href)
+        if urlparse(url).netloc == urlparse(site).netloc and _OWN_PAGE.search(urlparse(url).path) \
+                and url.rstrip("/") not in {u.rstrip("/") for u in links + [site]}:
+            links.append(url)
+    # Impressum/contact first: that's where city, address and founding facts are
+    links.sort(key=lambda u: 0 if re.search(r"impressum|imprint|legal|kontakt|contact", u, re.I) else 1)
+    for url in links[: max_pages - 1]:
+        try:
+            page = fetch(url)
+        except Exception:
+            continue
+        if page.get("ok") and (page.get("text") or "").strip():
+            out.append({"url": page["final_url"], "title": urlparse(url).path.strip("/") or "page",
+                        "snippet": " ".join(page["text"].split())[:2500]})
+    return out
+
+
+def _own_site_source(master, source_url) -> bool:
+    """The cited page is on the startup's OWN website domain (its site or
+    Impressum) — the only source an answer may be applied from (owner,
+    15 Dec 2026). Third-party pages, directories and news never qualify."""
+    from processing.auto_merge import real_domain
+    if not source_url or not getattr(master, "website", None):
+        return False
+    own, cited = real_domain(master.website), real_domain(source_url)
+    return bool(own and cited and own == cited)
+
+
+def _apply_sourced(db, master, field, winner, items, stats, source_url) -> None:
+    """Write the researched value, logged (History, "resolver") and
+    undoable, and settle only THIS field on every review in the group —
+    a review proposing other fields too keeps them pending."""
+    from sqlalchemy.orm.attributes import flag_modified
+
+    from processing.change_log import changes_from
+    from processing.review_actions import settle_field_keep
+    from processing.storage import _sanitize_for_column
+
+    ok, cleaned = _sanitize_for_column(field, winner)
+    if not ok:
+        return
+    with changes_from("resolver", detail=f"researched '{field}' on its own website {source_url}"):
+        setattr(master, field, cleaned)
+        master.updated_at = datetime.utcnow()
+        db.flush()
+    now = datetime.utcnow()
+    for r, c in items:
+        prop = dict(r.proposed_changes or {})
+        if str(c.get("new")).strip() == str(winner).strip():
+            ev = dict(r.evidence or {})
+            ev["auto_applied"] = {"field": field, "value": winner, "source_url": source_url,
+                                  "at": now.isoformat(timespec="seconds")}
+            r.evidence = ev
+            flag_modified(r, "evidence")
+            prop.pop(field, None)
+            if prop:
+                r.proposed_changes = prop          # other fields stay for a person
+                flag_modified(r, "proposed_changes")
+            else:
+                r.status, r.resolved_at = "approved", now
+        else:
+            settle_field_keep(db, r, field, by="resolver")
+    db.commit()
+    try:
+        from api.routes.reviews import _reindex
+        _reindex(db, master)
+    except Exception as exc:
+        logger.warning(f"[Researcher] reindex after a sourced apply failed: {exc}")
+    stats["auto_applied"] += 1
 
 _CONSECUTIVE_FAILURE_THRESHOLD = 3
 
@@ -278,6 +384,25 @@ async def research_pending(limit: int = 40, *, apply: bool = False,
                 if field in RESEARCH_FIELDS and isinstance(change, dict):
                     groups[(r.master_id, field)].append((r, change))
 
+        # 15 Dec 2026: skip what the current model researched recently (it
+        # started from the oldest every time and never got further), and
+        # research first where the startup has a website — only an answer
+        # from its own site can be applied.
+        from processing.review_resolver import _fresh, _parse_at
+        def _researched(items, field):
+            notes = [((r.evidence or {}).get("research") or {}).get(field) or {} for r, _c in items]
+            notes = [n for n in notes if n]
+            return (_fresh(_parse_at(notes[0].get("at")), notes[0].get("model") or "") if notes else False)
+        order = []
+        for (mid, field), items in groups.items():
+            if _researched(items, field):
+                stats["skipped_recently_researched"] += 1
+                continue
+            site = db.query(Startup.website).filter(Startup.id == mid).scalar()
+            order.append((0 if site and field != "website" else 1, (mid, field), items))
+        order.sort(key=lambda t: t[0])
+        groups = {key: items for _p, key, items in order}
+
         loop = asyncio.get_event_loop()
         consecutive_failures = 0
         searches_used = 0
@@ -302,7 +427,20 @@ async def research_pending(limit: int = 40, *, apply: bool = False,
             candidates = [c.get("new") for _r, c in items]
 
             query_text = _build_query(master, field)
-            results = await loop.run_in_executor(None, web_search, query_text, 5)
+            # free search engines first; the paid chain only when they find
+            # nothing, under its own cap (15 Dec 2026)
+            from ingestion.web_search import FREE_PROVIDERS
+            results = await loop.run_in_executor(
+                None, lambda: web_search(query_text, 5, providers=FREE_PROVIDERS))
+            if not results and stats.get("paid_searches", 0) < settings.resolver_max_paid_searches:
+                results = await loop.run_in_executor(None, web_search, query_text, 5)
+                stats["paid_searches"] += 1
+            # the startup's own pages first (read directly, free)
+            if field != "website" and getattr(master, "website", None):
+                own = await loop.run_in_executor(None, _own_site_pages, master.website)
+                if own:
+                    stats["own_sites_read"] += 1
+                results = own + [x for x in (results or []) if x.get("url") not in {o["url"] for o in own}]
             searches_used += 1
             stats["searches_used"] = searches_used
 
@@ -344,6 +482,12 @@ async def research_pending(limit: int = 40, *, apply: bool = False,
                 ev["web_verdict"] = {
                     "summary": res["reasoning"], "source_url": res.get("source_url")}
                 ev["search_results"] = results
+                research = dict(ev.get("research") or {})
+                research[field] = {"at": datetime.utcnow().isoformat(timespec="seconds"),
+                                   "model": res.get("model") or "",
+                                   "winner": res.get("winner"), "confidence": res.get("confidence"),
+                                   "source_url": res.get("source_url")}
+                ev["research"] = research
                 r.evidence = ev
                 flag_modified(r, "evidence")
                 r.llm_explanation = (
@@ -357,6 +501,13 @@ async def research_pending(limit: int = 40, *, apply: bool = False,
                         stats["auto_closed"] += 1
                     elif outcome == "trimmed":
                         stats["field_settled"] = stats.get("field_settled", 0) + 1
+            elif (apply and settings.research_apply_own_site and res.get("winner") is not None
+                  and not res.get("none_fit") and res.get("confidence") == "high"
+                  and field not in ("website", "name")
+                  and _own_site_source(master, res.get("source_url"))):
+                # Owner, 15 Dec 2026: an answer read off the startup's own
+                # site with high confidence is applied — logged and undoable.
+                _apply_sourced(db, master, field, res["winner"], items, stats, res.get("source_url"))
             db.commit()
     except Exception as exc:
         db.rollback()

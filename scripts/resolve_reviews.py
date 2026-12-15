@@ -45,6 +45,8 @@ def main():
                     help="close the confident reversible-direction verdicts")
     ap.add_argument("--type", choices=["field_update", "possible_duplicate"], default=None,
                     help="judge only this review type (default: both; ignored with --research)")
+    ap.add_argument("--apply-stored", action="store_true",
+                    help="close what the stored verdicts and the cleanup rules allow (dry run; add --apply)")
     ap.add_argument("--auto-merge", action="store_true",
                     help="A2: list (dry-run) or, with --apply, merge identical-name duplicates "
                         "by rule. Needs a fresh backup. Each merge is undoable.")
@@ -52,6 +54,13 @@ def main():
                     help="Phase 3: search the web for the fields stored data can't settle "
                         "(city, website, funding_stage, address, country, contact_info)")
     args = ap.parse_args()
+
+    if args.apply_stored:
+        from processing.review_resolver import apply_stored
+        for k, v in sorted(apply_stored(apply=args.apply).items(), key=lambda kv: -kv[1]):
+            print(f"  {v:5}  {k}")
+        print("applied" if args.apply else "dry run — add --apply to close these")
+        return
 
     if args.apply:
         print("--apply will close reviews where the model says the stored value")

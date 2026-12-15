@@ -228,7 +228,7 @@ def test_the_adjudicator_reports_which_model_decided(fakes, monkeypatch):
     rec = _record()
     assert adjudicate_pair(rec, rec)["model"] != settings.cloud_llm_model
     switch_on(monkeypatch, ["adjudicate"])
-    assert adjudicate_pair(rec, rec)["model"] == settings.cloud_llm_model
+    assert adjudicate_pair(rec, rec)["model"] == settings.cloud_llm_model_smart, "the model that answered"
 
 
 def test_nothing_outside_qwen_client_calls_the_local_model_directly():

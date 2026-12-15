@@ -229,3 +229,17 @@ def test_consecutive_failures_stop_without_raising(make, db, monkeypatch):
     assert "error" not in stats
     db.expire_all()
     assert len(_pending(db, rid)) == 1  # untouched
+
+
+def test_only_the_startups_own_site_counts_as_a_source():
+    """Owner, 15 Dec 2026: a researched value is applied only when the cited
+    page is on the startup's own website domain."""
+    from types import SimpleNamespace as NS
+    from processing.review_researcher import _own_site_source
+    m = NS(website="https://www.acme-robotics.de")
+    assert _own_site_source(m, "https://acme-robotics.de/impressum")
+    assert _own_site_source(m, "https://www.acme-robotics.de/en/team")
+    assert not _own_site_source(m, "https://www.crunchbase.com/organization/acme-robotics")
+    assert not _own_site_source(m, "https://www.linkedin.com/company/acme-robotics")
+    assert not _own_site_source(NS(website=None), "https://acme-robotics.de/impressum")
+    assert not _own_site_source(m, None)

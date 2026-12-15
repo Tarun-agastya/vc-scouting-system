@@ -401,6 +401,44 @@ def redact(text: str) -> str:
     return _PHONE.sub("[phone]", _EMAIL.sub("[email]", text or ""))
 
 
+_CONTACT_PH = re.compile(r"\[?(EMAIL|PHONE)_(\d+)\]?")
+
+
+def _contact_placeholders(text: str, cmap: dict) -> str:
+    """Emails and phone numbers -> [EMAIL_n] / [PHONE_n], the same number for
+    the same value; `cmap` collects them to be put back into the answer.
+    Done FIRST, before people's names are swapped — the trial on 15 Dec 2026
+    showed why: "cedric.leppla@acyla-digital.de" had its name part swapped,
+    the address was then no longer recognised, and its domain went out. And
+    with a bare "[email]" the model could only write that back as the
+    startup's contact, which HubDrive then proposed as an update."""
+    by_value = {v: k for k, v in cmap.items()}
+
+    def put(kind):
+        def sub(m):
+            v = m.group(0)
+            if v not in by_value:
+                n = sum(1 for k in cmap if k.startswith(f"[{kind}_")) + 1
+                by_value[v] = f"[{kind}_{n}]"
+                cmap[by_value[v]] = v
+            return by_value[v]
+        return sub
+    text = _EMAIL.sub(put("EMAIL"), text or "")
+    return _PHONE.sub(put("PHONE"), text)
+
+
+def _restore_contacts(obj, cmap: dict):
+    if not cmap:
+        return obj
+    if isinstance(obj, str):
+        return _CONTACT_PH.sub(lambda m: cmap.get(f"[{m.group(1)}_{m.group(2)}]", m.group(0)), obj)
+    if isinstance(obj, list):
+        return [_restore_contacts(x, cmap) for x in obj]
+    if isinstance(obj, dict):
+        return {k: _restore_contacts(v, cmap) for k, v in obj.items()}
+    return obj
+
+
 _CACHE_S = 600
 _partner_cache: tuple = (0.0, None)
 
@@ -517,10 +555,15 @@ def prepare(system: str, user: str, known_names=(), keep=()) -> tuple:
         raise CloudUnavailable("partner_term")
     # One mapping for the whole call; the user text is masked again last so a
     # name first found in the system text is masked there too.
+    # Contact details first (see _contact_placeholders), then people's names.
+    contacts: dict = {}
+    user = _contact_placeholders(user, contacts)
+    system = _contact_placeholders(system, contacts)
     mapping: dict = {}
     user, mapping = pseudonymize.mask(user, known_names, keep, mapping)
     system, mapping = pseudonymize.mask(system, known_names, keep, mapping)
     user, mapping = pseudonymize.mask(user, known_names, keep, mapping)
+    mapping.update(contacts)         # restored after the answer (_restore_contacts)
     return redact(system), redact(user), mapping
 
 
@@ -656,9 +699,10 @@ def _call(task, system, user, response_format, max_tokens, ref, benchmark, known
     usd = cost_usd(model, t_in, t_cached, t_out)
     _count(usd)
     _last.usage = {"in": t_in, "out": t_out, "cached": t_cached, "usd": usd, "model": model}
-    _record(task, ref, chars, True, int((time.monotonic() - started) * 1000), None, len(mapping), t_in, t_out,
+    _record(task, ref, chars, True, int((time.monotonic() - started) * 1000), None, sum(1 for k in mapping if k.startswith("[PERSON_")), t_in, t_out,
             model=model, tokens_cached=t_cached, usd=usd)
     out = pseudonymize.unmask(out, mapping)
+    out = _restore_contacts(out, {k: v for k, v in mapping.items() if _CONTACT_PH.fullmatch(k)})
     if strip_map:
         from reasoning import strip_private
         out = strip_private.restore(out, strip_map)

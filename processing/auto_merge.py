@@ -158,6 +158,36 @@ def same_entity(a, b) -> tuple:
     return True, "identical name, agree on " + "/".join(agreeing)
 
 
+def model_and_signal(review, keeper, loser) -> tuple:
+    """
+    (True, "rule text") when the company GPT judged the pair the same company
+    with high confidence AND a hard, independent sign agrees: the same own
+    website domain, or a founder on both records — and no conflicting
+    websites. Owner, 15 Dec 2026: one model's opinion alone never merges;
+    model + hard evidence may (snapshot and Undo as every merge).
+    """
+    from reasoning.pseudonymize import founder_names_in
+
+    adj = (review.evidence or {}).get("adjudication") or {}
+    if adj.get("verdict") != "same_company" or adj.get("confidence") != "high":
+        return False, "the model is not sure they are the same company"
+    if not str(adj.get("model") or "").startswith("gpt-"):
+        return False, "judged by the local model, not the company GPT"
+    da, db_ = real_domain(_get(keeper, "website")), real_domain(_get(loser, "website"))
+    if da and db_ and da != db_:
+        return False, "different websites"
+    raw_k, raw_l = _get(keeper, "raw_data") or {}, _get(loser, "raw_data") or {}
+    fk = {f.lower() for f in founder_names_in(raw_k.get("founders") if isinstance(raw_k, dict) else None)}
+    fl = {f.lower() for f in founder_names_in(raw_l.get("founders") if isinstance(raw_l, dict) else None)}
+    if da and db_ and da == db_:
+        return True, f"company GPT: same company (high) + same website {da}"
+    # a full name only: a bare surname ("nguyen") is far too common to be proof
+    shared = sorted(f for f in (fk & fl) if len(f.split()) >= 2)
+    if shared:
+        return True, f"company GPT: same company (high) + same founder {shared[0]}"
+    return False, "no shared website or founder"
+
+
 def _repoint_or_close_other_reviews(db, loser_id, keeper_id, this_review_id) -> dict:
     """
     merge_records deletes the loser but knows nothing about OTHER pending
@@ -262,6 +292,12 @@ def find_eligible(db, limit: int = 50, master_ids=None):
             rejected["chained with another merge in this batch (next run)"] += 1
             continue
         ok, why = same_entity(keeper, loser)
+        if not ok:
+            from config import settings
+            if getattr(settings, "auto_merge_model_signal", False):
+                ok2, why2 = model_and_signal(r, keeper, loser)
+                if ok2:
+                    ok, why = True, why2
         if not ok:
             rejected[why.split(" (")[0]] += 1
             continue

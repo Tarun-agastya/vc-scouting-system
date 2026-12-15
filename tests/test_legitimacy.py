@@ -235,16 +235,24 @@ def _search(monkeypatch, official=None):
     return calls
 
 
-def test_a_clear_second_opinion_accepts_without_searching(make, db, enforce, monkeypatch):
-    from database.models import DuplicateReview
+def test_a_clear_second_opinion_accepts_only_with_its_own_website(make, db, enforce, monkeypatch):
+    """Owner, 15 Dec 2026: the model alone never confirms a startup — the
+    company GPT called five people in a logo grid startups. Without a website
+    the sure opinion goes on to the web search and the owner; once the record
+    has a website that spells its name, it is accepted without searching."""
+    from database.models import DuplicateReview, Startup
     from processing.legitimacy import check_one
     _judge(monkeypatch)
     calls = _search(monkeypatch)
     rid, _ = make("Legit Night Accept", country="Germany", _entity=ent("organisation"),
                   _source_excerpt="PYTEST Legit Night Accept baut eine App")
     rv = db.query(DuplicateReview).filter(DuplicateReview.master_id == rid).one()
-    assert check_one(db, rv) == "accepted" and rv.status == "approved" and not calls
+    assert check_one(db, rv) == "asks_owner" and rv.status == "pending" and calls
 
+    calls.clear()
+    db.query(Startup).filter(Startup.id == rid).update({"website": "https://pytestlegitnightaccept.de"})
+    db.commit()
+    assert check_one(db, rv) == "accepted" and rv.status == "approved" and not calls
 
 def test_a_person_is_not_accepted_on_the_second_opinion_alone(make, db, enforce, monkeypatch):
     """Paul Ripke, 19 Nov 2026: the extractor said "a person", the second

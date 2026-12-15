@@ -89,7 +89,7 @@ def test_a_call_is_redacted_and_recorded_without_its_text(switched_on, db):
                         {"type": "object"}, ref="PYTEST fit")
     sent = switched_on[0]
     text = json.dumps(sent["body"])
-    assert "info@acme.example" not in text and "1234 5678" not in text and "[email]" in text
+    assert "info@acme.example" not in text and "1234 5678" not in text and "[EMAIL_1]" in text
     assert sent["headers"] == {"Authorization": "Bearer pytest-key"}
     assert sent["url"] == "https://cloud.invalid/v1/chat/completions"
     row = db.query(CloudLLMCall).filter(CloudLLMCall.ref == "PYTEST fit").one()
@@ -257,3 +257,31 @@ def test_status_counts_what_left_and_what_was_kept_back(switched_on, partners, d
     assert fit["routed"] and after["live"]
     assert "the partner's name" in after["never_sent"]
     assert "Anna Berg" not in json.dumps(after, ensure_ascii=False)
+
+
+def test_emails_are_hidden_before_names_and_come_back_whole(switched_on, partners, monkeypatch, db):
+    """Trial, 15 Dec 2026: "cedric.leppla@acyla-digital.de" had its name part
+    swapped first, the domain went out, and the answer came back as
+    "Cedric Leppla@acyla-digital.de". Contacts are now numbered placeholders,
+    made before any name is swapped, and put back exactly."""
+    from reasoning import pseudonymize
+    monkeypatch.setattr(pseudonymize, "_stored_names", lambda: ("Cedric Leppla",))
+
+    def fake_post(url, headers, body, timeout):
+        switched_on.append({"body": body})
+        return {"choices": [{"message": {"content": json.dumps({"contact_info": "[EMAIL_1]",
+                                                                  "phone": "[PHONE_1]"})}}]}
+    monkeypatch.setattr(cloud_llm, "_post", fake_post)
+    out = cloud_llm.chat_json("judge_fit", "s", "Kontakt: Cedric Leppla, cedric.leppla@acyla-digital.de, "
+                              "Tel. +49 831 1234567", {"type": "object"}, ref="PYTEST contacts")
+    sent = json.dumps(switched_on[0]["body"], ensure_ascii=False)
+    assert "acyla-digital" not in sent and "leppla" not in sent.lower() and "1234567" not in sent
+    assert out == {"contact_info": "cedric.leppla@acyla-digital.de", "phone": "+49 831 1234567"}
+
+
+def test_a_placeholder_left_in_an_extraction_is_never_a_value():
+    from reasoning.qwen_client import _normalize_startup
+    s = _normalize_startup({"name": "Acyla", "contact_info": "[email]", "city": "Kempten",
+                            "description": "Built by [PERSON_2] in Kempten.", "founders": ["[PERSON_1]", "Anna Berg"]})
+    assert s["contact_info"] in ("", None) and s["founders"] == ["Anna Berg"]
+    assert "[PERSON" not in (s["description"] or "")

@@ -474,3 +474,15 @@ def test_identity_fields_can_never_be_earned(make, db):
     """The real gate, unpatched: website is excluded whatever the ledger says."""
     from processing.trust import field_autonomy
     assert field_autonomy(db, "website") is False and field_autonomy(db, "name") is False
+
+
+def test_same_value_written_differently_is_not_a_question():
+    """15 Dec 2026: "ES"/"Spain", "Seed-Stage"/"Seed", "Series-A2"/"Series A2"
+    sat in the inbox; real differences stay questions."""
+    from processing.review_resolver import _same_value
+    assert _same_value("country", "Spain", "ES") and _same_value("country", "IE", "Ireland")
+    assert _same_value("funding_stage", "Seed-Stage", "Seed") and _same_value("funding_stage", "Series A2", "Series-A2")
+    assert not _same_value("funding_stage", "Pre-Seed", "Seed")
+    assert not _same_value("funding_stage", "Series A+", "Series A")
+    assert not _same_value("country", "Germany", "Austria")
+    assert not _same_value("city", "", "Berlin")
