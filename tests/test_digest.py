@@ -109,7 +109,8 @@ def test_the_digest_says_which_source_is_unreadable(db):
 
 
 def _cloud(**over):
-    base = {"enabled": True, "live": True, "over_budget": False, "last_error": None,
+    base = {"enabled": True, "live": True, "over_budget": False, "last_error": None, "level": "ok",
+            "spend": {"usd": 0.0, "budget_usd": 60.0},
             "month": {"calls": 100, "failed": 3, "chars_sent": 250_000, "names_masked": 41,
                       "refused_partner": 2, "stopped_budget": 0},
             "today": {"calls": 12},
@@ -129,7 +130,7 @@ def test_company_gpt_use_is_reported(db, monkeypatch):
     monkeypatch.setattr(backup, "latest_backup_age_hours", lambda: 5.0)
     monkeypatch.setattr(cloud_llm, "status", lambda db: _cloud())
     body = build_digest(db)[1]
-    assert ("Company GPT this month: 100 calls (12 today), 250k characters, 41 names replaced, "
+    assert ("Company GPT this month: $0.00 of $60 (normal), 100 calls (12 today), 250k characters, 41 names replaced, "
             "2 kept local because they named a partner, 3 answered locally instead (3% failed). "
             "Jobs on: judge_fit.") in body
     assert "Company GPT" not in body.split("\n\n")[0] or "NEEDS ATTENTION" not in body
@@ -138,8 +139,8 @@ def test_company_gpt_use_is_reported(db, monkeypatch):
 def test_company_gpt_limit_and_failures_are_problems(db, monkeypatch):
     from reasoning import cloud_llm
     monkeypatch.setattr(cloud_llm, "status", lambda db: _cloud(
-        over_budget=True, last_error={"error": "TimeoutError"},
+        over_budget=True, level="pause", last_error={"error": "TimeoutError"},
         month={**_cloud()["month"], "failed": 40}))
     subject, body = build_digest(db)
     assert subject.startswith("⚠")
-    assert "Company GPT limit reached" in body and "failed on 40% of calls this month (last: TimeoutError)" in body
+    assert "Company GPT budget used up" in body and "failed on 40% of calls this month (last: TimeoutError)" in body

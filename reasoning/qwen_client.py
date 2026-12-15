@@ -208,6 +208,31 @@ _NULLABLE_STR_FIELDS = (
 )
 
 
+# G2 (15 Dec 2026): what the company GPT returns per company — the same fields
+# plus what the name refers to, so no second labelling call is needed.
+import copy as _copy
+_STARTUP_EXTRACTION_SCHEMA_GPT = _copy.deepcopy(_STARTUP_EXTRACTION_SCHEMA)
+_STARTUP_EXTRACTION_SCHEMA_GPT["properties"]["startups"]["items"]["properties"].update({
+    "entity_type": {"type": "string", "enum": list(ENTITY_TYPES)},
+    "name_is_stated": {"type": "boolean"},
+})
+_STARTUP_EXTRACTION_SCHEMA_GPT["properties"]["startups"]["items"]["required"] += ["entity_type", "name_is_stated"]
+
+
+def excerpt_around(text: str, name: str, size: int = 2000) -> str:
+    """The `size` characters of `text` around the first mention of `name` —
+    the source excerpt stored with a record. With 12,000-character pieces
+    (cloud mode) the first 2,000 characters often don't mention the company."""
+    text = text or ""
+    if len(text) <= size:
+        return text
+    i = text.lower().find((name or "").strip().lower()) if name else -1
+    if i < 0:
+        return text[:size]
+    start = max(0, min(i - size // 3, len(text) - size))
+    return text[start:start + size]
+
+
 def _normalize_startup(s: dict) -> dict:
     """Convert empty-string sentinels to None so upsert_startup sees null values."""
     for field in _NULLABLE_STR_FIELDS:
@@ -524,6 +549,11 @@ def _site_strategy_context(url: str, signals: dict, deterministic: dict, own_pat
     }
 
 
+class CloudOnlyFailure(RuntimeError):
+    """Cloud mode: the company GPT could not do this job, and there is no
+    local model to fall back on. The caller's usual failure handling runs."""
+
+
 class QwenClient:
     """
     Thin wrapper around Ollama for Qwen3:14b inference.
@@ -682,10 +712,17 @@ class QwenClient:
     # succeeded; otherwise None, and the caller runs its local code exactly
     # as before. With the master switch off (the default) nothing changes.
 
+    # In cloud mode (settings.llm_mode == "cloud", G1) there is no local model
+    # to fall back on: a failed call is tried again after these waits, then the
+    # job fails visibly (CloudOnlyFailure) instead of writing a worse answer.
+    CLOUD_RETRY_WAITS = (2, 8, 30)
+
     @staticmethod
     def _cloud_first(task: str, system: str, prompt: str, schema: Optional[dict], max_tokens: int,
-                     ref: Optional[str] = None, known_names=(), keep=()):
+                     ref: Optional[str] = None, known_names=(), keep=(), strip: Optional[dict] = None):
         from reasoning import cloud_llm
+        if cloud_llm.cloud_only():
+            return QwenClient._cloud_only(task, system, prompt, schema, max_tokens, ref, known_names, keep, strip)
         if not task or not cloud_llm.routed(task):
             return None
         try:
@@ -693,9 +730,35 @@ class QwenClient:
                 return cloud_llm.chat_text(task, system, prompt, max_tokens=max_tokens, ref=ref,
                                            known_names=known_names, keep=keep)
             return cloud_llm.chat_json(task, system, prompt, schema, max_tokens=max_tokens, ref=ref,
-                                       known_names=known_names, keep=keep)
+                                       known_names=known_names, keep=keep, strip=strip)
         except cloud_llm.CloudUnavailable:
             return None
+
+    @staticmethod
+    def _cloud_only(task, system, prompt, schema, max_tokens, ref, known_names, keep, strip=None):
+        from reasoning import cloud_llm
+        if not task:
+            raise CloudOnlyFailure("this call has no task name, and cloud mode runs no local model")
+        if not cloud_llm.routed(task):
+            # private, switched off, or paused by the budget: never a local model here
+            raise CloudOnlyFailure(f"{task} can't run now (company GPT off, private, or budget paused)")
+        last = None
+        for wait in (0,) + QwenClient.CLOUD_RETRY_WAITS:
+            if wait:
+                time.sleep(wait)
+            try:
+                if schema is None:
+                    return cloud_llm.chat_text(task, system, prompt, max_tokens=max_tokens, ref=ref,
+                                               known_names=known_names, keep=keep)
+                return cloud_llm.chat_json(task, system, prompt, schema, max_tokens=max_tokens, ref=ref,
+                                           known_names=known_names, keep=keep, strip=strip)
+            except cloud_llm.CloudUnavailable as exc:
+                last = exc
+                # refusals won't change on a retry
+                if (str(exc) in ("partner_term", "partner_check_failed", "budget_paused", "partner_unknown")
+                        or "private" in str(exc)):
+                    break
+        raise CloudOnlyFailure(f"{task}: the company GPT failed ({last})")
 
     def routed_json(self, task: str, system: str, prompt: str, schema: dict, *, num_predict: int,
                     model: Optional[str] = None, extract_model: bool = False, ref: Optional[str] = None,
@@ -756,7 +819,9 @@ class QwenClient:
         saving, since the model no longer needs instructions for a shape this
         chunk provably isn't.
         """
-        from reasoning.prompts import EXTRACTION_PROMPT, EXTRACTION_PROMPT_PROSE, SYSTEM_EXTRACTOR
+        from reasoning import cloud_llm
+        from reasoning.prompts import (EXTRACTION_PROMPT, EXTRACTION_PROMPT_PROSE, EXTRACTION_USER_GPT,
+                                       SYSTEM_EXTRACTOR, SYSTEM_EXTRACTOR_GPT)
         from config.tuning_loader import get_extraction_rules, get_grounding_config, get_institutional_junk_config
 
         rules = get_extraction_rules()
@@ -772,8 +837,16 @@ class QwenClient:
             {"role": "user",   "content": prompt},
         ]
 
-        cloud = self._cloud_first("extract_startups", SYSTEM_EXTRACTOR, prompt, _STARTUP_EXTRACTION_SCHEMA,
-                                  3000, ref=f"chunk {len(text)} chars")
+        # G2: the company GPT gets its own instructions (rules in the cached
+        # system message, the text alone in the user message) and returns the
+        # entity type in the same answer.
+        if cloud_llm.cloud_only() or cloud_llm.routed("extract_startups"):
+            system_gpt = SYSTEM_EXTRACTOR_GPT.format(include_rules=rules.get("include", ""),
+                                                     exclude_rules=exclude_rules)
+            cloud = self._cloud_first("extract_startups", system_gpt, EXTRACTION_USER_GPT.format(text=text),
+                                      _STARTUP_EXTRACTION_SCHEMA_GPT, 4000, ref=f"chunk {len(text)} chars")
+        else:
+            cloud = None
         last_exc: Exception = RuntimeError("no attempts made")
         for attempt in range(2):
             try:
@@ -813,17 +886,25 @@ class QwenClient:
 
                 junk_cfg = get_institutional_junk_config()
                 startups = [s for s in startups if not _is_implausible_startup_name(s.get("name"), junk_cfg)]
-                if startups:
+                labelled = startups and all("entity_type" in s for s in startups)
+                if labelled:
+                    # the company GPT's answer already says what each name is (G2)
+                    for s in startups:
+                        kind = s.pop("entity_type", None)
+                        s["_entity"] = {"type": kind if kind in ENTITY_TYPES else None,
+                                        "name_is_stated": s.pop("name_is_stated", None)}
+                elif startups:
                     labels = self.label_entities(text, [s.get("name") or "" for s in startups])
                     for s in startups:
+                        s.pop("entity_type", None)
+                        s.pop("name_is_stated", None)
                         s["_entity"] = dict(labels.get((s.get("name") or "").strip().lower()) or {})
 
                 grounding_cfg = get_grounding_config()
-                excerpt = text[:2000]
                 for s in startups:
                     if grounding_cfg.get("enabled", True):
                         s = _ground_startup(s, text, grounding_cfg)
-                    s["_source_excerpt"] = excerpt
+                    s["_source_excerpt"] = excerpt_around(text, s.get("name") or "")
                     # Against the FULL chunk — the stored excerpt is cut at
                     # 2,000 characters and the name can sit further down.
                     if isinstance(s.get("_entity"), dict):
@@ -982,7 +1063,8 @@ class QwenClient:
         raise last_exc
 
     def _structured(self, prompt: str, schema: dict, num_predict: int, tag: str,
-                    task: Optional[str] = None, ref: Optional[str] = None, keep=()) -> dict:
+                    task: Optional[str] = None, ref: Optional[str] = None, keep=(),
+                    strip: Optional[dict] = None) -> dict:
         """One reasoning-model call with structured output, one retry — the
         shape judge_entity uses. Raises on repeated failure.
 
@@ -991,7 +1073,8 @@ class QwenClient:
         first; any cloud failure falls back to the local model here."""
         from reasoning.prompts import SYSTEM_USE_CASE
 
-        cloud = self._cloud_first(task, SYSTEM_USE_CASE, prompt, schema, num_predict, ref=ref, keep=keep)
+        cloud = self._cloud_first(task, SYSTEM_USE_CASE, prompt, schema, num_predict, ref=ref, keep=keep,
+                                  strip=strip)
         if cloud is not None:
             return cloud
         messages = [{"role": "system", "content": SYSTEM_USE_CASE}, {"role": "user", "content": prompt}]
@@ -1011,7 +1094,7 @@ class QwenClient:
                     time.sleep(2)
         raise last_exc
 
-    def breakdown_use_case(self, text: str) -> dict:
+    def breakdown_use_case(self, text: str, partner: Optional[str] = None, no_partner: bool = False) -> dict:
         """
         Ask HubDrive: a pasted request → needs, rules and private terms
         (processing/use_case.breakdown validates the result). The only model
@@ -1024,8 +1107,19 @@ class QwenClient:
         clusters = "\n".join(f"- {ind}: {', '.join(cl or [])}" for ind, cl in tax["tech_clusters"].items())
         prompt = USE_CASE_BREAKDOWN_PROMPT.format(
             industries=", ".join(tax["industries"]), clusters=clusters, text=(text or "")[:6000])
-        # Never given a cloud task: the pasted email stays on this Mac.
-        return self._structured(prompt, _use_case_breakdown_schema(), 1800, "UseCaseBreakdown")
+        # G3 (15 Dec 2026): to the company GPT only STRIPPED — the partner,
+        # other companies, people and contact details become placeholders
+        # inside the door (reasoning/strip_private.py), and only when the
+        # partner is named or someone confirmed there is none.
+        out = self._structured(prompt, _use_case_breakdown_schema(), 1800, "UseCaseBreakdown",
+                               task="breakdown_use_case", strip={"partner": partner, "no_partner": no_partner})
+        # Whatever the model answered, everything the stripping found is a
+        # private term of this request (for the web-search guard).
+        from reasoning import strip_private
+        _, _, removed = strip_private.strip(text or "", partner=partner)
+        terms = [t for t in (out.get("private_terms") or []) if isinstance(t, str)]
+        out["private_terms"] = list(dict.fromkeys(terms + [r for r in removed if r and not r.startswith("[")]))[:40]
+        return out
 
     def judge_fit_batch(self, title: str, summary: str, startups: list) -> dict:
         """
@@ -1356,7 +1450,8 @@ class QwenClient:
             funding_stage=startup.get("funding_stage", ""),
             website=startup.get("website", ""),
         )
-        return self.generate(prompt, system=SYSTEM_VC_ANALYST, temperature=0.1)
+        return self.generate(prompt, system=SYSTEM_VC_ANALYST, temperature=0.1, task="analyze_startup",
+                             ref=str(startup.get("name") or "")[:80])
 
     def synthesize_scout_results(self, query: str, startups: List[Dict]) -> str:
         """
@@ -1379,7 +1474,8 @@ class QwenClient:
             count=len(startups),
             startup_list=startup_list,
         )
-        return self.generate(prompt, system=SYSTEM_VC_ANALYST, temperature=0.2, max_tokens=1200)
+        return self.generate(prompt, system=SYSTEM_VC_ANALYST, temperature=0.2, max_tokens=1200,
+                             task="scout_summary")
 
     def compare_startups(self, target: Dict, similar: List[Dict]) -> str:
         """
@@ -1412,7 +1508,8 @@ class QwenClient:
         # reasoning alone can run several hundred tokens, and a tight cap
         # exhausts the whole budget before the model ever reaches the actual
         # answer. Bumped to 2000 to match that established lesson.
-        return self.generate(prompt, system=SYSTEM_VC_ANALYST, temperature=0.2, max_tokens=2000)
+        return self.generate(prompt, system=SYSTEM_VC_ANALYST, temperature=0.2, max_tokens=2000,
+                             task="compare_startups")
 
     def generate_sector_report(self, sector: str, startups: List[Dict]) -> str:
         """Generate a full sector intelligence report."""
@@ -1428,7 +1525,8 @@ class QwenClient:
             count=len(startups),
             startup_list=startup_list,
         )
-        return self.generate(prompt, system=SYSTEM_VC_ANALYST, temperature=0.2, max_tokens=1500)
+        return self.generate(prompt, system=SYSTEM_VC_ANALYST, temperature=0.2, max_tokens=1500,
+                             task="sector_report")
 
     # ── Helpers ───────────────────────────────────────────────────────────────
 

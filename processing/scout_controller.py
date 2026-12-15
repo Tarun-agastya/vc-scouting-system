@@ -243,7 +243,10 @@ class ScoutController:
         so a dashboard search in the API never collides with a sweep in the
         worker.
         """
-        from processing.gpu_lock import gpu_lock
+        from processing.gpu_lock import gpu_lock, _NoLock
+        from reasoning import cloud_llm
+        if cloud_llm.cloud_only():
+            return _NoLock()      # cloud mode (G1): no local model, nothing to queue for
         return gpu_lock
 
     # ── Health checks ──────────────────────────────────────────────────────────

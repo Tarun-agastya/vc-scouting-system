@@ -150,7 +150,7 @@ class MatchmakingEngine:
                 country=startup.get("country", ""),
                 description=str(startup.get("description", ""))[:200],
             )
-            return qwen_client.generate(prompt, temperature=0.1, max_tokens=200)
+            return qwen_client.generate(prompt, temperature=0.1, max_tokens=200, task="match_rationale")
         except Exception as exc:
             logger.error(f"[Matchmaking] Rationale generation failed: {exc}")
             return None

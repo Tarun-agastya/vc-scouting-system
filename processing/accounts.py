@@ -15,7 +15,8 @@ person — Python's own hashlib; the Mac's Python has no scrypt. Phone codes:
 TOTP (RFC 6238) — the 6-digit codes Microsoft Authenticator, Google
 Authenticator or 1Password show; each code works once. Asked for only while
 settings.signin_phone_code is on (off since 1 Dec 2026). settings.signin_max_failures
-wrong tries lock the account for settings.signin_lock_minutes. The session
+wrong tries (3) lock the account until an admin unlocks it (unlock_person, the
+People page), or for settings.signin_lock_minutes when that is above 0. The session
 cookie and the invite link are random tokens; only their SHA-256 is stored,
 so a copy of the database signs nobody in.
 
@@ -207,6 +208,24 @@ def _code_ok(person: Person, code: str) -> Tuple[bool, Optional[int]]:
     return step is not None, step
 
 
+# A lock that only an admin lifts (settings.signin_lock_minutes = 0).
+LOCKED_FOR_GOOD = datetime(9999, 1, 1)
+
+
+def _locked_message(until: datetime, now: datetime) -> str:
+    if until >= LOCKED_FOR_GOOD:
+        return "Too many wrong tries — this account is locked. Ask a HubDrive admin to unlock it."
+    minutes = max(1, int((until - now).total_seconds() // 60) + 1)
+    return f"Too many wrong tries. Try again in {minutes} minutes, or ask a HubDrive admin to unlock it."
+
+
+def unlock_person(db, person: Person) -> None:
+    """Lift a lock without touching the password — for a colleague who
+    mistyped. (Reset sign-in is for a forgotten password.)"""
+    person.failed_signins, person.locked_until = 0, None
+    db.commit()
+
+
 def sign_in(db, email: str, password: str, code: str = "") -> Tuple[Person, str]:
     email = normalise_email(email)
     person = db.query(Person).filter(Person.email == email).first() if email else None
@@ -215,19 +234,17 @@ def sign_in(db, email: str, password: str, code: str = "") -> Tuple[Person, str]
         raise AccountError(_wrong())
     now = _now()
     if person.locked_until and person.locked_until > now:
-        minutes = max(1, int((person.locked_until - now).total_seconds() // 60) + 1)
-        raise AccountError(f"Too many wrong tries. Try again in {minutes} minutes, "
-                           "or ask an admin to reset your sign-in.")
+        raise AccountError(_locked_message(person.locked_until, now))
     ok, step = _code_ok(person, code) if verify_password(password, person.password_hash) else (False, None)
     if not ok:
         person.failed_signins = (person.failed_signins or 0) + 1
         locked = person.failed_signins >= settings.signin_max_failures
         if locked:
-            person.locked_until = now + timedelta(minutes=settings.signin_lock_minutes)
+            person.locked_until = (now + timedelta(minutes=settings.signin_lock_minutes)
+                                   if settings.signin_lock_minutes > 0 else LOCKED_FOR_GOOD)
             person.failed_signins = 0
         db.commit()
-        raise AccountError(f"Too many wrong tries. Try again in {settings.signin_lock_minutes} minutes, "
-                           "or ask an admin to reset your sign-in." if locked else _wrong())
+        raise AccountError(_locked_message(person.locked_until, now) if locked else _wrong())
     person.failed_signins, person.locked_until = 0, None
     person.last_signin_at = now
     if step is not None:

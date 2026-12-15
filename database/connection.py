@@ -62,6 +62,7 @@ _LATE_COLUMNS = [
     ("use_cases", "web", "JSON"),
     ("use_cases", "outreach", "JSON"),
     ("use_cases", "partner_sector", "VARCHAR(200)"),
+    ("use_cases", "no_partner", "BOOLEAN DEFAULT FALSE"),
     ("use_case_candidates", "usp_line_de", "TEXT"),
     ("use_case_candidates", "origin", "VARCHAR(12) DEFAULT 'search'"),
     ("use_case_candidates", "source_url", "VARCHAR(1000)"),
@@ -79,6 +80,10 @@ _LATE_COLUMNS = [
     ("startups", "website_fail_streak", "INTEGER DEFAULT 0"),
     # Cloud model C1 (Dec 2026): names masked per call.
     ("cloud_llm_calls", "names_masked", "INTEGER DEFAULT 0"),
+    ("cloud_llm_calls", "tokens_in", "INTEGER DEFAULT 0"),
+    ("cloud_llm_calls", "tokens_out", "INTEGER DEFAULT 0"),
+    ("cloud_llm_calls", "tokens_cached", "INTEGER DEFAULT 0"),
+    ("cloud_llm_calls", "cost_usd", "DOUBLE PRECISION DEFAULT 0"),
 ]
 
 

@@ -118,10 +118,11 @@ def validate(raw: dict) -> dict:
     }
 
 
-def breakdown(text: str) -> dict:
-    """The pasted request → validated needs and rules. One model call."""
+def breakdown(text: str, partner: Optional[str] = None, no_partner: bool = False) -> dict:
+    """The pasted request → validated needs and rules. One model call; with
+    the company GPT only stripped of partner, companies and people (G3)."""
     from reasoning.qwen_client import qwen_client
-    return validate(qwen_client.breakdown_use_case(text))
+    return validate(qwen_client.breakdown_use_case(text, partner=partner, no_partner=no_partner))
 
 
 def default_title(bd: dict) -> str:
@@ -314,7 +315,7 @@ async def understand(use_case_id: str) -> dict:
         if uc is None:
             return {"skipped": "deleted"}
         try:
-            bd = await _gpu(breakdown, uc.raw_text or "")
+            bd = await _gpu(breakdown, uc.raw_text or "", uc.partner, bool(uc.no_partner))
         except Exception as exc:
             uc.status, uc.error = "failed", f"Could not read the request: {type(exc).__name__}"
             db.commit()

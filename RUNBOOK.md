@@ -444,13 +444,21 @@ HubDrive can send some AI jobs to the company GPT (GT Hub's own ChatGPT, through
 | `CLOUD_LLM_CONCURRENCY` | Cloud calls at once (4). |
 | `CLOUD_LLM_COOLDOWN_S` | Rest after a failed call (300 s); everything is local and under the GPU lock meanwhile. |
 
+**First connection (made-up sentence only, nothing from the database):** put the settings above in `.env` with `CLOUD_LLM_ENABLED=true` and `CLOUD_LLM_TASKS` **empty** (then no job uses it), and run
+```bash
+python3 scripts/cloud_llm_ping.py --i-have-approval
+```
+It reports whether the call works, whether the answer has the JSON shape HubDrive needs, that a person's name went out as a placeholder, the time per call, and on an error what the HTTP status usually means (401 key/auth, 404 address/model, 400 model or JSON mode). The script needs no restart; the services only pick up `.env` changes after one.
+
 **Switch it off (or back on):** set `CLOUD_LLM_ENABLED=false` (or remove a job from `CLOUD_LLM_TASKS`) in `.env`, then restart both services:
 ```bash
 launchctl kickstart -k gui/$(id -u)/com.vcscouting.api
 launchctl kickstart -k gui/$(id -u)/com.vcscouting.worker
 ```
 
-**What never leaves the Mac, whatever the settings:** the pasted partner email and its breakdown, the partner's name (a text that names any partner or use-case private term is not sent at all), pitch decks, people's names (replaced by `[PERSON_n]` before sending, put back after), email addresses and phone numbers. Embeddings always stay local.
+**What never leaves the Mac, whatever the settings:** the pasted partner email and its breakdown, the partner's name (a text that names any partner or use-case private term is not sent at all), people's names (replaced by `[PERSON_n]` before sending, put back after), email addresses and phone numbers. Embeddings always stay local.
+
+**One-pagers (since 9 Dec 2026, owner's decision, decks included):** the one-pager tool may import nothing from HubDrive, so it has its own door, `templates/one_pager/cloud.py`, switched by the same `.env` lines: `onepager_draft` (text, translation, claim) and `onepager_images` (ChatGPT picks the two pictures; a person can change them) in `CLOUD_LLM_TASKS`. For a **pitch deck** the uploader must answer "Does this deck hold sensitive data?" (dashboard, or `generate.py --sensitive`): *Nothing sensitive*, or tick people's names / figures / other companies' names and/or type what else to remove. `templates/one_pager/sanitize.py` then swaps those parts for placeholders **on this Mac** (people and companies found by the local gemma4, the typed request too) and puts the real values back into the draft — the company GPT only ever sees `[FIGURE_3]` etc. No answer, or the local model unreachable: the deck is written by the local model only. Emails, phones and street addresses are always cut. Deck pictures are shown to it only when Apple's Vision framework (`tools/imagecheck`, built from its Swift source on first use) finds no text, no digits and no people, and never from a logo wall (≥6 pictures on one slide). The draft's `review.company_gpt` says what was hidden. Website-built one-pagers are public: contact details are cut, names are not replaced. Its calls are logged without text in `logs/onepager_cloud_calls.jsonl` and counted on the Company GPT card; they are not under the daily/monthly caps (a few calls per one-pager).
 
 **Where to look:**
 - Dashboard → Overview → **Company GPT** card: on/off, jobs, calls today, text sent this month, names replaced, calls kept local, last error.

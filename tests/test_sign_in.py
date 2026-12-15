@@ -166,7 +166,8 @@ def client():
 
 def test_only_the_way_in_is_open():
     from api import main
-    assert main.PUBLIC_PATHS == {"/", "/health", "/auth/status", "/auth/signin",
+    # /robots.txt (8 Dec 2026): tells search engines to stay out; says nothing else.
+    assert main.PUBLIC_PATHS == {"/", "/health", "/robots.txt", "/auth/status", "/auth/signin",
                                  "/auth/invite/look", "/auth/invite/accept"}, \
         "a new open address must be a deliberate choice"
 
@@ -266,3 +267,35 @@ def test_without_a_phone_code_the_page_asks_for_none(client, person, no_phone):
     _, _, password = person(MEMBER)
     r = client.post("/auth/signin", json={"email": MEMBER, "password": password})
     assert r.status_code == 200, r.text
+
+
+def test_three_wrong_passwords_lock_until_an_admin_unlocks(db, person, no_phone, monkeypatch):
+    """GT Hub, 8 Dec 2026, for hosting: 3 wrong tries, then locked until an
+    admin unlocks — no lock that lifts by itself. Unlock keeps the password."""
+    from datetime import timedelta
+    from config import Settings
+    assert Settings.model_fields["signin_max_failures"].default == 3
+    assert Settings.model_fields["signin_lock_minutes"].default == 0
+    monkeypatch.setattr(accounts.settings, "signin_max_failures", 3)
+    monkeypatch.setattr(accounts.settings, "signin_lock_minutes", 0)
+    p, _, password = person(MEMBER)
+    for _ in range(2):
+        with pytest.raises(accounts.AccountError, match="wrong"):
+            accounts.sign_in(db, MEMBER, "pytest not the password")
+    with pytest.raises(accounts.AccountError, match="Ask a HubDrive admin to unlock"):
+        accounts.sign_in(db, MEMBER, "pytest not the password")
+    # a week later it is still locked, also with the right password
+    monkeypatch.setattr(accounts, "_now", lambda: accounts.datetime.utcnow() + timedelta(days=7))
+    with pytest.raises(accounts.AccountError, match="locked"):
+        accounts.sign_in(db, MEMBER, password)
+    db.refresh(p)
+    assert accounts.status_of(p) == "locked"
+    accounts.unlock_person(db, p)
+    p2, token = accounts.sign_in(db, MEMBER, password)          # same password works again
+    assert accounts.person_for_session(db, token).email == MEMBER
+
+
+def test_only_an_admin_may_unlock(client, person, no_phone, monkeypatch):
+    p, _, _ = person(MEMBER)
+    r = client.post(f"/auth/people/{p.id}/unlock")
+    assert r.status_code in (401, 403)

@@ -115,7 +115,7 @@ export default {
       box.innerHTML = `
         <p class="dim" style="margin:0">HubDrive runs on one Mac in our office. A few jobs also use the company GPT, GT Hub's own ChatGPT, approved by data protection:</p>
         <ul class="guide__list" style="margin:6px 0">${jobs.map((t) => `<li>${esc(t.label)}</li>`).join("")}</ul>
-        <p class="dim" style="margin:0">Partner emails, partner names and pitch decks never go there. Names of people are replaced before anything is sent, and email addresses and phone numbers are removed.</p>`;
+        <p class="dim" style="margin:0">Partner emails and partner names never go there. Names of people are replaced before anything is sent — except in one-pagers, which use the startup's own deck or website as it is — and email addresses and phone numbers are removed.</p>`;
     }).catch(() => {});
 
     api.whoami().then((me) => {

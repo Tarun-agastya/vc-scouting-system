@@ -589,6 +589,29 @@ def _unit_after(text: str, end: int) -> Optional[str]:
     return _EQUIV.get(m.group(1).lower()) if m else None
 
 
+_SCALE = re.compile(r"\s?(k|K|Tsd\.?|tsd\.?|Mio\.?|Mrd\.?|M|Mn|million|Million|Millionen|bn|billion)(?![A-Za-zäöü])")
+_SCALE_X = {"k": 1e3, "tsd": 1e3, "mio": 1e6, "m": 1e6, "mn": 1e6, "million": 1e6, "millionen": 1e6,
+            "mrd": 1e9, "bn": 1e9, "billion": 1e9}
+
+
+def _digit_forms(raw: str, text: str, end: int) -> set:
+    """The ways a source number can be written out: its digits, and — when
+    "k", "Tsd.", "Mio." … follows — the full value too. A deck's "30k € ACV"
+    is the draft's "30.000 €" (Swiftron, 9 Dec 2026: flagged as missing)."""
+    forms = {re.sub(r"\D", "", raw)}
+    m = _SCALE.match(text[end:end + 12])
+    if m:
+        x = _SCALE_X.get(m.group(1).lower().rstrip("."), 0)
+        num = raw.replace(".", "").replace(",", ".") if re.search(r",\d{1,2}$", raw) else raw.replace(",", "")
+        try:
+            v = float(num) * x
+            if v and abs(v - round(v)) < 1e-6:
+                forms.add(str(int(round(v))))
+        except ValueError:
+            pass
+    return forms
+
+
 @dataclass
 class FigureIssue:
     number: str
@@ -619,10 +642,12 @@ def check_figures(text: str, sources: List[Source]) -> List[FigureIssue]:
             for src in sources:
                 st = src.text or ""
                 for sm in _FIG_NUM.finditer(st):
-                    if re.sub(r"\D", "", sm.group(0)) != digits:
+                    if digits not in _digit_forms(sm.group(0), st, sm.end()):
                         continue
                     win = st[max(0, sm.start() - 120): sm.end() + 120]
-                    src_unit = _unit_after(st, sm.end())
+                    scale = _SCALE.match(st[sm.end(): sm.end() + 12])
+                    # "30k €": the unit comes after the scale word
+                    src_unit = _unit_after(st, sm.end() + (scale.end() if scale and digits != re.sub(r"\D", "", sm.group(0)) else 0))
                     unit_ok = (unit is None or src_unit == unit
                                or unit in _keys(st[sm.end(): sm.end() + 25])
                                or unit in _keys(st[max(0, sm.start() - 2): sm.start()]))   # "$17.5M"

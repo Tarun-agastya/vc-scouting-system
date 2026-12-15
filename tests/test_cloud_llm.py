@@ -35,14 +35,15 @@ def _fresh_cloud_state(monkeypatch):
     """The cool-down and the budget counters are process-wide on purpose;
     every test starts rested and with nothing spent."""
     monkeypatch.setattr(cloud_llm, "_cooldown_until", 0.0)
-    monkeypatch.setattr(cloud_llm, "_usage", lambda: {"at": 0, "calls_today": 0, "chars_month": 0})
+    monkeypatch.setattr(cloud_llm, "_usage", lambda: {"at": 0, "usd": 0.0, "month": "", "notified": set()})
+    monkeypatch.setattr(cloud_llm, "_notify_once", lambda *a, **k: None)
 
 @pytest.fixture
 def switched_on(monkeypatch):
     monkeypatch.setattr(settings, "cloud_llm_enabled", True)
     monkeypatch.setattr(settings, "cloud_llm_base_url", "https://cloud.invalid/v1")
     monkeypatch.setattr(settings, "cloud_llm_api_key", "pytest-key")
-    monkeypatch.setattr(settings, "cloud_llm_tasks", "judge_fit,breakdown_use_case,onepager_draft")
+    monkeypatch.setattr(settings, "cloud_llm_tasks", "judge_fit,breakdown_use_case,outreach")
     sent = []
 
     def fake_post(url, headers, body, timeout):
@@ -59,7 +60,10 @@ def switched_on(monkeypatch):
 
 
 def test_off_by_default():
-    assert settings.cloud_llm_enabled is False
+    from config import Settings
+    assert Settings.model_fields["cloud_llm_enabled"].default is False
+    assert Settings.model_fields["cloud_llm_tasks"].default == ""
+    assert settings.cloud_llm_enabled is False      # conftest: no test reaches the real service
     assert not any(cloud_llm.routed(t) for t in cloud_llm.TASKS)
     with pytest.raises(cloud_llm.CloudUnavailable):
         cloud_llm.chat_json("judge_fit", "s", "u", {}, ref="PYTEST")
@@ -67,7 +71,11 @@ def test_off_by_default():
 
 def test_private_tasks_never_go_even_when_listed(switched_on):
     assert cloud_llm.routed("judge_fit")
-    for task in ("breakdown_use_case", "onepager_draft", "outreach"):
+    # breakdown_use_case goes only stripped since G3 (tests/test_strip_private.py)
+    assert "breakdown_use_case" in cloud_llm.STRIP_TASKS
+    with pytest.raises(cloud_llm.CloudUnavailable, match="partner_unknown"):
+        cloud_llm.chat_json("breakdown_use_case", "s", "Anfrage von ACME", {}, ref="PYTEST", benchmark=True)
+    for task in ("outreach",):
         assert not cloud_llm.routed(task)
         with pytest.raises(cloud_llm.CloudUnavailable, match="private"):
             cloud_llm.chat_json(task, "s", "u", {}, ref="PYTEST", benchmark=True)
@@ -123,8 +131,11 @@ def test_only_the_gate_talks_to_a_cloud_model():
     imports a cloud model SDK. (scripts/trial_cloud_vs_local.py and
     bench_cloud_models.py are the Jul 2026 model trials: raw HTTP to Anthropic,
     run by hand only, never imported by the app.)"""
+    # templates/one_pager/cloud.py: the one-pager tool must import nothing from
+    # HubDrive (FORMAT.md §7), so it has its own door with the same rules
+    # (owner, 9 Dec 2026: one-pagers to the company GPT, decks included).
     allowed = {ROOT / "reasoning" / "cloud_llm.py", ROOT / "config" / "__init__.py",
-               ROOT / "scripts" / "bench_cloud_vs_local.py"}
+               ROOT / "scripts" / "bench_cloud_vs_local.py", ROOT / "templates" / "one_pager" / "cloud.py"}
     bad = []
     for path in ROOT.rglob("*.py"):
         rel = path.relative_to(ROOT)
@@ -224,9 +235,11 @@ def test_stored_founders_are_found_for_masking_and_the_search_guard(db):
 def test_tests_leave_nothing_in_the_real_call_log(db):
     """The call log is the data-protection record of what left the Mac.
     With the cloud never set up, any row in it can only be a test's."""
+    from config import Settings
     from database.models import CloudLLMCall
-    if settings.cloud_llm_enabled or cloud_llm.configured():
-        pytest.skip("the cloud is set up here; real rows are expected")
+    real = Settings()                       # the real .env, not the test's switched-off copy
+    if real.cloud_llm_base_url and real.cloud_llm_api_key:
+        pytest.skip("the company GPT is set up here; real rows are expected")
     stray = db.query(CloudLLMCall).filter(~CloudLLMCall.ref.like("PYTEST%") | CloudLLMCall.ref.is_(None)).count()
     assert stray == 0, f"{stray} call-log row(s) not marked PYTEST"
 
@@ -242,5 +255,5 @@ def test_status_counts_what_left_and_what_was_kept_back(switched_on, partners, d
     assert after["today"]["calls"] - before["today"]["calls"] == 1
     fit = next(t for t in after["tasks"] if t["task"] == "judge_fit")
     assert fit["routed"] and after["live"]
-    assert "pitch decks" in after["never_sent"]
+    assert "the partner's name" in after["never_sent"]
     assert "Anna Berg" not in json.dumps(after, ensure_ascii=False)

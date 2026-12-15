@@ -91,8 +91,12 @@ Rules:
   companies, and never invent a fact that is not shown.
 - A shared name alone is NOT enough. Names repeat across industries.
 - Conflicting industry, city or country is strong evidence AGAINST.
-- If only one record has data and the other is nearly empty, that is usually
-  "insufficient_evidence", not "same_company".
+- The same domain (shown above, already without www and legal noise) and the
+  same or a very similar name: "same_company", even when other fields are
+  blank on one side.
+- The same founder on both records and a similar name: "same_company".
+- If only one record has data, the other is nearly empty and neither domain
+  nor founders match, that is "insufficient_evidence", not "same_company".
 - key_signal: the single field that decided it, e.g. "website domain" or
   "conflicting city".
 - reasoning: one or two sentences, citing the fields you used.
@@ -107,9 +111,25 @@ def _card(row) -> str:
             v = ", ".join(str(x) for x in v[:5]) or default
         return str(v).strip() if v not in (None, "", []) else default
 
+    # G2 (15 Dec 2026): what a person decides by — the website's own domain
+    # and the founders — so the model needn't say "unsure" on a sparse record.
+    try:
+        from processing.auto_merge import real_domain
+        domain = real_domain(g("website", "")) or "—"
+    except Exception:
+        domain = "—"
+    raw = (row.get("raw_data") if isinstance(row, dict) else getattr(row, "raw_data", None)) or {}
+    founders = raw.get("founders") if isinstance(raw, dict) else None
+    if founders is None and isinstance(row, dict):
+        founders = row.get("founders")
+    if isinstance(founders, str):
+        founders = [founders]
+    founders_txt = ", ".join(str(f.get("name") if isinstance(f, dict) else f) for f in (founders or [])[:5]) or "—"
     return "\n".join([
         f"  name        : {g('name')}",
         f"  website     : {g('website')}",
+        f"  domain      : {domain}",
+        f"  founders    : {founders_txt}",
         f"  description : {g('short_description') or g('description')}"[:400],
         f"  industry    : {g('industry')} / {g('sub_industry')}",
         f"  city        : {g('city')}, {g('country')}",

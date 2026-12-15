@@ -150,13 +150,49 @@ class Settings(BaseSettings):
     cloud_llm_tasks: str = ""            # e.g. "judge_fit,judge_entity" — after each wins its benchmark
     cloud_llm_auth: str = "bearer"       # "bearer" | "api-key" (Azure)
     cloud_llm_timeout: float = 60.0
+    # Left out of the request when None (8 Dec 2026: gpt-6-luna refuses
+    # temperature=0 — "unsupported_value" — and takes only its default).
+    cloud_llm_temperature: Optional[float] = None
+    # gpt-6-luna thinks before it answers, and the thinking counts against the
+    # answer limit: HubDrive's tight local limits cut its JSON off (8 Dec 2026).
+    # Only tokens actually used are billed, so the ceiling is raised for free.
+    cloud_llm_min_output_tokens: int = 2000
+    # "low" / "medium" / "high" when the model accepts it; None leaves it out.
+    cloud_llm_reasoning_effort: Optional[str] = None
     # C3 (Dec 2026): speed and cost. Cloud calls skip the GPU lock and run
     # side by side; a cap stops spending (the local model takes over, a sweep
     # never stops); after a failure the cloud rests a few minutes.
-    cloud_llm_concurrency: int = 4
-    cloud_llm_daily_calls: int = 3000
-    cloud_llm_monthly_chars: int = 60_000_000
+    cloud_llm_concurrency: int = 8
     cloud_llm_cooldown_s: int = 300
+    # G1 (15 Dec 2026): where the AI runs.
+    #   local   only the Mac's Ollama models (as before Dec 2026)
+    #   hybrid  the company GPT for the jobs in cloud_llm_tasks, else local,
+    #           and local as the fallback when a cloud call fails (the default)
+    #   cloud   every job on the company GPT; no local model is ever called —
+    #           a failed call is retried, then the job fails visibly
+    # Embeddings stay on Ollama until IT enables an OpenAI embedding model.
+    llm_mode: str = "hybrid"
+    # G2: how much text one extraction call reads when the company GPT does it
+    # — whole pages instead of the 1,800-character pieces the 7B needed, so
+    # every company is read with its own context (fewer calls, less
+    # cross-attribution); and how many bare names go in one logo-grid call.
+    cloud_chunk_chars: int = 12000
+    cloud_names_per_chunk: int = 60
+    # G0 (15 Dec 2026, owner): two tiers and a dollar budget.
+    #   fast  = volume work (extraction, labels, classification, site strategy)
+    #   smart = judgement work (Ask, duplicates, "is it a startup?", reviews, one-pagers)
+    # Swap either for gpt-6.1-terra in .env without code changes.
+    cloud_llm_model_fast: str = "gpt-6-luna"
+    cloud_llm_model_smart: str = "gpt-6.1-sol"
+    # $ per 1M tokens: input, cached input, output (third-party list prices,
+    # Dec 2026 — check OpenAI's page). JSON so .env can override it.
+    cloud_llm_prices: str = ('{"gpt-6-luna": [0.10, 0.01, 0.50], "gpt-6.1-terra": [1.0, 0.05, 5.0], '
+                             '"gpt-6.1-sol": [2.0, 0.10, 10.0]}')
+    # The month's budget for the company GPT. At downgrade_at the smart tier
+    # runs on the fast model; at 100% background work pauses until the 1st and
+    # what a person starts keeps working on the fast model.
+    cloud_llm_monthly_usd: float = 60.0
+    cloud_llm_downgrade_at: float = 0.8
 
     # SearXNG (11 Aug 2026) — self-hosted, free web-search fallback used
     # BETWEEN Tavily and the DuckDuckGo scrape. Runs as the `searxng` service
@@ -196,8 +232,11 @@ class Settings(BaseSettings):
     # People page — their new link shows the QR code to scan. Until then a
     # person without a connected phone can't sign in.
     signin_phone_code: bool = False
-    signin_max_failures: int = 5        # wrong tries before the account waits…
-    signin_lock_minutes: int = 15       # …this long
+    # 8 Dec 2026 (GT Hub, for hosting): 3 wrong tries lock the account until
+    # an admin unlocks it on the People page. signin_lock_minutes > 0 would
+    # make the lock lift by itself after that long instead.
+    signin_max_failures: int = 3
+    signin_lock_minutes: int = 0
 
     # Team access (hosting groundwork, 24 Nov 2026 — deploy/door/README.md).
     # Optional, for when IT sets up Microsoft sign-in: "the door", a proxy on

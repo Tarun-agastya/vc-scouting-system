@@ -15,6 +15,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # (processing/gpu_lock.py). In-process only here, so no test ever waits behind
 # a real sweep; tests/test_gpu_lock.py builds its own shared lock on its own key.
 os.environ["HUBDRIVE_GPU_LOCK"] = "local"
+# The one-pager tool reads the company GPT's settings itself (templates/
+# one_pager/cloud.py, environment first, then .env): switched off for every
+# test, so no test can reach the real service whatever .env says.
+os.environ["CLOUD_LLM_ENABLED"] = "false"
+os.environ["LLM_MODE"] = "hybrid"          # tests pick their mode themselves
 
 import pytest
 
@@ -119,6 +124,20 @@ def _purge():
             db.rollback()
     finally:
         db.close()
+
+
+@pytest.fixture(autouse=True)
+def _company_gpt_never_reached(monkeypatch):
+    """The real .env may hold the company GPT's address and key (Dec 2026).
+    No test may ever reach it: every test starts with it switched off, with
+    no address, no key and no jobs. Tests that exercise the cloud path switch
+    it on themselves, against a fake service (cloud.invalid)."""
+    from config import settings
+    monkeypatch.setattr(settings, "cloud_llm_enabled", False)
+    monkeypatch.setattr(settings, "cloud_llm_base_url", "")
+    monkeypatch.setattr(settings, "cloud_llm_api_key", None)
+    monkeypatch.setattr(settings, "cloud_llm_tasks", "")
+    monkeypatch.setattr(settings, "llm_mode", "hybrid")
 
 
 @pytest.fixture(autouse=True)

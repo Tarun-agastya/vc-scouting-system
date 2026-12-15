@@ -6,6 +6,7 @@ the dashboard's People page.
     python3 scripts/hubdrive_people.py list
     python3 scripts/hubdrive_people.py add you@company.de --name "Your Name" --admin
     python3 scripts/hubdrive_people.py reset you@company.de
+    python3 scripts/hubdrive_people.py unlock you@company.de     # after 3 wrong passwords
     python3 scripts/hubdrive_people.py role you@company.de admin
     TOKEN=$(python3 scripts/hubdrive_people.py token you@company.de)
     curl -b "hubdrive_session=$TOKEN" http://127.0.0.1:8000/ingestion/status
@@ -34,6 +35,8 @@ def main():
     a.add_argument("--admin", action="store_true")
     r = sub.add_parser("reset")
     r.add_argument("email")
+    u = sub.add_parser("unlock")
+    u.add_argument("email")
     ro = sub.add_parser("role")
     ro.add_argument("email")
     ro.add_argument("role", choices=["admin", "member"])
@@ -70,6 +73,10 @@ def main():
         elif args.cmd == "reset":
             token = accounts.reset_person(db, find(args.email))
             print(f"Sign-in reset. New one-time link:\n\n  {link(token)}\n")
+        elif args.cmd == "unlock":
+            person = find(args.email)
+            accounts.unlock_person(db, person)
+            print(f"{person.email} is unlocked; their password is unchanged.")
         elif args.cmd == "token":
             print(accounts.script_session(db, find(args.email)))
         elif args.cmd == "role":

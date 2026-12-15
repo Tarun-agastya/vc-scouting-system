@@ -202,4 +202,6 @@ def gpu_for(*tasks: str):
             ...
     """
     from reasoning import cloud_llm
+    if cloud_llm.cloud_only():
+        return _NoLock()          # no local model, no GPU to queue for (G1)
     return _NoLock() if cloud_llm.routed_all(*tasks) else gpu_lock

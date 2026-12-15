@@ -452,7 +452,8 @@ async def chunker_task(
         else:
             # Legacy path — byte-identical to pre-R-4 behaviour regardless
             # of what a strategy object (if any) claims.
-            chunks, chunk_kind = split_chunks(item.text), None
+            from ingestion.chunker import extraction_chunk_size
+            chunks, chunk_kind = split_chunks(item.text, chunk_size=extraction_chunk_size()), None
 
         total = len(chunks)
         if chunk_kind in ("name_batch", "card"):
@@ -505,15 +506,15 @@ def _adaptive_chunks(item: "PageItem", strategy) -> tuple:
     (e.g. a cached profile predicted a shape the live page no longer
     confirms) — never silently drops the page.
     """
-    from ingestion.chunker import split_name_batches, split_cards
+    from ingestion.chunker import split_name_batches, split_cards, extraction_chunk_size, extraction_names_per_chunk
     from ingestion.chunker import split as split_prose
 
     if strategy.chunking == "name_batch" and item.entity_names:
-        n = strategy.names_per_chunk or _default_names_per_chunk()
+        n = extraction_names_per_chunk(strategy.names_per_chunk or _default_names_per_chunk())
         return split_name_batches(item.entity_names, n, links=item.entity_links), "name_batch"
     if strategy.chunking == "per_card" and item.entity_blocks:
         return split_cards(item.entity_blocks), "card"
-    return split_prose(item.text), "prose"
+    return split_prose(item.text, chunk_size=extraction_chunk_size()), "prose"
 
 
 def _default_names_per_chunk() -> int:

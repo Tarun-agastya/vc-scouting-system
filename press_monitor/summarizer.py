@@ -55,7 +55,8 @@ def summarize_match(term: str, excerpt: str) -> str:
     last_exc = None
     for attempt in range(2):
         try:
-            result = qwen_client.generate(prompt, system=_SYSTEM, temperature=0.2, max_tokens=450).strip()
+            result = qwen_client.generate(prompt, system=_SYSTEM, temperature=0.2, max_tokens=450,
+                                          task="press_summary", ref=str(term)[:80]).strip()
             if len(result) >= 20:  # a real summary is always longer than this
                 return result
             logger.warning(

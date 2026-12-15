@@ -145,3 +145,8 @@ review:
       description: draft | approved. Only `approved` should ever be sent out.
     open_questions:
       description: List of facts that still need human confirmation.
+    company_gpt:
+      description: >-
+        What went to the company GPT for this draft (Dec 2026): the uploader's
+        answer about sensitive data in the deck, how many placeholders hid it,
+        and which deck pictures were not shown. Never the hidden values.

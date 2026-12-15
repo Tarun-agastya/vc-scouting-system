@@ -67,7 +67,8 @@ class ExtractionPipeline:
         if not content or not content.strip():
             return []
 
-        chunks = split_chunks(content)
+        from ingestion.chunker import extraction_chunk_size
+        chunks = split_chunks(content, chunk_size=extraction_chunk_size())
         if not chunks:
             return []
 

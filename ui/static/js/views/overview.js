@@ -120,7 +120,8 @@ function renderCloud(card, s) {
   let state, chip;
   if (!s.enabled) { state = "Off"; chip = ""; }
   else if (!s.configured) { state = "Not set up"; chip = "chip--warning"; }
-  else if (s.over_budget) { state = "Budget reached"; chip = "chip--warning"; }
+  else if (s.level === "pause") { state = "Budget used up"; chip = "chip--danger"; }
+  else if (s.level === "downgrade") { state = "Saving mode"; chip = "chip--warning"; }
   else if (s.cooling_down) { state = "Resting after an error"; chip = "chip--warning"; }
   else if (sentTo.length) { state = "On"; chip = "chip--brand"; }
   else { state = "No job switched on"; chip = ""; }
@@ -135,14 +136,16 @@ function renderCloud(card, s) {
       <p class="dim" style="margin:4px 0 0">All AI work runs on our own Mac. The company GPT is switched on job by job, and only after data protection has approved it.</p>` : ""}
     ${used ? `
     <div class="kpis" style="margin-top:8px">
-      <div class="kpi"><div class="kpi__label">Calls today</div>
-        <div class="kpi__value">${fmt.num(s.today.calls)}</div>
-        ${usedBar(s.today.calls, s.caps.daily_calls)}
-        <div class="kpi__meta">of ${fmt.num(s.caps.daily_calls)} a day</div></div>
-      <div class="kpi"><div class="kpi__label">Text sent this month</div>
-        <div class="kpi__value">${chars(m.chars_sent)}</div>
-        ${usedBar(m.chars_sent, s.caps.monthly_chars)}
-        <div class="kpi__meta">of ${chars(s.caps.monthly_chars)} characters a month</div></div>
+      <div class="kpi"><div class="kpi__label">Spent this month</div>
+        <div class="kpi__value">$${(s.spend.usd ?? 0).toFixed(2)}</div>
+        ${usedBar(s.spend.usd ?? s.spend.budget_usd, s.spend.budget_usd)}
+        <div class="kpi__meta">of $${fmt.num(s.spend.budget_usd)} a month</div>
+        <div class="kpi__meta">${s.level === "ok" ? `smart jobs: ${esc(s.models.smart)} · volume: ${esc(s.models.fast)}`
+          : s.level === "downgrade" ? `all jobs on ${esc(s.models.fast)} until the 1st`
+          : "background jobs paused until the 1st"}</div></div>
+      <div class="kpi"><div class="kpi__label">Calls this month</div>
+        <div class="kpi__value">${fmt.num(m.calls)}</div>
+        <div class="kpi__meta">${fmt.num(s.today.calls)} today · ${chars(m.chars_sent)} characters</div></div>
       <div class="kpi"><div class="kpi__label">Names replaced</div>
         <div class="kpi__value">${fmt.num(m.names_masked)}</div>
         <div class="kpi__meta">people's names swapped for placeholders before sending</div></div>

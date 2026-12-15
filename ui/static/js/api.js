@@ -113,6 +113,7 @@ export const api = {
   addPerson: (email, name, role) => post("/auth/people", { email, name, role }),
   setRole: (id, role) => patch(`/auth/people/${encodeURIComponent(id)}`, { role }),
   resetPerson: (id) => post(`/auth/people/${encodeURIComponent(id)}/reset`),
+  unlockPerson: (id) => post(`/auth/people/${encodeURIComponent(id)}/unlock`),
   removePerson: (id, reason) => del(`/auth/people/${encodeURIComponent(id)}`, undefined, reason),
   // Trash and Activity (24 Nov 2026)
   listTrash: (status = "trashed") => get("/trash", { status }),
@@ -336,9 +337,10 @@ export const api = {
    * beats every other source; empty fields keep earlier input on an overwrite.
    */
   generateOnePager({ file, name, url, noLlm, force, draftLang = "de", webSearch = true,
-                     paidSearch = true, location, founded, teamSize, notes, logo }) {
+                     paidSearch = true, location, founded, teamSize, notes, logo, sensitive }) {
     const form = new FormData();
     if (file) form.append("deck", file);
+    if (sensitive) form.append("sensitive", sensitive);
     form.append("name", name);
     if (url) form.append("url", url);
     form.append("no_llm", noLlm ? "true" : "false");
@@ -356,9 +358,10 @@ export const api = {
    * empty field CLEARS that input (the panel is prefilled with what was given).
    */
   regenerateOnePager(slug, { url, draftLang = "de", webSearch = true, paidSearch = true,
-                             location = "", founded = "", teamSize = "", notes = "", logo }) {
+                             location = "", founded = "", teamSize = "", notes = "", logo, sensitive }) {
     const form = new FormData();
     if (url) form.append("url", url);
+    if (sensitive) form.append("sensitive", sensitive);
     appendCommon(form, { draftLang, webSearch, paidSearch });
     form.append("location", location);
     form.append("founded", founded);

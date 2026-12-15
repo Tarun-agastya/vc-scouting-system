@@ -182,6 +182,15 @@ def reset_person(person_id: str, request: Request, db: Session = Depends(get_db)
     return {"person": accounts.describe(person), "link": _link(request, token)}
 
 
+@router.post("/people/{person_id}/unlock", dependencies=[Depends(require_admin)])
+def unlock_person(person_id: str, db: Session = Depends(get_db)):
+    """Lift a sign-in lock; the password stays as it is."""
+    person = _person(db, person_id)
+    accounts.unlock_person(db, person)
+    identity.forget()
+    return {"person": accounts.describe(person)}
+
+
 @router.delete("/people/{person_id}", dependencies=[Depends(require_admin), Depends(require_reason)])
 def remove_person(person_id: str, db: Session = Depends(get_db)):
     person = _person(db, person_id)

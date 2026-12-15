@@ -14,7 +14,7 @@ const STATUS = {
   active: ["Active", "chip--brand"],
   invited: ["Invited", ""],
   "link expired": ["Link expired", "chip--warning"],
-  locked: ["Locked for a while", "chip--danger"],
+  locked: ["Locked", "chip--danger"],
 };
 
 export default {
@@ -94,6 +94,7 @@ export default {
                         ${p.status === "invited" ? `<div class="dim" style="font-size:11px;margin-top:3px">link until ${fmt.date(p.invite_expires_at)}</div>` : ""}</td>
                       <td class="dim" style="white-space:nowrap">${p.last_signin_at ? fmt.dateTime(p.last_signin_at) : "never"}</td>
                       <td style="white-space:nowrap;text-align:right">
+                        ${p.status === "locked" ? `<button class="btn btn--sm btn--primary" data-unlock="${esc(p.id)}" title="3 wrong passwords locked this account. Unlocking keeps their password.">Unlock</button>` : ""}
                         <button class="btn btn--sm" data-reset="${esc(p.id)}" title="New password — gives a new one-time link">Reset sign-in</button>
                         <button class="btn btn--ghost btn--sm" data-remove="${esc(p.id)}">Remove</button>
                       </td>
@@ -141,6 +142,13 @@ export default {
         act(async () => {
           await api.setRole(p.id, sel.value);
           toast(`${p.email} is now ${sel.value === "admin" ? "an admin" : "a member"}`);
+        });
+      }));
+      el.querySelectorAll("[data-unlock]").forEach((b) => b.addEventListener("click", () => {
+        const p = byId(b.dataset.unlock);
+        act(async () => {
+          await api.unlockPerson(p.id);
+          toast(`${p.email} can sign in again`);
         });
       }));
       el.querySelectorAll("[data-reset]").forEach((b) => b.addEventListener("click", () => {

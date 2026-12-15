@@ -116,13 +116,20 @@ def build_digest(db, hours: int = 26) -> tuple:
         jobs = [t["task"] for t in cl["tasks"] if t["routed"]]
         fell_back = m["failed"] + m["stopped_budget"]
         share = f"{round(100 * m['failed'] / m['calls'])}%" if m["calls"] else "0%"
-        lines.append(f"Company GPT this month: {m['calls']} calls ({cl['today']['calls']} today), "
+        sp = cl.get("spend") or {}
+        spent = "?" if sp.get("usd") is None else f"${sp['usd']:.2f}"
+        mode = {"ok": "normal", "downgrade": "saving mode, all jobs on the fast model",
+                "pause": "budget used up, background paused"}.get(cl.get("level"), "?")
+        lines.append(f"Company GPT this month: {spent} of ${sp.get('budget_usd', 0):.0f} ({mode}), "
+                     f"{m['calls']} calls ({cl['today']['calls']} today), "
                      f"{m['chars_sent'] // 1000}k characters, {m['names_masked']} names replaced, "
                      f"{m['refused_partner']} kept local because they named a partner, "
                      f"{fell_back} answered locally instead ({share} failed). "
                      f"Jobs on: {', '.join(jobs) or 'none'}.")
-        if cl["over_budget"]:
-            problems.append("Company GPT limit reached — the local model is doing its jobs until the limit resets.")
+        if cl.get("level") == "pause":
+            problems.append("Company GPT budget used up — background jobs are paused until the 1st.")
+        elif cl.get("level") == "downgrade":
+            problems.append("Company GPT at 80% of the monthly budget — judgement jobs run on the fast model.")
         if m["calls"] >= 20 and m["failed"] / m["calls"] > 0.2:
             problems.append(f"Company GPT failed on {share} of calls this month"
                             + (f" (last: {cl['last_error']['error']})." if cl.get("last_error") else "."))

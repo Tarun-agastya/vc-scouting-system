@@ -15,6 +15,31 @@ CHUNK_SIZE = 1_800   # ~450 tokens — fits inside a 4 096-token Qwen context wi
 OVERLAP    =   250   # ~62 tokens  — enough to avoid splitting mid-entity without duplicating content
 
 
+def _gpt_extracts() -> bool:
+    try:
+        from reasoning import cloud_llm
+        return cloud_llm.cloud_only() or cloud_llm.routed("extract_startups")
+    except Exception:
+        return False
+
+
+def extraction_chunk_size() -> int:
+    """Characters per extraction call: whole pages for the company GPT (G2),
+    CHUNK_SIZE for the local 7B."""
+    if _gpt_extracts():
+        from config import settings
+        return max(CHUNK_SIZE, int(settings.cloud_chunk_chars))
+    return CHUNK_SIZE
+
+
+def extraction_names_per_chunk(default: int) -> int:
+    """Bare names per logo-grid call: 60 for the company GPT, else `default`."""
+    if _gpt_extracts():
+        from config import settings
+        return max(default, int(settings.cloud_names_per_chunk))
+    return default
+
+
 def split(
     text: str,
     chunk_size: int = CHUNK_SIZE,
@@ -223,7 +248,7 @@ def split_web_page(
             names_per_chunk = int(get_chunking_config().get("names_per_chunk", 6))
         except Exception:
             names_per_chunk = 6
-    names_per_chunk = max(1, names_per_chunk)
+    names_per_chunk = max(1, extraction_names_per_chunk(names_per_chunk))
 
     if _LOGO_GRID_MARKER not in text:
         return split(text, chunk_size, overlap)

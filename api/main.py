@@ -93,11 +93,22 @@ def _record_change(user, method, path, status):
 # Open without signing in (Dec 2026): how one signs in, the dashboard's own
 # code (HTML/JS/CSS — no data: every number on its pages comes from the API,
 # which asks for a sign-in), and the health check (status and a count only).
-PUBLIC_PATHS = {"/", "/health", "/auth/status", "/auth/signin", "/auth/invite/look", "/auth/invite/accept"}
+PUBLIC_PATHS = {"/", "/health", "/robots.txt", "/auth/status", "/auth/signin", "/auth/invite/look",
+                "/auth/invite/accept"}
 
 
 def _public(path: str) -> bool:
     return path in PUBLIC_PATHS or path == "/dashboard" or path.startswith("/dashboard/")
+
+
+@app.middleware("http")
+async def not_for_search_engines(request: Request, call_next):
+    """HubDrive must not be findable without its link (GT Hub, 8 Dec 2026, for
+    hosting): every answer tells search engines not to index, follow or keep
+    it — on top of /robots.txt and the pages' own robots meta tag."""
+    response = await call_next(request)
+    response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive, nosnippet"
+    return response
 
 
 @app.middleware("http")
@@ -218,6 +229,12 @@ if os.path.isdir(_UI_DIR):
     logger.info("Team dashboard mounted at /dashboard")
 else:
     logger.warning(f"Dashboard directory not found at {_UI_DIR} — /dashboard disabled")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots_txt():
+    from fastapi.responses import PlainTextResponse
+    return PlainTextResponse("User-agent: *\nDisallow: /\n")
 
 
 @app.get("/", include_in_schema=False)

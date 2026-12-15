@@ -47,6 +47,53 @@ function inputFieldsHTML(prefix, v = {}) {
               style="width:100%;resize:vertical;font:inherit;font-size:13px;line-height:1.45">${esc(v.notes || "")}</textarea>`;
 }
 
+/* "Does this deck hold sensitive data?" — asked for every deck before any of
+   it goes to the company GPT (owner, 9 Dec 2026). The chosen parts become
+   placeholders on the Mac and are put back into the draft afterwards
+   (templates/one_pager/sanitize.py). Nothing is preselected on purpose. */
+function sensitiveHTML(prefix) {
+  return `
+    <fieldset class="stack op-sens" id="${prefix}-sens" style="gap:6px;border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin:0">
+      <div style="font-size:12px;font-weight:600">Does this deck hold sensitive data? *
+        <span class="dim" style="font-weight:400">— asked for every deck, before anything goes to the company GPT</span></div>
+      <div class="row wrap" style="gap:16px;font-size:13px">
+        <label class="row" style="gap:6px"><input type="radio" name="${prefix}-sens" value="none"> Nothing sensitive</label>
+        <label class="row" style="gap:6px"><input type="radio" name="${prefix}-sens" value="remove"> Yes — remove before sending:</label>
+      </div>
+      <div class="stack" id="${prefix}-sens-what" style="gap:6px;display:none">
+        <div class="row wrap" style="gap:14px;font-size:12px">
+          <label class="row" style="gap:6px"><input type="checkbox" id="${prefix}-sens-people"> People's names</label>
+          <label class="row" style="gap:6px"><input type="checkbox" id="${prefix}-sens-figures"> Figures (every number)</label>
+          <label class="row" style="gap:6px"><input type="checkbox" id="${prefix}-sens-companies"> Other companies' names (customers, partners, investors)</label>
+        </div>
+        <input class="input" id="${prefix}-sens-other" placeholder="Anything else? Type the exact words or numbers, separated by commas — e.g. 12 Mio. €, Bechtle, Series A" style="width:100%">
+      </div>
+      <div class="dim" style="font-size:11.5px">What you mark is replaced by placeholders on this Mac and put back into your draft afterwards — the company GPT never sees it.
+        Emails, phone numbers and addresses are always removed. Deck pictures with text, figures or people are never shown to it.</div>
+    </fieldset>`;
+}
+
+function wireSensitive(root, prefix) {
+  const what = root.querySelector(`#${prefix}-sens-what`);
+  root.querySelectorAll(`input[name="${prefix}-sens"]`).forEach((r) => r.addEventListener("change", () => {
+    if (what) what.style.display = r.value === "remove" && r.checked ? "" : "none";
+  }));
+}
+
+/* "none", a JSON choice, or {error} when the answer is missing. */
+function readSensitive(root, prefix) {
+  const picked = root.querySelector(`input[name="${prefix}-sens"]:checked`);
+  if (!picked) return { error: "Say whether the deck holds sensitive data" };
+  if (picked.value === "none") return { value: "none" };
+  const box = (id) => !!root.querySelector(`#${prefix}-sens-${id}`)?.checked;
+  const choice = { people: box("people"), figures: box("figures"), companies: box("companies"),
+                   other: (root.querySelector(`#${prefix}-sens-other`)?.value || "").trim() };
+  if (!choice.people && !choice.figures && !choice.companies && !choice.other) {
+    return { error: "Tick what to remove, or say it in the box" };
+  }
+  return { value: JSON.stringify(choice) };
+}
+
 function readInputFields(root, prefix) {
   const val = (id) => (root.querySelector(`#${prefix}-${id}`)?.value || "").trim();
   return {
@@ -289,6 +336,7 @@ export default {
             <input class="input" id="op-name" placeholder="Startup name *" style="max-width:220px">
             <input class="input" id="op-url" placeholder="Company website" title="Shown on the page as a link, read alongside the deck, and used to find the startup's logo" style="max-width:240px">
           </div>
+          <div id="op-sens-wrap" style="display:none">${sensitiveHTML("op")}</div>
           <div class="stack" style="gap:6px">
             <div style="font-size:12px;font-weight:600">Your input <span class="dim" style="font-weight:400">— optional; beats every other source and is kept when the draft is regenerated</span></div>
             ${inputFieldsHTML("op")}
@@ -327,9 +375,10 @@ export default {
             from the company's own site (including its Impressum) and web research, like one from the database.
             The whole deck and the website (if given) are read. Location, founding year and team
             size are taken from the deck, the website or the web search unless you enter them.
-            The startup's logo is taken from its website unless you upload one. Drafting runs locally
-            (Gemma&nbsp;4) and takes about 2–3&nbsp;minutes for both languages — longer while an
-            ingestion run is using the GPU.
+            The startup's logo is taken from its website unless you upload one. The text is drafted and the
+            two pictures are picked by the company GPT (well under a minute) — for a deck, only after you say
+            what in it is sensitive, which is removed first. Without the company GPT it is drafted on this Mac
+            (Gemma&nbsp;4, about 2–3&nbsp;minutes).
             Save a <code>.ppt</code> as <code>.pptx</code> first.
           </div>
         </div>`;
@@ -338,6 +387,12 @@ export default {
       const paid = formCard.querySelector("#op-paid");
       web.addEventListener("change", () => { paid.disabled = !web.checked; });
       loadBudget();
+
+      // The sensitive-data question appears once a deck is chosen.
+      const fileIn = formCard.querySelector("#op-file");
+      const sensWrap = formCard.querySelector("#op-sens-wrap");
+      fileIn.addEventListener("change", () => { sensWrap.style.display = fileIn.files.length ? "" : "none"; });
+      wireSensitive(formCard, "op");
 
       formCard.querySelector("#op-go").addEventListener("click", generate);
       formCard.querySelector("#op-name").addEventListener("keydown", (e) => {
@@ -392,6 +447,12 @@ export default {
 
       if (!file && !url) { toast("Choose a pitch deck, or enter the company website", "error"); return; }
       if (!name) { toast("Enter the startup name", "error"); return; }
+      let sensitive = null;
+      if (file && !noLlm) {
+        const s = readSensitive(formCard, "op");
+        if (s.error) { toast(s.error, "error"); return; }
+        sensitive = s.value;
+      }
 
       setBusy(true);
       logCard.style.display = "";
@@ -402,7 +463,7 @@ export default {
         </div>`;
 
       try {
-        const res = await api.generateOnePager({ file, name, url, noLlm, force, draftLang, webSearch, paidSearch, ...input });
+        const res = await api.generateOnePager({ file, name, url, noLlm, force, draftLang, webSearch, paidSearch, sensitive, ...input });
         await loadList();
         renderLog(res.draft);
         toast(`Draft for "${res.draft.name}" created in Deutsch and English`);
@@ -604,6 +665,7 @@ export default {
       previewEl.querySelector("#op-delete")?.addEventListener("click", () => deleteOnePager(slug, d ? d.name : slug));
       const rb = previewEl.querySelector("#rg-go");
       if (rb) rb.addEventListener("click", () => regenerate(slug, rb));
+      wireSensitive(previewEl, "rg");
       previewEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
@@ -718,6 +780,7 @@ export default {
             <input class="input" id="rg-url" placeholder="Company website" value="${esc(v.website || "")}" style="max-width:320px">
             ${inputFieldsHTML("rg", m)}
             ${m.logo ? `<div class="dim" style="font-size:12px">Your uploaded logo is kept unless you choose a new one.</div>` : ""}
+            ${d.has_deck ? sensitiveHTML("rg") : ""}
             <div class="row" style="gap:10px;align-items:center">
               <button class="btn btn--primary btn--sm" id="rg-go" ${d.has_deck ? "" : "disabled"}>Regenerate with this input</button>
               <span class="dim" style="font-size:12px">${d.has_deck
@@ -732,12 +795,15 @@ export default {
       const panel = previewEl.querySelector(".op-input");
       const input = readInputFields(panel, "rg");
       const url = (panel.querySelector("#rg-url")?.value || "").trim();
+      // asked only when the one-pager is redrafted from a kept deck
+      const s = panel.querySelector("#rg-sens") ? readSensitive(panel, "rg") : { value: null };
+      if (s.error) { toast(s.error, "error"); return; }
       if (!confirmAction("Redraft this one-pager in both languages with this input? " +
                          "Edits made directly in its YAML files will be replaced.")) return;
       btn.disabled = true;
       btn.textContent = "Regenerating…";
       try {
-        const res = await api.regenerateOnePager(slug, { url, ...input });
+        const res = await api.regenerateOnePager(slug, { url, sensitive: s.value, ...input });
         await loadList();
         renderLog(res.draft);
         logCard.style.display = "";

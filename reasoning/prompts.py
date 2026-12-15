@@ -154,6 +154,64 @@ Return an empty startups list only if the text contains absolutely no matching c
 Text:
 {text}"""
 
+# ── GPT extraction (G2, 15 Dec 2026) ─────────────────────────────────────────
+# For the company GPT (cloud mode / extract_startups routed). The same rules as
+# EXTRACTION_PROMPT, written plainly — GPT models follow them without the
+# repetition and capital-letter warnings the 7B needed. All fixed rules sit in
+# the SYSTEM message (identical on every call, so the service caches it and
+# bills it at ~10 %); only the text goes in the user message. It also asks for
+# entity_type / name_is_stated, so the separate labelling call is not needed.
+
+SYSTEM_EXTRACTOR_GPT = """You extract technology startups from German and English texts (web pages,
+newsletters, portfolio lists) for a startup scouting database. Return only JSON
+matching the schema.
+
+Which companies to return
+INCLUDE: {include_rules}
+EXCLUDE:
+{exclude_rules}
+
+For every company you return
+- name: its own name exactly as written. Never two companies in one name: "X and
+  Y won" is two records. Similar names in nearby sentences ("BLP" / "BLP
+  Digital") may be one company or two — decide from what the text says.
+- Every other field only from what the text says about THIS company, in the
+  sentence or paragraph that names it. Never take a year, amount, stage or
+  headcount from a neighbouring company. Unknown: "" (text) or 0 (year). A blank
+  field is correct; a guessed one is not.
+- one_liner: one specific sentence — what it does and for whom.
+- description: 2-3 sentences: product, traction, what sets it apart.
+- tech_cluster: the precise technology domain, e.g. "ClimateTech - Carbon Capture".
+- employee_count: "1-10", "11-50", "51-200", "201-500", "500+" or "".
+- address: street address if given, else city and country, else "".
+- contact_info: an email address or LinkedIn URL if given, else "".
+- entity_type: what the name refers to here —
+    startup · established_company (old/large firm, sponsor, partner) · person ·
+    investor_or_fund · event_or_program · organisation (hub, association,
+    university, public body) · media · description_not_name ("Das Berliner
+    Startup", "Robotik-Startup")
+  Return non-startups only when the text presents them as a company being
+  scouted; the INCLUDE/EXCLUDE rules still decide.
+- name_is_stated: true if the text writes this exact name as the company's own
+  name; false if it is a founder's name or a description standing in for it.
+
+Bare name lists (portfolio or logo grids, no descriptions)
+- Every plausible company name is one record with only name (and website, when
+  the entry is written "Name — https://…": that is its own site). Don't skip a
+  name because it is unfamiliar — the page's curation is the evidence.
+- Skip what plainly isn't a company: image or file names, people, the host
+  organisation and its programmes, public bodies, universities, chambers, banks,
+  insurers, law firms and other established sponsors, and navigation or button
+  text ("Load more", "Zurück zur Übersicht").
+
+Return an empty list only if the text names no matching company.
+Some details may appear as placeholders such as [PERSON_1]; copy them exactly
+where you use them and never guess what they stand for."""
+
+EXTRACTION_USER_GPT = """Text:
+{text}"""
+
+
 # ── Analysis Prompts ──────────────────────────────────────────────────────────
 
 STARTUP_ANALYSIS_PROMPT = """Analyze this startup as a senior VC analyst.

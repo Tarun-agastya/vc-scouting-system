@@ -68,13 +68,17 @@ async function mountNew(el) {
           placeholder="Paste the email or describe what the partner needs — e.g. “CO₂-armer Beton Startups Schweiz”"></textarea>
         <div class="row wrap" style="gap:10px;align-items:flex-end">
           <label class="stack" style="gap:4px;flex:1;min-width:180px">
-            <span class="field__label">Partner <span class="dim">(optional, internal only)</span></span>
+            <span class="field__label">Partner * <span class="dim">(internal only — removed before any AI reads the request)</span></span>
             <input class="input" id="ask-partner" maxlength="200" placeholder="e.g. the partner's company">
+          </label>
+          <label class="row" style="gap:6px;font-size:12px;padding-bottom:9px">
+            <input type="checkbox" id="ask-nopartner"> The request names no partner or other company
           </label>
           <button class="btn btn--primary" id="ask-go">Read the request →</button>
         </div>
         <div class="dim" style="font-size:12px">
-          Read by the AI on our own computer. The pasted text is deleted after 90 days; what HubDrive found stays.
+          Before the AI reads it, the partner, other companies, people's names, emails, phone numbers and addresses are
+          replaced or removed, and put back in what HubDrive shows you. The pasted text is deleted after 90 days; what HubDrive found stays.
         </div>
       </div>
       ${earlierStrip(list)}
@@ -84,9 +88,12 @@ async function mountNew(el) {
   el.querySelector("#ask-go").addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     if (text.value.trim().length < 3) { text.focus(); return toast("Paste the request first", "error"); }
+    const partner = el.querySelector("#ask-partner").value.trim();
+    const noPartner = el.querySelector("#ask-nopartner").checked;
+    if (!partner && !noPartner) return toast("Enter the partner's name, or tick that the request names none", "error");
     btn.disabled = true;
     try {
-      const uc = await api.createUseCase({ text: text.value, partner: el.querySelector("#ask-partner").value });
+      const uc = await api.createUseCase({ text: text.value, partner, no_partner: noPartner && !partner });
       navigate(`#/ask?id=${uc.id}`);
     } catch (err) {
       btn.disabled = false;

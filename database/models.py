@@ -909,6 +909,9 @@ class UseCase(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     title = Column(String(300))
     partner = Column(String(200), nullable=True)
+    # G3: someone confirmed the request names no partner — needed (or the
+    # partner's name) before the company GPT may read the stripped request.
+    no_partner = Column(Boolean, default=False)
     raw_text = Column(Text, nullable=True)
     raw_text_deleted_at = Column(DateTime, nullable=True)
     breakdown = Column(JSON, nullable=True)
@@ -1019,6 +1022,10 @@ class CloudLLMCall(Base):
     ms = Column(Integer)
     error = Column(String(80), nullable=True)
     names_masked = Column(Integer, default=0)     # people's names swapped for [PERSON_n] before sending
+    tokens_in = Column(Integer, default=0)        # what the service bills by (its own count)
+    tokens_out = Column(Integer, default=0)
+    tokens_cached = Column(Integer, default=0)    # input tokens billed at the cached price
+    cost_usd = Column(Float, default=0.0)         # what this call cost (cloud_llm.cost_usd)
     at = Column(DateTime, default=datetime.utcnow, index=True)
 
 

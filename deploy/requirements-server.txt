@@ -1,0 +1,8 @@
+# Extra Python packages for a Linux server (G4, Dec 2026) — on top of
+# requirements.txt. The Mac doesn't need them: it checks deck pictures with
+# Apple's Vision framework (templates/one_pager/tools/imagecheck.swift).
+#
+# System packages first (Debian/Ubuntu):
+#   apt-get install -y tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng
+pytesseract==0.3.13
+opencv-python-headless==4.10.0.84

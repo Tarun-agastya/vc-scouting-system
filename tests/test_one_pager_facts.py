@@ -230,3 +230,14 @@ def test_a_year_and_the_next_line_are_not_an_address():
     assert [x.value for x in c["location"]] == ["Oslo"]
     c = F.extract_candidates([S("own_imprint", "https://x.de/impressum", "Musterweg 1\n80331 München")])
     assert [x.value for x in c["location"]] == ["München"]
+
+
+def test_a_figure_written_out_from_k_or_mio_is_found():
+    """Swiftron, 9 Dec 2026: the deck says "11,6x ROI bei 30k € ACV", the draft
+    writes "30.000 €" — the same figure, flagged as "in no source". A figure
+    nobody stated is still flagged."""
+    src = [F.Source("deck", "deck:x", "W I N ? 11,6x ROI bei 30k € ACV. Ein KMU verliert "
+                                          "durchschnittlich 1,7 Mio. € p.a. durch Datenblindheit.")]
+    assert F.check_figures("Ein ROI von 11,6× bei einem ACV von 30.000 €.", src) == []
+    assert F.check_figures("Verluste von 1.700.000 € pro Jahr.", src) == []
+    assert [i.problem for i in F.check_figures("Ein ACV von 45.000 €.", src)] == ["missing"]

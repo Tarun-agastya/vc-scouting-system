@@ -223,7 +223,7 @@ def client(monkeypatch):
 def test_a_request_is_read_searched_edited_and_deleted_into_the_trash(client, db):
     from processing import trash
 
-    r = client.post("/usecases", json={"text": "Wir suchen Startups für CO2-armen Beton", "title": "PYTEST beton"})
+    r = client.post("/usecases", json={"text": "Wir suchen Startups für CO2-armen Beton", "title": "PYTEST beton", "no_partner": True})
     assert r.status_code == 200, r.text
     uc = r.json()
     assert uc["status"] == "new" and client.queued[-1][0] == "use_case_breakdown"
@@ -251,7 +251,7 @@ def test_a_request_is_read_searched_edited_and_deleted_into_the_trash(client, db
 def test_the_page_never_shows_the_private_names(client, db):
     from database.models import UseCase
 
-    r = client.post("/usecases", json={"text": "Anfrage von DACHSER", "title": "PYTEST private"})
+    r = client.post("/usecases", json={"text": "Anfrage von DACHSER", "title": "PYTEST private", "partner": "DACHSER"})
     uc = db.get(UseCase, r.json()["id"])
     uc.breakdown = use_case.validate({"areas": [AREA], "private_terms": ["DACHSER"]})
     db.commit()

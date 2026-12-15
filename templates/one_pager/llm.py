@@ -276,9 +276,10 @@ def translate(fields: dict, src: str, dst: str) -> Optional[dict]:
     if not any(v.strip() for v in source.values()):
         return {k: None for k in TRANSLATE_KEYS}
     unknown = '"n/a"' if dst == "en" else '"k. A."'
+    import cloud
     prompt = _TRANSLATE_PROMPT.format(
         src=_LANG_NAMES[src], dst=_LANG_NAMES[dst], unknown=unknown,
-        fields=json.dumps(source, ensure_ascii=False, indent=1))
+        fields=cloud.content(json.dumps(source, ensure_ascii=False, indent=1)))
     out = _chat(_TRANSLATE_SYSTEM, prompt, num_predict=1900, schema=_TRANSLATE_SCHEMA)
     if out is None:
         return None
@@ -324,7 +325,10 @@ def draft(name: str, deck_text: str, extra_text: str = "", lang: str = "en",
     if identity.strip():
         who = (f"\nTHIS company: {identity.strip()}" if lang_key == "en"
                else f"\nDIESES Unternehmen: {identity.strip()}")
-    out = _chat(system, prompt.format(name=name, deck_text=body, source_rules=rules, identity=who),
+    import cloud
+    # the deck and source text are marked as content: only that is masked for
+    # the company GPT (cloud.py), never the instructions around it
+    out = _chat(system, prompt.format(name=name, deck_text=cloud.content(body), source_rules=rules, identity=who),
                 num_predict=1900)       # six sections since Nov 2026 (was 1600 for five)
     return None if out is None else _normalise(out, lang)
 
@@ -355,9 +359,10 @@ def shorten_claim(claim: str, lang: str) -> str:
     # The model can't count characters: asked for 70 it returns the 72-character
     # original unchanged (REVAMP). Ask for a tighter target, accept up to CLAIM_MAX.
     for target in (CLAIM_MAX - 10, CLAIM_MAX - 20):
-        ask = (f"Kürze diesen Claim auf höchstens {target} Zeichen (jetzt {len(current)}):\n{current}"
+        import cloud
+        ask = (f"Kürze diesen Claim auf höchstens {target} Zeichen (jetzt {len(current)}):\n{cloud.content(current)}"
                if lang == "de" else
-               f"Shorten this claim to at most {target} characters (now {len(current)}):\n{current}")
+               f"Shorten this claim to at most {target} characters (now {len(current)}):\n{cloud.content(current)}")
         out = _chat(system, ask, num_predict=120, schema=_CLAIM_SCHEMA)
         cand = " ".join(str((out or {}).get("claim") or "").split()).rstrip(".").strip()
         if not cand:
@@ -373,7 +378,74 @@ def shorten_claim(claim: str, lang: str) -> str:
 
 
 def _chat(system: str, user: str, *, num_predict: int, schema: Optional[dict] = None) -> Optional[dict]:
-    """One constrained-JSON call, 2 attempts. Parsed dict, or None. Never raises."""
+    """One constrained-JSON call, 2 attempts. Parsed dict, or None. Never raises.
+
+    The company GPT first when onepager_draft is switched on (cloud.py, owner
+    9 Dec 2026); on any failure there, the local model exactly as before."""
+    import cloud
+    out = cloud.chat_json(system, user, schema or _SCHEMA, num_predict)
+    if out is not None:
+        return out
+    if cloud.cloud_only():
+        # cloud mode: no local model — one more try, then the draft says so
+        time.sleep(5)
+        out = cloud.chat_json(system, user, schema or _SCHEMA, num_predict)
+        if out is None:
+            logger.error("[llm] the company GPT failed twice and cloud mode has no local model")
+        return out
+    return _chat_local(system, user, num_predict=num_predict, schema=schema)
+
+
+_FIND_SCHEMA = {"type": "object", "properties": {"passages": {"type": "array", "items": {"type": "string"}}},
+                "required": ["passages"]}
+
+
+def find_passages(text: str, instruction: str) -> Optional[list]:
+    """The passages of a deck that match what the person asked to remove
+    ("the valuation and the pilot customers") — found by the LOCAL model only,
+    so the deck never leaves the Mac for this (sanitize.py). Verbatim
+    passages, or None when the local model can't be reached."""
+    system = ("You help keep confidential parts of a pitch deck private. You list passages; "
+              "you never rewrite or summarise.")
+    user = (f"Someone wants these things removed before this pitch deck text is shared:\n«{instruction}»\n\n"
+            "List every passage of the text that contains such a thing — names, figures, phrases or whole "
+            "sentences — copied EXACTLY as it appears, each as short as possible but complete. When unsure, "
+            "include it. If nothing matches, return an empty list.\n\nTEXT:\n" + text[:14000])
+    out = _chat_local(system, user, num_predict=1500, schema=_FIND_SCHEMA)
+    if out is None:
+        return None
+    return [" ".join(str(p).split()) for p in (out.get("passages") or []) if str(p).strip()]
+
+
+_NAMES_SCHEMA = {"type": "object",
+                 "properties": {"people": {"type": "array", "items": {"type": "string"}},
+                                "companies": {"type": "array", "items": {"type": "string"}}},
+                 "required": ["people", "companies"]}
+
+
+def find_names(text: str, startup: str) -> Optional[dict]:
+    """People's names and OTHER companies' names in a deck ({"people": [...],
+    "companies": [...]}), found by the LOCAL model only (sanitize.py). None when
+    the local model can't be reached."""
+    system = "You find names in a text for a privacy filter. You list them exactly as written; you never explain."
+    user = (f"The text is a pitch deck of the startup «{startup}».\n"
+            "1. people: every person's name (founders, team, advisors, investors, customers' staff), exactly as written.\n"
+            f"2. companies: every OTHER company or organisation named (customers, pilots, partners, investors, "
+            f"competitors, former employers, universities) — never {startup} itself, and never product names, "
+            "technologies, abbreviations like ARR, ROI, KI or AI, or ordinary words.\n"
+            "Return empty lists when there are none.\n\nTEXT:\n" + text[:14000])
+    out = _chat_local(system, user, num_predict=1500, schema=_NAMES_SCHEMA)
+    if out is None:
+        return None
+    clean = lambda xs: [" ".join(str(x).split()) for x in (xs or []) if str(x).strip()]
+    return {"people": clean(out.get("people")), "companies": clean(out.get("companies"))}
+
+
+def _chat_local(system: str, user: str, *, num_predict: int, schema: Optional[dict] = None) -> Optional[dict]:
+    """The local Ollama model only — never the company GPT."""
+    # content marks (cloud.content) mean nothing here
+    system = system.replace("\ue000", "").replace("\ue001", "")
+    user = user.replace("\ue000", "").replace("\ue001", "")
     payload = {
         "model": MODEL,
         "messages": [
@@ -469,8 +541,20 @@ def normalise_team(value: str, lang: Optional[str] = None) -> str:
     return n
 
 
+def model_label() -> str:
+    """Which model writes the draft — for the progress lines."""
+    import cloud
+    return cloud.model_label() if cloud.on("onepager_draft") else MODEL
+
+
 def health() -> Optional[str]:
-    """Return None if Ollama is reachable, else a short human reason."""
+    """Return None if a model can write the draft, else a short human reason.
+    With the company GPT switched on, Ollama is only the fallback."""
+    import cloud
+    if cloud.on("onepager_draft"):
+        return None
+    if cloud.cloud_only():
+        return "the company GPT is not set up or not reachable, and cloud mode has no local model"
     try:
         import httpx
 

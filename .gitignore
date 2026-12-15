@@ -87,3 +87,6 @@ templates/one_pager/data/decks/
 # HubDrive's door: the filled-in copies hold the sign-in secrets (deploy/door/README.md)
 deploy/door/*.local.*
 logs/archive/
+
+# built from imagecheck.swift on first use (templates/one_pager/sanitize.py)
+templates/one_pager/tools/imagecheck

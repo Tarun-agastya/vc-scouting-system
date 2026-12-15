@@ -553,6 +553,7 @@ async def generate_one_pager(
     team_size: Optional[str] = Form(None),
     notes: Optional[str] = Form(None),
     logo: Optional[UploadFile] = File(None),
+    sensitive: Optional[str] = Form(None),
 ):
     """
     Upload a pitch deck (.pdf or .pptx) and generate a draft one-pager.
@@ -630,9 +631,33 @@ async def generate_one_pager(
                               for v in (location, founded, team_size, notes)))
         if logo_path:
             cmd += ["--logo", str(logo_path)]
+        cmd += _sensitive_flag(sensitive)
         return await _run_generator(cmd, name.strip())
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def _sensitive_flag(raw: Optional[str]) -> list:
+    """The uploader's answer about sensitive data in the deck, checked and
+    passed on (templates/one_pager/sanitize.py). No answer: the deck is written
+    by the local model only."""
+    import json as _json
+    raw = (raw or "").strip()
+    if not raw:
+        return []
+    if raw == "none":
+        return ["--sensitive", "none"]
+    try:
+        d = _json.loads(raw)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="The answer about sensitive data could not be read.")
+    if not isinstance(d, dict) or len(raw) > 2000:
+        raise HTTPException(status_code=422, detail="The answer about sensitive data could not be read.")
+    clean = {k: bool(d.get(k)) for k in ("people", "figures", "companies")}
+    clean["other"] = " ".join(str(d.get("other") or "").split())[:500]
+    if not (any(clean[k] for k in ("people", "figures", "companies")) or clean["other"]):
+        raise HTTPException(status_code=422, detail="Tick what to remove from the deck, or say it.")
+    return ["--sensitive", _json.dumps(clean, ensure_ascii=False)]
 
 
 @router.post("/{slug}/regenerate")
@@ -647,6 +672,7 @@ async def regenerate_one_pager(
     team_size: Optional[str] = Form(""),
     notes: Optional[str] = Form(""),
     logo: Optional[UploadFile] = File(None),
+    sensitive: Optional[str] = Form(None),
 ):
     """
     Redraft an existing one-pager from its kept deck with new input. The
@@ -696,6 +722,8 @@ async def regenerate_one_pager(
         cmd += _input_flags(*((v or "").strip() for v in (location, founded, team_size, notes)))
         if logo_path:
             cmd += ["--logo", str(logo_path)]
+        if decks:
+            cmd += _sensitive_flag(sensitive)
         return await _run_generator(cmd, name)
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)

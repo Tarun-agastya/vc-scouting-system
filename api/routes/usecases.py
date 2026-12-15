@@ -56,6 +56,7 @@ class NewUseCase(BaseModel):
     text: str
     title: Optional[str] = None
     partner: Optional[str] = None
+    no_partner: bool = False         # G3: "this request names no partner or other company"
 
 
 class EditUseCase(BaseModel):
@@ -178,7 +179,11 @@ def create(body: NewUseCase, db: Session = Depends(get_db)):
         raise HTTPException(status_code=422, detail="Paste the request or describe what the partner needs")
     if len(text) > MAX_TEXT:
         raise HTTPException(status_code=422, detail=f"That's longer than {MAX_TEXT:,} characters — paste the part that describes the need")
-    uc = UseCase(title=(body.title or "").strip()[:300] or None, partner=(body.partner or "").strip()[:200] or None,
+    partner = (body.partner or "").strip()[:200] or None
+    if not partner and not body.no_partner:
+        raise HTTPException(status_code=422, detail="Enter the partner's name, or tick that the request names none — "
+                                                    "it is removed before any AI reads the request")
+    uc = UseCase(title=(body.title or "").strip()[:300] or None, partner=partner, no_partner=bool(body.no_partner and not partner),
                  raw_text=text, status="new", created_by=actor.who_or_automatic())
     db.add(uc)
     db.flush()

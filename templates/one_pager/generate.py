@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import Counter
 import logging
 import re
 import shutil
@@ -45,6 +46,8 @@ import deck as deck_mod  # noqa: E402
 import facts  # noqa: E402
 import identity  # noqa: E402
 import i18n  # noqa: E402
+import cloud  # noqa: E402
+import sanitize  # noqa: E402
 import llm as llm_mod  # noqa: E402
 import logo_fetch  # noqa: E402
 from render import has_figure  # noqa: E402
@@ -197,7 +200,7 @@ class _Dumper(yaml.SafeDumper):
 _Dumper.add_representer(str, _folded)
 
 
-def build_yaml(*, name, slug, drafted, deck_obj, images, url, url_ok, llm_note, lang="en",
+def build_yaml(*, name, slug, drafted, deck_obj, images, url, url_ok, llm_note, lang="en", picks=None,
                website_text="", web=None, manual=None, logo=None, logo_source=None,
                logo_note=None, research_=None, candidates=None, fact_sources=None,
                rejected=None):
@@ -306,16 +309,27 @@ def build_yaml(*, name, slug, drafted, deck_obj, images, url, url_ok, llm_note, 
     if not d.get("claim"):
         open_questions.append("Claim could not be drafted — please add one as a noun phrase (max. 70 characters).")
 
-    # Visuals: never auto-picked. Name the real candidate files so the choice
-    # is a two-line edit rather than a hunt through a folder.
+    # Visuals: picked by the company GPT when switched on (cloud.pick_images,
+    # 9 Dec 2026), else by a person. Either way the candidate files are named,
+    # so changing a picture is a one-line edit rather than a hunt.
+    picks = picks or {}
     if images:
         hint = ", ".join(images[:6]) + (f" … (+{len(images) - 6} more)" if len(images) > 6 else "")
         vis_note = f"Candidates in assets/{slug}/: {hint}"
-        open_questions.append(
-            f"Images: {len(images)} candidates were extracted to data/assets/{slug}/. "
-            f"Pick two and enter them under 'visuals' as image: assets/{slug}/<file> "
-            f"(in both language files)."
-        )
+        if picks:
+            chosen = "; ".join(f"{p['file']} ({p['reason']})" if p.get("reason") else p["file"]
+                               for p in picks.values())
+            open_questions.append(
+                f"Images: the company GPT picked {chosen}. Check them; to change one, put another of the "
+                f"{len(images)} candidates in data/assets/{slug}/ under 'visuals' as image: assets/{slug}/<file> "
+                f"(in both language files)."
+                + ("" if len(picks) == 2 else " One slot is still empty — pick it by hand."))
+        else:
+            open_questions.append(
+                f"Images: {len(images)} candidates were extracted to data/assets/{slug}/. "
+                f"Pick two and enter them under 'visuals' as image: assets/{slug}/<file> "
+                f"(in both language files)."
+            )
     else:
         vis_note = f"No images could be extracted — please add them to assets/{slug}/ by hand"
         open_questions.append(
@@ -373,7 +387,10 @@ def build_yaml(*, name, slug, drafted, deck_obj, images, url, url_ok, llm_note, 
         "logo": logo or None,
         "sections": sections,
         "visuals": {
-            key: {"label": label, "placeholder": vis_note} for key, label in i18n.visuals(lang)
+            key: ({"label": label, "image": f"assets/{slug}/{picks[key]['file']}",
+                   "picked_by": "company GPT", "why": picks[key].get("reason") or None}
+                  if key in picks else {"label": label, "placeholder": vis_note})
+            for key, label in i18n.visuals(lang)
         },
         "sources": sources,
         "manual": manual or None,
@@ -499,6 +516,10 @@ def main() -> int:
     ap.add_argument("--no-paid-search", action="store_true",
                     help="search only free/cached sources; never spend paid search credits")
     ap.add_argument("--force", action="store_true", help="overwrite existing drafts")
+    ap.add_argument("--sensitive", default=None,
+                    help='for a deck: "none" (nothing sensitive) or JSON {"people","figures","companies": true, '
+                         '"other": "what else to remove"} — what is stripped before the company GPT sees it. '
+                         'Without it a deck is written by the local model only.')
     # Your own input. Each beats every source and is kept on regeneration.
     ap.add_argument("--location", default=None, help="the startup's location, as it should appear")
     ap.add_argument("--founded", default=None, help="year founded, as it should appear")
@@ -681,6 +702,40 @@ def main() -> int:
     if split:
         print("! Sources disagree: " + "; ".join(f"{k}: {', '.join(v)}" for k, v in split.items()))
 
+    # 3d. What may leave the Mac (sanitize.py, owner 9 Dec 2026). A deck goes
+    # to the company GPT only with the uploader's answer about sensitive data;
+    # the chosen parts become placeholders and are put back afterwards.
+    privacy_notes, redactor = [], None
+    if res is None:
+        choice = sanitize.Choice.parse(args.sensitive)
+        if choice is None:
+            if cloud.on("onepager_draft") or cloud.on("onepager_images"):
+                cloud.off_for_this_run("nobody said whether the deck holds sensitive data")
+                privacy_notes.append("Written by the local model: nobody said whether this deck holds sensitive "
+                                     "data, so nothing from it went to the company GPT.")
+                print("• No answer about sensitive data — the deck stays on this Mac (local model)")
+        else:
+            redactor = sanitize.Redactor(choice, startup=args.name)
+            try:
+                # people and companies: the local model where there is one
+                # (hybrid), else rules + the name recogniser (cloud mode, G3)
+                redactor.learn(d.full_text, find_names=None if cloud.cloud_only() else llm_mod.find_names)
+            except RuntimeError as exc:
+                cloud.off_for_this_run(str(exc))
+                redactor = None
+                privacy_notes.append(f"Written by the local model: {exc}, so nothing from the deck went to the "
+                                     f"company GPT.")
+                print(f"! {exc} — the deck stays on this Mac (local model)")
+            if redactor is not None:
+                cloud.use_redactor(redactor)
+                counts = ", ".join(f"{n} {k.lower()}" for k, n in sorted(redactor.counts().items())) or "nothing found"
+                privacy_notes.append(f"Company GPT: {choice.describe()} — placeholders: {counts}.")
+                print(f"• Sensitive data: {choice.describe()} — {counts}")
+    else:
+        # public sources only; contact details are still cut
+        redactor = sanitize.Redactor(sanitize.Choice(nothing_sensitive=True), startup=args.name)
+        cloud.use_redactor(redactor)
+
     # 4. Draft — degrades to empty sections.
     drafted, llm_note, llm_ok = None, None, False
     if args.no_llm:
@@ -692,7 +747,7 @@ def main() -> int:
             llm_note = f"Sections could not be drafted: {unhealthy}. Please write them by hand."
             print(f"! {unhealthy} — continuing without a text draft")
         else:
-            print(f"• Drafting ({i18n.labels(primary)['name']}) with {llm_mod.MODEL} …")
+            print(f"• Drafting ({i18n.labels(primary)['name']}) with {llm_mod.model_label()} …")
             if res is None:
                 drafted = llm_mod.draft(args.name, d.content_text(DECK_TEXT_BUDGET), extra, lang=primary,
                                         web_text=web.text if web else "",
@@ -703,7 +758,7 @@ def main() -> int:
                                         manual_text=manual_prompt_text(manual),
                                         source_kind="record", identity=d.identity)
             if drafted is None:
-                llm_note = "Sections could not be drafted (the local model returned nothing usable). Please write them by hand."
+                llm_note = "Sections could not be drafted (the model returned nothing usable). Please write them by hand."
                 print("! Draft failed — the YAML files are still written")
             else:
                 llm_ok = True
@@ -713,9 +768,29 @@ def main() -> int:
                     print(f"• Claim shortened: {before} -> {len(drafted['claim'])} characters")
                 print("✓ Draft written")
 
+    # 4b. Pictures: the company GPT picks two from the candidates when
+    # onepager_images is switched on (owner, 9 Dec 2026); a person can change them.
+    picks = {}
+    if images and cloud.on("onepager_images"):
+        about = " ".join(str((drafted or {}).get(k) or "") for k in ("claim", "loesung"))
+        shown = images
+        if res is None:
+            # Deck pictures: only those with no text, figures or people, and
+            # none from a logo wall, may be shown (read on this Mac).
+            shown, held = sanitize.screen_deck_images(ASSETS_DIR / slug, images)
+            why = ", ".join(f"{n} {r}" for r, n in Counter(r for _, r in held).most_common())
+            print(f"• Deck pictures the company GPT may see: {len(shown)} of {len(images)}"
+                  + (f" (kept back: {why})" if held else ""))
+            if held:
+                privacy_notes.append(f"Pictures: {len(held)} of {len(images)} deck pictures were not shown to the "
+                                     f"company GPT ({why}).")
+        picks = cloud.pick_images(args.name, about or d.full_text[:600], ASSETS_DIR / slug, shown) if shown else {}
+        print("✓ Pictures picked: " + (", ".join(p["file"] for p in picks.values()) if picks
+                                       else "none fitted — still to choose by hand"))
+
     # 5. Ground and assemble the drafted language.
     data = {primary: build_yaml(name=args.name, slug=slug, drafted=drafted, deck_obj=d,
-                                images=images, url=url, url_ok=url_ok,
+                                images=images, picks=picks, url=url, url_ok=url_ok,
                                 llm_note=llm_note, lang=primary,
                                 website_text=extra, web=web, manual=manual, logo=logo,
                                 logo_source=logo_source, logo_note=logo_note, research_=res,
@@ -724,6 +799,12 @@ def main() -> int:
 
     if mismatch:
         data[primary]["review"]["open_questions"].insert(0, mismatch)
+    if redactor is not None and redactor.unresolved:
+        data[primary]["review"]["open_questions"].insert(0,
+            f"The company GPT wrote placeholders that stand for nothing ({', '.join(redactor.unresolved)}) — "
+            f"replace them with the real detail or remove them before export.")
+    if privacy_notes:
+        data[primary]["review"]["company_gpt"] = privacy_notes
     # The internal note ("Interner Hinweis") is written by a person — keep it.
     note = _old_value(paths[primary], "internal_note")
     if note:
@@ -758,7 +839,7 @@ def main() -> int:
     for item in q:
         print(f"   • {' '.join(str(item).split())[:150]}")
     print("\nNext steps:")
-    print(f"  1. Pick two images from data/assets/{slug}/ and enter them under 'visuals' in both files")
+    print(f"  1. Check the two pictures (or pick them) from data/assets/{slug}/ under 'visuals' in both files")
     print("  2. Work through the open items above")
     print(f"  3. python3 templates/one_pager/render.py {paths[i18n.FINAL_LANG]} --check")
     print("  4. python3 templates/one_pager/export_pptx.py <yaml>   # editable PowerPoint")
