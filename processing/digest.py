@@ -91,6 +91,31 @@ def build_digest(db, hours: int = 26) -> tuple:
         if st.get("newly_dead"):
             problems.append("Website went dead: " + ", ".join((st.get("dead_names") or [])[:8]))
 
+    # ── the ChatGPT inbox agent: what it did, 5 to spot-check, paused kinds ──
+    for r in by_kind.get("inbox_agent", []):
+        st = r.stats or {}
+        lines.append(f"ChatGPT inbox agent{' (nightly)' if st.get('nightly') else ''}: "
+                     f"{st.get('done', 0)} settled, {st.get('left', 0)} left for you, ${st.get('usd', 0)}.")
+        if st.get("failed"):
+            problems.append(f"ChatGPT inbox agent: {st['failed']} question(s) failed — see the run's report.")
+    try:
+        import random
+        from database.models import AgentAction
+        from processing.inbox_agent.ledger import LABELS, kind_stats
+        done = (db.query(AgentAction).filter(AgentAction.at >= since, AgentAction.kind != "resume",
+                                             AgentAction.undone_at.is_(None)).all())
+        if done:
+            lines.append(f"Spot-check {min(5, len(done))} of ChatGPT's {len(done)} action(s) "
+                         f"(Undo in the Review Inbox, 'What ChatGPT did'):")
+            for a in random.sample(done, min(5, len(done))):
+                lines.append(f"    - {a.startup_name}: {a.summary}" + (f" — proof {a.proof_url}" if a.proof_url else ""))
+        for kind, st in kind_stats(db).items():
+            if st["stopped"]:
+                problems.append(f"ChatGPT stopped '{LABELS[kind]}': people undid {st['undone']} of the last "
+                                f"{st['counted']} — turn it back on in the Review Inbox once checked.")
+    except Exception as exc:
+        problems.append(f"ChatGPT agent actions could not be read ({type(exc).__name__}).")
+
     merges = by_kind.get("auto_merge", [])
     for r in merges:
         st = r.stats or {}

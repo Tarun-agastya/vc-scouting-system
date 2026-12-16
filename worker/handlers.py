@@ -408,13 +408,27 @@ async def legitimacy_check(p, job):
 
 async def inbox_agent(p, job):
     """The Review Inbox agent (processing/inbox_agent). params: {"apply",
-    "limit", "per_type", "usd"}."""
+    "limit", "per_type", "usd", "nightly"}. The nightly run (01:45) does
+    nothing unless settings.agent_nightly_enabled, and spends at most
+    settings.agent_nightly_usd. Each applying run is kept as a ResolverRun
+    ("inbox_agent") for the "What ChatGPT did" card and the digest."""
+    from datetime import datetime
+    from config import settings
     from processing import jobs
     from processing.inbox_agent.run import run
+    from processing.review_actions import record_resolver_run
     q = job.get("params") or {}
-    return await _in_thread(lambda: run(lambda prog: jobs.set_progress(job["id"], prog),
-                                        apply=bool(q.get("apply")), limit=q.get("limit"),
-                                        per_type=q.get("per_type"), usd_cap=q.get("usd")))
+    nightly = bool(q.get("nightly"))
+    if nightly and not settings.agent_nightly_enabled:
+        return {"skipped": "the nightly ChatGPT agent is off (agent_nightly_enabled)"}
+    usd = settings.agent_nightly_usd if nightly else q.get("usd")
+    started = datetime.utcnow()
+    out = await _in_thread(lambda: run(lambda prog: jobs.set_progress(job["id"], prog),
+                                       apply=nightly or bool(q.get("apply")), limit=q.get("limit"),
+                                       per_type=q.get("per_type"), usd_cap=usd))
+    if (nightly or q.get("apply")) and not out.get("refused"):
+        record_resolver_run("inbox_agent", {**out, "nightly": nightly}, started)
+    return out
 
 
 async def full_check(p, job):

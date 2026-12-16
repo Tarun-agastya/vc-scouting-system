@@ -47,6 +47,8 @@ def pick(db, *, limit: Optional[int] = None, per_type: Optional[int] = None, typ
                 continue                      # settled together with the startup's first field question
             startups.add(r.master_id)
         a = (r.evidence or {}).get("agent") or {}
+        if a.get("undone"):
+            continue                          # a person took the agent's action back: theirs now
         if not ids and a.get("applied") is False and (a.get("at") or "") >= cutoff:
             continue
         if per_type and n[r.review_type] >= per_type:

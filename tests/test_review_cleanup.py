@@ -70,17 +70,19 @@ def test_the_steps_run_in_order_and_report_progress(monkeypatch):
     monkeypatch.setattr(lfd, "drain_mixed_list_fields", lambda db, apply: ran.append("split") or {"split": 0})
     monkeypatch.setattr(res, "research_pending", research)
     monkeypatch.setattr(review_cleanup, "_check_startups", lambda: ran.append("startup") or {"rejected": 1})
+    monkeypatch.setattr(review_cleanup, "_agent", lambda progress: ran.append("agent") or {"done": 4})
     import processing.review_actions as ra
     monkeypatch.setattr(ra, "record_resolver_run", lambda *a, **kw: None)
     cap_before = settings.resolver_max_searches
 
     progress = []
     out = asyncio.run(review_cleanup.run(progress.append, research_searches=7))
-    assert ran == ["tidy", "judge", "merge", "split", "research", "startup"]
+    assert ran == ["tidy", "judge", "merge", "split", "research", "startup", "agent"]
     assert out["closed"] == 11 and out["steps"]["merge"] == {"merged": 3}
     assert out["steps"]["judge"] == {"closed": 2}, "lists of pairs stay out of the stored result"
     assert seen_cap == [7] and settings.resolver_max_searches == cap_before, "the search cap is put back"
-    assert progress[-1]["step"] == 6 and progress[-1]["of"] == 6
+    assert out["steps"]["agent"] == {"done": 4}
+    assert progress[-1]["step"] == 7 and progress[-1]["of"] == 7
 
 
 def test_only_an_admin_can_start_it_and_only_with_the_gpt_on(client, monkeypatch):

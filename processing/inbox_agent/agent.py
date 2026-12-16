@@ -22,6 +22,7 @@ renamed or moved out.
 """
 import logging
 import re
+import uuid
 from datetime import datetime
 from typing import Optional
 
@@ -132,8 +133,10 @@ def settle(db, review, *, apply: bool, protected: frozenset = frozenset(), share
            chat=None) -> dict:
     """Research, decide, check, act. Returns {"result": "done"|"left"|"failed",
     "action", "why", "usd"}. `chat` replaces cloud_llm.chat_tools in tests."""
+    from config import settings
     from reasoning import cloud_llm
     from database.models import Startup
+    from processing.inbox_agent import ledger
 
     rid = str(review.id)
     ids = [i for i in (review.master_id, review.incoming_id) if i]
@@ -150,11 +153,18 @@ def settle(db, review, *, apply: bool, protected: frozenset = frozenset(), share
     try:
         out = (chat or cloud_llm.chat_tools)(
             "inbox_agent", SYSTEM, goal(review, sibs), TOOL_DEFS + [decide_def], box.run,
-            max_turns=10, max_tokens=3000, ref=f"review {rid}", known_names=people, keep=names)
+            max_turns=int(settings.agent_max_turns), max_tokens=3000, ref=f"review {rid}", known_names=people, keep=names)
     except cloud_llm.CloudUnavailable as exc:
         return {"result": "failed", "action": None, "why": f"company GPT: {exc}", "usd": 0, "entry": None}
     d = out.get("decision") or {}
     action, why = check(db, review, d, box, records, protected, sibs)
+    kind = ledger.KIND_OF.get(action)
+    if apply and kind in ledger.STOPPABLE:
+        stopped = shared.setdefault("_stopped", ledger.stopped_kinds(db)) if shared is not None \
+            else ledger.stopped_kinds(db)
+        if kind in stopped:
+            action, why = "unsure", (f"paused: people undid too many of ChatGPT's "
+                                     f"'{ledger.LABELS[kind]}' actions — the owner can turn it back on")
     entry = {"at": datetime.utcnow().isoformat(timespec="seconds"), "model": out.get("model"),
              "decision": {k: d.get(k) for k in ("action", "confidence", "keeper_id", "field", "value", "new_name",
                                                 "website_found", "kind", "proof_url", "proof_quote", "reason",
@@ -162,11 +172,15 @@ def settle(db, review, *, apply: bool, protected: frozenset = frozenset(), share
              "findings": (d.get("findings") or [])[:6], "steps": out.get("steps") or [],
              "checked": action, "why": why, "usd": round(out.get("usd") or 0, 4), "applied": False}
     result = "left"
+    trail = ledger.new_trail()
+    master = records.get(str(review.master_id))
+    who = (master.id if master else None, master.name if master else review.master_name)
     if action != "unsure" and apply:
         try:
-            act(db, review, action, d, records, box, sibs)
+            act(db, review, action, d, records, box, sibs, trail)
             entry["applied"] = True
             result = "done"
+            ledger.record(db, uuid.UUID(rid), who[0], who[1], action, d, trail, entry["usd"])
         except SameAsStored as exc:
             db.rollback()
             asked = _ask_as_pair(db, review.master_id, exc.other.id, exc, d.get("proof_url"))
@@ -176,6 +190,13 @@ def settle(db, review, *, apply: bool, protected: frozenset = frozenset(), share
             db.rollback()
             logger.warning(f"[InboxAgent] {action} failed on review {rid}: {type(exc).__name__}: {exc}")
             entry["why"] = f"could not {action}: {type(exc).__name__}"
+            if any(trail.get(k) for k in ("fields", "snapshot_id", "candidate_id")):
+                # part of it was already written: listed, so it can be undone
+                trail["summary"] = f"partly done before an error: {trail.get('summary') or action}"
+                try:
+                    ledger.record(db, uuid.UUID(rid), who[0], who[1], action, d, trail, entry["usd"])
+                except Exception:
+                    db.rollback()
             action, result = "unsure", "left"
     elif action != "unsure":
         result = "done"                       # report mode: it WOULD settle this one
@@ -382,61 +403,91 @@ def check(db, review, d: dict, box: Toolbox, records: dict, protected, sibs=None
 
 # ── Acting: the same reversible paths a person's click uses ───────────────────
 
-def act(db, review, action: str, d: dict, records: dict, box: Toolbox, sibs=None) -> None:
+def act(db, review, action: str, d: dict, records: dict, box: Toolbox, sibs=None, trail=None) -> None:
+    """Carry out a checked decision. `trail` (ledger.new_trail()) collects
+    what Undo needs: values before/after, the merge snapshot, the Kept-out
+    entry, the questions closed."""
+    from processing.inbox_agent.ledger import new_trail, plain
     from processing.review_actions import record_rejection, settle_field_keep
 
+    trail = trail if trail is not None else new_trail()
     t = review.review_type
     proof = f"{d.get('proof_url')} — “{(d.get('proof_quote') or '')[:160]}”"
     if t == "possible_duplicate":
         if action == "different":
+            trail["reviews"].append([str(review.id), None, None])
+            trail["summary"] = f"{review.master_name} and {review.incoming_name} are different companies"
             record_rejection(db, review, by=BY)
             return
         keeper = records[str(d["keeper_id"])]
         loser = next(r for k, r in records.items() if k != str(d["keeper_id"]))
-        _merge(db, review, keeper, loser, f"{BY}: same company — {proof}")
+        trail["summary"] = f"merged {loser.name} into {keeper.name}"
+        _merge(db, review, keeper, loser, f"{BY}: same company — {proof}", trail=trail)
         return
     if t == "field_update":
         master = records[str(review.master_id)]
-        group = [r for r in (sibs or [review]) if d["field"] in (r.proposed_changes or {})]
+        field = d["field"]
+        group = [r for r in (sibs or [review]) if field in (r.proposed_changes or {})]
+        for r in group:
+            trail["reviews"].append([str(r.id), field, plain((r.proposed_changes or {}).get(field))])
         if action == "keep_stored":
+            trail["kind"] = "keep"
+            trail["summary"] = f"{field}: kept {_show(getattr(master, field, None))}"
             for r in group:
-                settle_field_keep(db, r, d["field"], by=BY)
+                settle_field_keep(db, r, field, by=BY)
             db.commit()
             return
         if not master.website and d.get("website_found"):
-            _set(db, master, "website", d["website_found"], f"official website found: {proof}")
+            _set(db, master, "website", d["website_found"], f"official website found: {proof}", trail)
         where = "from its own website" if d.get("proof_url") else "from its stored description"
-        _set(db, master, d["field"], _value(d["field"], d["value"]), f"{where}: {proof}")
+        before = getattr(master, field, None)
+        _set(db, master, field, _value(field, d["value"]), f"{where}: {proof}", trail)
+        trail["summary"] = f"{field}: {_show(before)} → {_show(getattr(master, field, None))}"
         for r in group:
-            _close_field(db, r, d["field"], d["value"], d.get("proof_url"))
+            _close_field(db, r, field, d["value"], d.get("proof_url"))
         return
     rec = records[str(review.master_id)]
     if action in ("not_a_startup", "person_no_company"):
         from processing.legitimacy import move_out
         kind = d.get("kind") if action == "not_a_startup" else "person"
+        trail["summary"] = f"moved to Kept out as {(kind or '').replace('_', ' ')}"
         # close the question first: moving the record out removes its reviews
         _close(db, review, "approved", f"{action.replace('_', ' ')} ({BY})")
-        move_out(db, str(rec.id), kind=kind, by=f"the {BY}", reasons=[{
+        trail["candidate_id"] = move_out(db, str(rec.id), kind=kind, by=f"the {BY}", reasons=[{
             "signal": "inbox_agent", "weight": -4,
             "detail": (f"{BY}: {(kind or '').replace('_', ' ')} — {d.get('reason', '')}" +
                        (f" (searched {box.searches}×, no company found)" if action == "person_no_company" else ""))[:300]}])
         return
+    trail["reviews"].append([str(review.id), None, None])
     if action == "confirm":
+        trail["summary"] = "confirmed as a startup"
         if not rec.website and d.get("website_found"):
-            _set(db, rec, "website", d["website_found"], f"official website found: {proof}")
+            _set(db, rec, "website", d["website_found"], f"official website found: {proof}", trail)
+            trail["summary"] += f", website {rec.website}"
         _close(db, review, "approved", f"confirmed by the {BY}: {proof}")
         return
     if action == "rename":
         new = d["new_name"].strip()
         existing = _stored_under(db, new, rec)
         if existing is not None:
-            _merge(db, review, existing, rec, f"{BY}: '{rec.name}' is {new} — {proof}", pair=True)
+            trail["kind"] = "merge"
+            trail["summary"] = f"{rec.name} is {existing.name}: merged into it"
+            _merge(db, review, existing, rec, f"{BY}: '{rec.name}' is {new} — {proof}", pair=True, trail=trail)
             _close(db, review, "approved", f"merged into the stored {new} by the {BY}: {proof}")
             return
-        _set(db, rec, "name", new, f"renamed by the {BY}: {proof}")
+        trail["summary"] = f"renamed {rec.name} → {new}"
+        _set(db, rec, "name", new, f"renamed by the {BY}: {proof}", trail)
         if not rec.website and d.get("website_found") and _official(d["website_found"]):
-            _set(db, rec, "website", d["website_found"], f"official website found: {proof}")
+            _set(db, rec, "website", d["website_found"], f"official website found: {proof}", trail)
         _close(db, review, "approved", f"renamed to {new} by the {BY}: {proof}")
+
+
+def _show(v) -> str:
+    if v in (None, "", []):
+        return "empty"
+    if isinstance(v, (list, tuple)):
+        return ", ".join(str(x) for x in v)[:120]
+    return str(v)[:120]
 
 
 def _value(field: str, value: str):
@@ -492,7 +543,7 @@ def _ask_as_pair(db, rec_id, other_id, exc, proof_url) -> bool:
     return True
 
 
-def _set(db, row, field: str, value, detail: str) -> None:
+def _set(db, row, field: str, value, detail: str, trail=None) -> None:
     from sqlalchemy.orm.attributes import flag_modified
     from processing.change_log import changes_from
     from processing.storage import _sanitize_for_column, clean_company_website, refresh_identity_fingerprint
@@ -503,6 +554,8 @@ def _set(db, row, field: str, value, detail: str) -> None:
     ok, cleaned = _sanitize_for_column(field, value)
     if not ok:
         raise ValueError(f"{field} value rejected")
+    from processing.inbox_agent.ledger import plain
+    old_value = plain(getattr(row, field, None))
     with changes_from(BY, detail=detail[:500]):
         setattr(row, field, cleaned)
         row.updated_at = datetime.utcnow()
@@ -513,6 +566,8 @@ def _set(db, row, field: str, value, detail: str) -> None:
                 raise SameAsStored(other, field, cleaned)
         db.flush()
     db.commit()
+    if trail is not None:
+        trail["fields"].append([str(row.id), field, old_value, plain(getattr(row, field, None))])
     try:
         from api.routes.reviews import _reindex
         _reindex(db, row)
@@ -520,8 +575,8 @@ def _set(db, row, field: str, value, detail: str) -> None:
         logger.warning(f"[InboxAgent] reindex failed: {type(exc).__name__}")
 
 
-def _merge(db, review, keeper, loser, rule: str, pair: bool = False) -> None:
-    from database.models import DuplicateReview
+def _merge(db, review, keeper, loser, rule: str, pair: bool = False, trail=None) -> None:
+    from database.models import DuplicateReview, MergeSnapshot
     from processing.auto_merge import merge_one
     if pair:                                  # a rename onto a stored company: give the merge its own review
         r = DuplicateReview(review_type="possible_duplicate", master_id=keeper.id, master_name=keeper.name,
@@ -531,8 +586,13 @@ def _merge(db, review, keeper, loser, rule: str, pair: bool = False) -> None:
         db.commit()
         review = r
     stats = {"merged": 0, "failed": 0}
+    loser_id = loser.id
     if not merge_one(db, review.id, keeper, loser, rule[:500], stats, via=BY) or not stats.get("merged"):
         raise RuntimeError("merge failed")
+    if trail is not None:
+        snap = (db.query(MergeSnapshot).filter(MergeSnapshot.loser_id == loser_id)
+                .order_by(MergeSnapshot.created_at.desc()).first())
+        trail["snapshot_id"] = str(snap.id) if snap else None
 
 
 def _close(db, review, status: str, outcome: str) -> None:

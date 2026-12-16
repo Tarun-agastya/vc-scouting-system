@@ -26,6 +26,10 @@ SCHEDULE = [
     # settings.resolver_enabled is True.
     ("review_resolve", "review_resolve", {}, {"hour": 1, "minute": 0}),
     ("review_research", "review_research", {}, {"hour": 1, "minute": 30}),
+    # Review Inbox agent (plans/AGENTIC_INBOX_PLAN.md A4): after the resolver
+    # and research, on what they left; off unless agent_nightly_enabled,
+    # at most agent_nightly_usd a night.
+    ("inbox_agent_nightly", "inbox_agent", {"nightly": True}, {"hour": 1, "minute": 45}),
     ("owner_digest", "owner_digest", {}, {"hour": 7, "minute": 0}),
     # LLM review explanations: nightly at 02:00 (quiet hours, no sweep then).
     ("llm_explain", "llm_explain", {"limit": 30}, {"hour": 2, "minute": 0}),
@@ -84,7 +88,7 @@ def start():
     scheduler.start()
     logger.info(
         "Schedule started (backup 00:30, review resolver 01:00 + research 01:30 [off unless "
-        "resolver_enabled], explanations 02:00, is-it-a-startup 02:30, recheck 03:00, "
+        "resolver_enabled], ChatGPT inbox agent 01:45 [off unless agent_nightly_enabled], explanations 02:00, is-it-a-startup 02:30, recheck 03:00, "
         "web verification 04:00, reclassify 04:30, full sweep Mon+Thu 05:00, use-case search 06:30, "
         "digest 07:00, website watch Sat 06:00, "
         "Gmail top-up 13:00). The press monitor is a separate launchd service "

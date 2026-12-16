@@ -63,6 +63,12 @@ def _purge():
         # Names the "is it a startup?" check kept out (processing/legitimacy.py).
         db.query(RejectedCandidate).filter(RejectedCandidate.name.like(f"{PREFIX}%")).delete(
             synchronize_session=False)
+        # The inbox agent's action list (processing/inbox_agent/ledger.py),
+        # including a test's "turned back on by PYTEST" row, which would
+        # otherwise reset the live self-stop count.
+        from database.models import AgentAction
+        db.query(AgentAction).filter(AgentAction.startup_name.like(f"%{PREFIX}%")).delete(
+            synchronize_session=False)
         # The trust ledger (A4) is written by a flush hook on ANY review a
         # person resolves — test reviews included — under the same
         # deterministic ids. Left alone, test decisions accumulate in the real

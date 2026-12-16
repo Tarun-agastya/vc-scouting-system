@@ -184,6 +184,14 @@ class Settings(BaseSettings):
     # spend on the company GPT, and per night for new questions.
     agent_run_usd: float = 15.0
     agent_nightly_usd: float = 1.0
+    # The nightly run (01:45, after the resolver). Plan gate: on once a week
+    # of the owner's undos shows the agent can be left alone.
+    agent_nightly_enabled: bool = False
+    agent_max_turns: int = 10
+    # Self-stop: more than this share of the last `window` actions of one kind
+    # undone by people -> that kind pauses until the owner turns it back on.
+    agent_undo_stop_rate: float = 0.10
+    agent_undo_window: int = 50
     resolver_max_paid_searches: int = 20       # paid search only when the free engines find nothing
     llm_mode: str = "hybrid"
     # G2: how much text one extraction call reads when the company GPT does it

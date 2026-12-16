@@ -74,6 +74,7 @@ export default {
       <div class="stack">
         <div id="cleanup-card"></div>
         <div id="fullcheck-card"></div>
+        <div id="agent-card"></div>
         <div id="resolver-card"></div>
         <div class="kpis" id="counts"></div>
         <div class="row wrap" id="type-tabs" style="gap:6px"></div>
@@ -128,8 +129,8 @@ export default {
        startups' own sites, check "Is this a startup?". Admins only; every
        merge and applied value can be undone. */
     let cleanupTimer = null, isAdmin = false;
-    api.whoami().then((me) => { isAdmin = me.role === "admin"; loadCleanup(); loadFullCheck(); })
-      .catch(() => { loadCleanup(); loadFullCheck(); });
+    api.whoami().then((me) => { isAdmin = me.role === "admin"; loadCleanup(); loadFullCheck(); loadAgent(); })
+      .catch(() => { loadCleanup(); loadFullCheck(); loadAgent(); });
 
     function cleanupSummary(res) {
       if (!res) return "";
@@ -144,6 +145,7 @@ export default {
       if (n(s.merge && s.merge.merged)) bits.push(`${n(s.merge.merged)} duplicates merged`);
       if (n(s.research && s.research.auto_applied)) bits.push(`${n(s.research.auto_applied)} values corrected from own websites`);
       if (n(s["startup?"] && s["startup?"].rejected)) bits.push(`${n(s["startup?"].rejected)} non-startups kept out`);
+      if (n(s.agent && s.agent.done)) bits.push(`${n(s.agent.done)} researched and settled by ChatGPT`);
       const left = Object.values(res.after || {}).reduce((a, b) => a + b, 0);
       bits.push(`${left} left for you`);
       return bits.map((b) => `<span>${b}</span>`).join(" · ");
@@ -173,7 +175,8 @@ export default {
             <button class="btn btn--primary" id="cleanup-go" ${disabled ? "disabled" : ""} title="${why}">Clear up with ChatGPT</button>
             <span class="dim" style="font-size:12.5px;flex:1;min-width:260px">The company GPT works through all ${open} open questions:
               tidies values written differently, settles what it is sure of, merges clear duplicates,
-              looks field changes up on the startups' own websites and checks "Is this a startup?".
+              looks field changes up on the startups' own websites and checks "Is this a startup?",
+              then researches what is still open on the web.
               Every merge and every changed value can be undone.</span>
           </div>${lastLine}`;
       }
@@ -183,10 +186,92 @@ export default {
       clearTimeout(cleanupTimer);
       if (running) cleanupTimer = setTimeout(loadCleanup, 4000);
       else if (cleanupEl.dataset.wasRunning === "1") {
-        loadCounts(); loadList(); loadResolverCard();
+        loadCounts(); loadList(); loadResolverCard(); loadAgent();
         if (last && last.status === "done") toast(`Clear-up finished: ${Number((last.result || {}).closed || 0)} questions settled`);
       }
       cleanupEl.dataset.wasRunning = running ? "1" : "0";
+    }
+
+    /* "What ChatGPT did" (16 Dec 2026, plans/AGENTIC_INBOX_PLAN.md A5): every
+       action the inbox agent carried out, newest first, with its proof and an
+       Undo. People's undos count against it: a kind (merge, rename, set a
+       value, move to Kept out) with too many undos pauses itself until an
+       admin turns it back on. */
+    const agentEl = el.querySelector("#agent-card");
+    const AGENT_KINDS = { merge: "Merged", rename: "Renamed", set: "Value set", move_out: "Kept out",
+                          keep: "Kept stored value", different: "Different companies", confirm: "Confirmed" };
+    let agentKind = "";
+
+    async function loadAgent() {
+      let st;
+      try { st = await api.agentActions(agentKind); } catch { agentEl.innerHTML = ""; return; }
+      if (!st.actions.length && !st.runs.length && !agentKind) { agentEl.innerHTML = ""; return; }
+      const run = st.runs[0];
+      const rs = (run && run.stats) || {};
+      const runLine = run
+        ? `<span>Last run ${fmt.dateTime(run.finished_at || run.started_at)}</span>${rs.nightly ? " <span>(nightly)</span>" : ""}:
+           <span>${Number(rs.done || 0)} settled</span> · <span>${Number(rs.left || 0)} left for you</span> · $${Number(rs.usd || 0).toFixed(2)}`
+        : "";
+      const nightly = st.nightly.enabled
+        ? `<span>Nightly: on, up to $${Number(st.nightly.usd).toFixed(2)} a night</span>`
+        : `<span>Nightly: off</span>`;
+      const paused = Object.entries(st.kinds).filter(([, v]) => v.stopped);
+      const pausedHtml = paused.map(([k, v]) => `
+        <div class="row" style="gap:8px;align-items:center;font-size:12.5px;color:var(--warn, #b45309)">
+          <strong>⏸ ${esc(AGENT_KINDS[k] || k)}: <span>paused</span></strong>
+          <span>people undid ${v.undone} of the last ${v.counted}</span>
+          ${isAdmin ? `<button class="btn btn--sm" data-agent-resume="${esc(k)}">Turn back on</button>` : ""}
+        </div>`).join("");
+      const undone = st.actions.filter((a) => !a.can_undo).length;
+      const rows = st.actions.map((a) => `
+        <div class="row" style="gap:8px;font-size:12.5px;align-items:flex-start;padding:4px 0;border-bottom:1px solid var(--line, rgba(127,127,127,.15))">
+          <span class="dim" style="min-width:110px">${fmt.dateTime(a.at)}</span>
+          <span class="chip" style="font-size:10.5px">${esc(AGENT_KINDS[a.kind] || a.kind)}</span>
+          <span style="flex:1;min-width:200px" title="${esc(a.reason || "")}">
+            <strong>${esc(a.startup_name || "")}</strong> — ${esc(a.summary || "")}
+            ${a.proof_url ? `<br><a class="dim" href="${esc(a.proof_url)}" target="_blank" rel="noopener noreferrer">proof</a>${a.proof_quote ? ` <span class="dim">“${esc(a.proof_quote.slice(0, 140))}”</span>` : ""}` : ""}
+          </span>
+          ${a.can_undo
+            ? `<button class="btn btn--ghost btn--sm" data-agent-undo="${esc(a.id)}">↩ Undo</button>`
+            : `<span class="dim">undone${a.undone_by ? ` <span>by</span> ${esc(a.undone_by)}` : ""}</span>`}
+        </div>`).join("");
+      const filter = `<select id="agent-kind" style="font-size:12px">
+          <option value="">All kinds</option>
+          ${Object.entries(AGENT_KINDS).map(([k, l]) => `<option value="${k}" ${k === agentKind ? "selected" : ""}>${l}</option>`).join("")}
+        </select>`;
+      agentEl.innerHTML = `<div class="card" style="padding:10px 16px">
+          <details id="agent-list" ${agentEl.dataset.open === "1" ? "open" : ""}>
+            <summary style="cursor:pointer;font-size:13px"><strong>🤖 What ChatGPT did</strong>
+              <span class="dim">· ${runLine ? `${runLine} · ` : ""}${nightly} · <span>${st.actions.length - undone} can be undone</span></span></summary>
+            <div class="dim" style="font-size:12px;margin:6px 0">Every action has its proof page. Undo puts it back and returns the question to you;
+              if people undo more than ${Math.round(st.stop_rule.rate * 100)}% of the last ${st.stop_rule.window} of one kind, ChatGPT stops doing that kind.</div>
+            <div class="row" style="gap:8px;margin:4px 0">${filter}</div>
+            <div style="max-height:360px;overflow-y:auto">${rows || '<div class="dim" style="font-size:12.5px">Nothing yet.</div>'}</div>
+          </details>
+          ${pausedHtml}
+        </div>`;
+      const det = agentEl.querySelector("#agent-list");
+      det?.addEventListener("toggle", () => { agentEl.dataset.open = det.open ? "1" : "0"; });
+      agentEl.querySelector("#agent-kind")?.addEventListener("change", (e) => { agentKind = e.target.value; loadAgent(); });
+      agentEl.querySelectorAll("[data-agent-undo]").forEach((btn) => btn.addEventListener("click", async () => {
+        const row = btn.closest(".row");
+        if (!confirmAction(`Undo what ChatGPT did?\n\n${row.innerText.replace(/\s+/g, " ").trim()}\n\nIt is put back, and the question returns to you — ChatGPT won't act on it again.`)) return;
+        btn.disabled = true;
+        try {
+          const r = await api.undoAgentAction(btn.getAttribute("data-agent-undo"));
+          toast(`Undone${r.done && r.done.length ? ": " + r.done.join(", ") : ""}`);
+          await loadAgent(); await loadCounts(); await loadList(); loadResolverCard();
+        } catch (err) {
+          btn.disabled = false;
+          toast(`Undo failed: ${err.message}`, "error");
+        }
+      }));
+      agentEl.querySelectorAll("[data-agent-resume]").forEach((btn) => btn.addEventListener("click", async () => {
+        const k = btn.getAttribute("data-agent-resume");
+        if (!confirmAction(`Let ChatGPT do "${AGENT_KINDS[k] || k}" again?\n\nOnly its actions from now on count towards the stop rule.`)) return;
+        try { await api.resumeAgentKind(k); toast("Turned back on"); loadAgent(); }
+        catch (err) { toast(err.message, "error"); }
+      }));
     }
 
     /* Full check (15 Dec 2026): every startup and likely duplicate on the

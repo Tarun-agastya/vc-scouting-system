@@ -183,6 +183,14 @@ gpu_lock = GpuLock()
 
 
 class _NoLock:
+    """Stands in for the GPU lock when nothing runs on the local model. It
+    answers every question the real lock does: callers ask `locked()` before
+    waiting (16 Dec 2026: the one-pager batch failed on every startup in
+    cloud mode because this was missing)."""
+
+    def locked(self) -> bool:
+        return False
+
     async def __aenter__(self):
         return self
 

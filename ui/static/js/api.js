@@ -275,6 +275,9 @@ export const api = {
   startReviewCleanup: () => post("/reviews/cleanup"),
   fullCheck: () => get("/reviews/full-check"),
   startFullCheck: (apply = false) => post("/reviews/full-check", { apply }),
+  agentActions: (kind = "") => get("/reviews/agent", kind ? { kind } : {}),
+  undoAgentAction: (id) => post(`/reviews/agent/${id}/undo`),
+  resumeAgentKind: (kind) => post("/reviews/agent/resume", { kind }),
   /**
    * Phase Z-4 (12 Aug): act on EVERY review matching a filter, not just a
    * loaded page — the queue-clearing endpoints. Both re-embed/re-score per

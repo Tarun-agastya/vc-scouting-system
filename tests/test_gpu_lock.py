@@ -149,3 +149,22 @@ def test_local_mode_never_touches_the_database(monkeypatch):
             return lock.locked()
     assert _run(scenario()) is True
     assert lock.locked() is False
+
+
+def test_the_cloud_mode_stand_in_answers_like_the_real_lock(monkeypatch):
+    """16 Dec 2026: in cloud mode gpu_mutex is a stand-in, and the one-pager
+    batch (and the run status) asked it locked() — every item failed."""
+    import asyncio
+    from processing.gpu_lock import _NoLock, gpu_lock
+    from processing.scout_controller import scout_controller
+    from reasoning import cloud_llm
+    assert all(hasattr(_NoLock, m) for m in ("locked", "__aenter__", "__aexit__"))
+    assert all(hasattr(gpu_lock, m) for m in ("locked", "__aenter__", "__aexit__"))
+    monkeypatch.setattr(cloud_llm, "cloud_only", lambda: True)
+    lock = scout_controller.gpu_mutex
+    assert lock.locked() is False
+
+    async def use():
+        async with lock:
+            return "ran"
+    assert asyncio.run(use()) == "ran"

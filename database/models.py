@@ -1073,3 +1073,33 @@ class SignInSession(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     last_seen_at = Column(DateTime, default=datetime.utcnow)
     expires_at = Column(DateTime, nullable=False, index=True)
+
+
+class AgentAction(Base):
+    """
+    One thing the Review Inbox agent (processing/inbox_agent) DID — the
+    "What ChatGPT did" list (plans/AGENTIC_INBOX_PLAN.md A5, 16 Dec 2026).
+
+    `undo` holds what is needed to reverse it through the existing paths:
+    {"snapshot_id"} (merge Undo), {"candidate_id"} (Kept-out restore),
+    {"fields": [[startup_id, field, old, new], ...]} (put the old value back
+    if nobody changed it since), {"reviews": [[review_id, field, change], ...]}
+    (reopen the question). People's undos are what the self-stop counts.
+    A row with kind "resume" is the owner turning a paused kind back on.
+    """
+    __tablename__ = "agent_actions"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    at = Column(DateTime, default=datetime.utcnow, index=True)
+    kind = Column(String(20), index=True)      # merge | rename | set | move_out | keep | different | confirm | resume
+    review_id = Column(UUID(as_uuid=True), nullable=True, index=True)
+    startup_id = Column(UUID(as_uuid=True), nullable=True, index=True)
+    startup_name = Column(String(300))
+    summary = Column(Text)                     # one readable line: "merged X into Y", "city: Munich → Augsburg"
+    proof_url = Column(Text, nullable=True)
+    proof_quote = Column(Text, nullable=True)
+    reason = Column(Text, nullable=True)
+    usd = Column(Float, default=0)
+    undo = Column(JSON, default=dict)
+    undone_at = Column(DateTime, nullable=True, index=True)
+    undone_by = Column(String(254), nullable=True)

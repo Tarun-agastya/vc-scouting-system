@@ -21,6 +21,10 @@ in this order, on the company GPT, and reports progress after each:
   6. startup?      "is this a startup?" questions: clear non-startups go to
                    Kept out; a startup is confirmed only with a website that
                    matches its name (legitimacy.check_one)
+  7. agent         every question still open is researched by the inbox agent
+                   (processing/inbox_agent, owner decisions 15 Dec 2026): it
+                   searches, reads pages and acts only on proof it opened;
+                   each action is listed under "What ChatGPT did" with Undo
 
 Nothing here decides anything new: every rule is the one the owner approved
 for the nightly runs (plans/CLOUD_FIRST_PLAN.md, memory "review-inbox-
@@ -35,7 +39,7 @@ from typing import Callable
 
 logger = logging.getLogger(__name__)
 
-STEPS = ("tidy", "judge", "merge", "split lists", "research", "startup?")
+STEPS = ("tidy", "judge", "merge", "split lists", "research", "startup?", "agent")
 LABELS = {
     "tidy": "Tidying values written differently",
     "judge": "Judging duplicates and field changes",
@@ -43,6 +47,7 @@ LABELS = {
     "split lists": "Splitting tag and founder lists",
     "research": "Looking up field changes on the web",
     "startup?": "Checking 'Is this a startup?'",
+    "agent": "ChatGPT researching what is still open",
 }
 
 
@@ -123,6 +128,9 @@ async def run(progress: Callable[[dict], None] = lambda p: None, *, research_sea
     progress({"step": 6, "of": len(STEPS), "label": LABELS["startup?"], "done": list(out["steps"])})
     step(5, "startup?", await _in_thread(_check_startups))
 
+    progress({"step": 7, "of": len(STEPS), "label": LABELS["agent"], "done": list(out["steps"])})
+    step(6, "agent", await _in_thread(lambda: _agent(progress)))
+
     db = SessionLocal()
     try:
         out["after"] = pending_counts(db)
@@ -132,6 +140,13 @@ async def run(progress: Callable[[dict], None] = lambda p: None, *, research_sea
     record_resolver_run("cleanup", {"closed": out["closed"], **{f"{k}": 1 for k in out["steps"]}}, started)
     logger.info(f"[Cleanup] {out['closed']} questions settled: {out['after']}")
     return out
+
+
+def _agent(progress) -> dict:
+    """Step 7: the inbox agent on what is still open, within the run cap."""
+    from processing.inbox_agent.run import run
+    res = run(lambda p: progress({"step": 7, "of": len(STEPS), "label": LABELS["agent"], "sub": p}), apply=True)
+    return {k: v for k, v in res.items() if k != "report" and isinstance(v, (int, float, str))}
 
 
 def _check_startups() -> dict:

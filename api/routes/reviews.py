@@ -384,6 +384,62 @@ def full_check_start(request: Request, body: FullCheckRequest = FullCheckRequest
     return {"status": "queued", "job_id": job_id}
 
 
+# ── "What ChatGPT did": the inbox agent's actions, Undo, self-stop (A5) ──────
+
+@router.get("/agent")
+def agent_card(db: Session = Depends(get_db), kind: Optional[str] = None, limit: int = Query(200, le=500)):
+    """The inbox agent's last runs, its last actions (each with proof and
+    Undo), and which kinds the self-stop has paused."""
+    from config import settings
+    from database.models import ResolverRun
+    from processing.inbox_agent import ledger
+    runs = (db.query(ResolverRun).filter(ResolverRun.kind == "inbox_agent")
+            .order_by(ResolverRun.started_at.desc()).limit(5).all())
+    return {
+        "runs": [{"started_at": r.started_at.isoformat() if r.started_at else None,
+                  "finished_at": r.finished_at.isoformat() if r.finished_at else None,
+                  "stats": {k: v for k, v in (r.stats or {}).items() if k != "report"}} for r in runs],
+        "actions": ledger.listing(db, limit=limit, kind=kind),
+        "kinds": ledger.kind_stats(db),
+        "nightly": {"enabled": settings.agent_nightly_enabled, "usd": settings.agent_nightly_usd},
+        "run_usd": settings.agent_run_usd,
+        "stop_rule": {"rate": settings.agent_undo_stop_rate, "window": settings.agent_undo_window},
+    }
+
+
+@router.post("/agent/{action_id}/undo")
+def agent_undo(action_id: str, db: Session = Depends(get_db)):
+    """Take one of the agent's actions back. Counts against the agent in the
+    self-stop; the question goes back to a person for good."""
+    from processing import actor
+    from processing.inbox_agent import ledger
+    try:
+        return ledger.undo(db, action_id, by=actor.who_or_automatic())
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ledger.UndoConflict as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
+class AgentResumeRequest(BaseModel):
+    kind: str
+
+
+@router.post("/agent/resume")
+def agent_resume(request: Request, body: AgentResumeRequest, db: Session = Depends(get_db)):
+    """Turn a paused kind back on (admins only); only actions after this count."""
+    from api.identity import require_admin
+    from processing import actor
+    from processing.inbox_agent import ledger
+    require_admin(request)
+    try:
+        ledger.resume(db, body.kind, by=actor.who_or_automatic())
+    except LookupError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {"status": "resumed", "kinds": ledger.kind_stats(db)}
+
+
 @router.get("/autonomy")
 def autonomy(db: Session = Depends(get_db)):
     """
