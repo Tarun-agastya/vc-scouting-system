@@ -285,3 +285,100 @@ def test_a_placeholder_left_in_an_extraction_is_never_a_value():
                             "description": "Built by [PERSON_2] in Kempten.", "founders": ["[PERSON_1]", "Anna Berg"]})
     assert s["contact_info"] in ("", None) and s["founders"] == ["Anna Berg"]
     assert "[PERSON" not in (s["description"] or "")
+
+
+# ── The Review Inbox agent's door: chat_tools (plans/AGENTIC_INBOX_PLAN.md A1) ──
+
+_TOOLS = [{"name": "search_web", "description": "search", "parameters": {"type": "object",
+           "properties": {"query": {"type": "string"}}}},
+          {"name": "decide", "description": "final", "parameters": {"type": "object",
+           "properties": {"answer": {"type": "string"}}}}]
+
+
+@pytest.fixture
+def agent_door(monkeypatch, switched_on):
+    """A scripted Responses API: each call returns the next of `script`."""
+    monkeypatch.setattr(settings, "cloud_llm_tasks", "inbox_agent")
+    sent, script = [], []
+
+    def fake_post(url, headers, body, timeout):
+        sent.append({"url": url, "body": json.loads(json.dumps(body))})
+        return {"status": "completed", "output": script.pop(0),
+                "usage": {"input_tokens": 100, "output_tokens": 20}}
+    monkeypatch.setattr(cloud_llm, "_post", fake_post)
+    return sent, script
+
+
+def _call(name, args, cid="c1"):
+    return {"type": "function_call", "name": name, "arguments": json.dumps(args), "call_id": cid}
+
+
+def test_tool_results_are_masked_and_tool_arguments_get_real_values(agent_door):
+    sent, script = agent_door
+    script += [[_call("search_web", {"query": "Acme"})],
+               [_call("search_web", {"query": "[PERSON_1] Acme", "x": 1}, "c2")],
+               [_call("decide", {"answer": "founded by [PERSON_1], write to [EMAIL_1]"}, "c3")]]
+    seen = []
+
+    def run_tool(name, args):
+        seen.append(args)
+        return "Acme GmbH, founded by Vivien Karlsson. Kontakt: hallo@acme-pytest.example, +49 89 1234 5678"
+    out = cloud_llm.chat_tools("inbox_agent", "sys", "Find Acme.", _TOOLS, run_tool, ref="PYTEST agent",
+                               known_names=["Vivien Karlsson"], keep=["Acme"])
+    everything = json.dumps([s["body"] for s in sent])
+    assert "Vivien Karlsson" not in everything and "hallo@acme-pytest.example" not in everything
+    assert "1234 5678" not in everything
+    assert all(s["body"]["store"] is False for s in sent), "nothing is kept at the service"
+    assert all(s["url"].endswith("/responses") for s in sent)
+    assert seen[1]["query"] == "Vivien Karlsson Acme", "the tool gets the real name back"
+    assert out["decision"]["answer"] == "founded by Vivien Karlsson, write to hallo@acme-pytest.example"
+    assert out["turns"] == 3 and [s["tool"] for s in out["steps"]] == ["search_web", "search_web"]
+    assert out["usd"] > 0
+
+
+def test_the_conversation_stops_at_max_turns(agent_door):
+    sent, script = agent_door
+    script += [[_call("search_web", {"query": f"q{i}"}, f"c{i}")] for i in range(3)]
+    out = cloud_llm.chat_tools("inbox_agent", "sys", "go", _TOOLS, lambda n, a: "nothing",
+                               max_turns=3, ref="PYTEST agent")
+    assert out["decision"] is None and len(sent) == 3
+
+
+def test_a_partner_term_in_a_tool_result_stops_and_sends_nothing_more(agent_door, monkeypatch):
+    sent, script = agent_door
+    monkeypatch.setattr(cloud_llm, "partner_terms", lambda: ["pytestpartnerco"])
+    script += [[_call("search_web", {"query": "Acme"})], [_call("decide", {"answer": "x"}, "c2")]]
+    with pytest.raises(cloud_llm.CloudUnavailable, match="partner_term"):
+        cloud_llm.chat_tools("inbox_agent", "sys", "go", _TOOLS,
+                             lambda n, a: "Acme works with PytestPartnerCo on logistics", ref="PYTEST agent")
+    assert len(sent) == 1, "the page naming the partner never went out"
+
+
+def test_off_means_nothing_is_sent(monkeypatch):
+    sent = []
+    monkeypatch.setattr(cloud_llm, "_post", lambda *a, **k: sent.append(1))
+    with pytest.raises(cloud_llm.CloudUnavailable):
+        cloud_llm.chat_tools("inbox_agent", "sys", "go", _TOOLS, lambda n, a: "")
+    assert sent == []
+
+
+def test_a_stored_placeholder_is_not_a_partner_term(db):
+    """16 Dec: a breakdown stored the stripping placeholder "PARTNER" as a
+    private term; the guard then refused 47 inbox questions whose pages said
+    "partner". Placeholders name no one and are dropped; real terms stay."""
+    from database.models import UseCase
+    from tests.conftest import PREFIX
+    u = UseCase(title=f"{PREFIX} guard", partner="Pytestpartnerco",
+                breakdown={"private_terms": ["PARTNER", "[COMPANY_2]", "Petra Pytestlanger"]})
+    db.add(u)
+    db.commit()
+    try:
+        cloud_llm._partner_cache = (0, None)
+        terms = cloud_llm.partner_terms()
+        assert "Pytestpartnerco" in terms and "Petra Pytestlanger" in terms
+        assert "PARTNER" not in terms and "[COMPANY_2]" not in terms
+        assert not cloud_llm.names_a_partner("Our partners include several universities.", terms)
+    finally:
+        db.delete(u)
+        db.commit()
+        cloud_llm._partner_cache = (0, None)

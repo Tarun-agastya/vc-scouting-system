@@ -74,6 +74,7 @@ TASKS = {
     "write_search_queries": ("Ask HubDrive: write web searches for a need", False),
     "adjudicate":          ("Review Inbox: duplicate and field decisions", False),
     "full_check":          ("Full check: is every stored startup really a startup?", False),
+    "inbox_agent":         ("Review Inbox agent: research and settle a question", False),
     "recheck_record":      ("Recheck a stored startup against its source text", False),
     "label_entities":      ("Label names in a text: startup, person, event…", False),
     "site_strategy":       ("Decide how to crawl a source site", False),
@@ -467,7 +468,11 @@ def partner_terms() -> list:
                     found.add(t)
     finally:
         db.close()
-    terms = sorted({" ".join(t.split()) for t in found if len(" ".join(t.split())) >= 3})
+    from reasoning.strip_private import PLACEHOLDER
+    # A stripping placeholder stored as a term (16 Dec: "PARTNER") names no
+    # one, and as a guard word it refused every text with the word "partner".
+    terms = sorted({" ".join(t.split()) for t in found if len(" ".join(t.split())) >= 3
+                    and not PLACEHOLDER.fullmatch(t.strip())})
     _partner_cache = (time.monotonic(), terms)
     return terms
 
@@ -610,8 +615,9 @@ def chat_text(task: str, system: str, user: str, max_tokens: int = 1500,
     return _call(task, system, user, None, max_tokens, ref, benchmark, known_names, keep)
 
 
-def _call(task, system, user, response_format, max_tokens, ref, benchmark, known_names, keep, strip=None):
-    from reasoning import pseudonymize
+def _gate(task: str, ref: Optional[str], benchmark: bool = False) -> str:
+    """Everything that must hold before anything is sent; returns the model
+    to use. Raises CloudUnavailable otherwise."""
     from config import settings
 
     if task not in TASKS:
@@ -626,9 +632,30 @@ def _call(task, system, user, response_format, max_tokens, ref, benchmark, known
     if level == "pause" and paused_for_this_call():
         _record(task, ref, 0, False, 0, "budget_paused")
         raise CloudUnavailable("budget_paused")
-    model = model_for(task, level)
     if cooling_down() and not cloud_only():
         raise CloudUnavailable("cooling_down")
+    return model_for(task, level)
+
+
+def _endpoint(path: str) -> tuple:
+    """(url, headers) for "chat/completions" or "responses" on the configured service."""
+    from config import settings
+    base = settings.cloud_llm_base_url.rstrip("/")
+    if path == "chat/completions" and (base.endswith("/chat/completions") or "?" in base):
+        url = base
+    else:
+        root = base[: -len("/chat/completions")] if base.endswith("/chat/completions") else base
+        url = f"{root}/{path}"
+    headers = ({"api-key": settings.cloud_llm_api_key} if settings.cloud_llm_auth == "api-key"
+               else {"Authorization": f"Bearer {settings.cloud_llm_api_key}"})
+    return url, headers
+
+
+def _call(task, system, user, response_format, max_tokens, ref, benchmark, known_names, keep, strip=None):
+    from reasoning import pseudonymize
+    from config import settings
+
+    model = _gate(task, ref, benchmark)
 
     strip_map = {}
     if task in STRIP_TASKS:
@@ -652,10 +679,7 @@ def _call(task, system, user, response_format, max_tokens, ref, benchmark, known
         system += ("\n\nSome details of this text were replaced by placeholders such as [PERSON_1], [PARTNER] "
                    "or [COMPANY_1]. Where you use such a detail, write its placeholder exactly as given; never "
                    "guess what it stands for and never invent a new one.")
-    base = settings.cloud_llm_base_url.rstrip("/")
-    url = base if base.endswith("/chat/completions") or "?" in base else f"{base}/chat/completions"
-    headers = ({"api-key": settings.cloud_llm_api_key} if settings.cloud_llm_auth == "api-key"
-               else {"Authorization": f"Bearer {settings.cloud_llm_api_key}"})
+    url, headers = _endpoint("chat/completions")
     body = {"model": model,
             "max_completion_tokens": max(max_tokens, settings.cloud_llm_min_output_tokens),
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
@@ -708,6 +732,131 @@ def _call(task, system, user, response_format, max_tokens, ref, benchmark, known
         from reasoning import strip_private
         out = strip_private.restore(out, strip_map)
     return out
+
+
+_PLACEHOLDER_NOTE = ("\n\nSome details of this text were replaced by placeholders such as [PERSON_1] or "
+                     "[EMAIL_1]. Where you use such a detail — in your answer or in a tool's arguments — write "
+                     "its placeholder exactly as given; never guess what it stands for and never invent one.")
+
+
+def chat_tools(task: str, system: str, user: str, tools: list, run_tool, *, final: str = "decide",
+               max_turns: int = 8, max_tokens: int = 3000, ref: Optional[str] = None,
+               known_names=(), keep=()) -> dict:
+    """
+    A tool-using conversation (the Review Inbox agent, plans/AGENTIC_INBOX_PLAN.md
+    A1), on the Responses API — the company key refuses function tools with
+    reasoning on chat/completions (tested 15 Dec 2026).
+
+    `tools`: [{"name", "description", "parameters"}] — one of them is `final`.
+    `run_tool(name, args) -> str` runs every other tool locally. The same four
+    steps as chat_json apply to EVERYTHING that goes out: the first message
+    and every tool result (partner guard -> contact placeholders -> people's
+    names -> redaction), with ONE mapping for the whole conversation, so the
+    model's tool arguments and its final answer get the real values back.
+    Nothing is stored at the service (store: false); its reasoning comes back
+    encrypted and is passed along each turn.
+
+    Returns {"decision": final's args or None, "turns", "steps": [{tool, args}],
+    "model", "usd"}. Raises CloudUnavailable when nothing could be sent or a
+    call failed; a partner term in a tool result stops the conversation.
+    """
+    from reasoning import pseudonymize
+    from config import settings
+
+    model = _gate(task, ref)
+    try:
+        system, user, mapping = prepare(system or "", user or "", known_names, keep)
+    except CloudUnavailable as exc:
+        _record(task, ref, 0, False, 0, str(exc))
+        raise
+    contacts = {k: v for k, v in mapping.items() if _CONTACT_PH.fullmatch(k)}
+    names = {k: v for k, v in mapping.items() if k not in contacts}
+    system += _PLACEHOLDER_NOTE
+
+    def real(obj):
+        return _restore_contacts(pseudonymize.unmask(obj, names), contacts)
+
+    def outgoing(text: str) -> str:
+        if names_a_partner(text):
+            _record(task, ref, 0, False, 0, "partner_term")
+            raise CloudUnavailable("partner_term")
+        text = _contact_placeholders(text, contacts)
+        text, _ = pseudonymize.mask(text, known_names, keep, names)
+        return redact(text)
+
+    defs = [{"type": "function", "name": t["name"], "description": t.get("description", ""),
+             "parameters": strictify(t["parameters"]), "strict": True} for t in tools]
+    items = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    url, headers = _endpoint("responses")
+    steps, usd_total, nudged = [], 0.0, False
+    for turn in range(1, max_turns + 1):
+        body = {"model": model, "input": items, "tools": defs, "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "max_output_tokens": max(max_tokens, settings.cloud_llm_min_output_tokens)}
+        if settings.cloud_llm_reasoning_effort:
+            body["reasoning"] = {"effort": settings.cloud_llm_reasoning_effort}
+        if turn == max_turns:
+            body["tool_choice"] = {"type": "function", "name": final}     # the last turn must answer
+        chars = sum(len(json.dumps(i, ensure_ascii=False)) for i in items)
+        started = time.monotonic()
+        try:
+            try:
+                data = _post(url, headers, body, settings.cloud_llm_timeout)
+            except Exception as exc:
+                wait = _retry_after(exc)
+                if wait is None:
+                    raise
+                time.sleep(wait)
+                data = _post(url, headers, body, settings.cloud_llm_timeout)
+            if data.get("status") == "incomplete":
+                raise ValueError("answer_cut_off")
+        except Exception as exc:
+            resp = getattr(exc, "response", None)
+            code = getattr(resp, "status_code", None)
+            what = type(exc).__name__ + (f" {code}" if code else "") + _refused_param(resp)
+            _record(task, ref, chars, False, int((time.monotonic() - started) * 1000), what[:80], len(names),
+                    model=model)
+            _trip_cooldown(f"{task} failed ({what})")
+            raise CloudUnavailable(what, status=code) from None
+        usage = data.get("usage") or {}
+        t_in, t_out = int(usage.get("input_tokens") or 0), int(usage.get("output_tokens") or 0)
+        t_cached = int((usage.get("input_tokens_details") or {}).get("cached_tokens") or 0)
+        usd = cost_usd(model, t_in, t_cached, t_out)
+        usd_total += usd
+        _count(usd)
+        _last.usage = {"in": t_in, "out": t_out, "cached": t_cached, "usd": usd, "model": model}
+        _record(task, ref, chars, True, int((time.monotonic() - started) * 1000), None, len(names), t_in, t_out,
+                model=model, tokens_cached=t_cached, usd=usd)
+
+        output = data.get("output") or []
+        items.extend(o for o in output if o.get("type") in ("reasoning", "function_call", "message"))
+        calls = [o for o in output if o.get("type") == "function_call"]
+        for c in calls:
+            if c.get("name") == final:
+                try:
+                    args = json.loads(c.get("arguments") or "{}")
+                except ValueError:
+                    args = None
+                return {"decision": real(args), "turns": turn, "steps": steps, "model": model, "usd": usd_total}
+        if not calls:
+            if nudged:
+                break
+            nudged = True
+            items.append({"role": "user", "content": f"Answer by calling the {final} tool now."})
+            continue
+        for c in calls:
+            try:
+                args = real(json.loads(c.get("arguments") or "{}"))
+            except ValueError:
+                args = {}
+            steps.append({"tool": c.get("name"), "args": args})
+            try:
+                result = str(run_tool(c.get("name"), args))
+            except Exception as exc:
+                result = f"tool error: {type(exc).__name__}"
+            items.append({"type": "function_call_output", "call_id": c.get("call_id"),
+                          "output": outgoing(result)})
+    return {"decision": None, "turns": max_turns, "steps": steps, "model": model, "usd": usd_total}
 
 
 def _onepager_month(month) -> dict:

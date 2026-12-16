@@ -406,6 +406,17 @@ async def legitimacy_check(p, job):
     await check_held(limit=p.get("limit", 40))
 
 
+async def inbox_agent(p, job):
+    """The Review Inbox agent (processing/inbox_agent). params: {"apply",
+    "limit", "per_type", "usd"}."""
+    from processing import jobs
+    from processing.inbox_agent.run import run
+    q = job.get("params") or {}
+    return await _in_thread(lambda: run(lambda prog: jobs.set_progress(job["id"], prog),
+                                        apply=bool(q.get("apply")), limit=q.get("limit"),
+                                        per_type=q.get("per_type"), usd_cap=q.get("usd")))
+
+
 async def full_check(p, job):
     """Every startup and likely duplicate on the company GPT
     (processing/full_check.py). params: {"apply": bool}."""
@@ -471,4 +482,5 @@ HANDLERS = {
     "standing_search": standing_search, "site_watch": site_watch,
     "review_cleanup": review_cleanup,
     "full_check": full_check,
+    "inbox_agent": inbox_agent,
 }

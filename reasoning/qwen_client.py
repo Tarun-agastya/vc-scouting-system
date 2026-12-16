@@ -1137,7 +1137,10 @@ class QwenClient:
         # private term of this request (for the web-search guard).
         from reasoning import strip_private
         _, _, removed = strip_private.strip(text or "", partner=partner)
-        terms = [t for t in (out.get("private_terms") or []) if isinstance(t, str)]
+        # A placeholder the model copied back ("PARTNER", "[COMPANY_2]") is not
+        # a term: as a guard word it blocked every text saying "partner".
+        terms = [t for t in (out.get("private_terms") or []) if isinstance(t, str)
+                 and not strip_private.PLACEHOLDER.fullmatch(t.strip())]
         out["private_terms"] = list(dict.fromkeys(terms + [r for r in removed if r and not r.startswith("[")]))[:40]
         return out
 

@@ -180,6 +180,10 @@ class Settings(BaseSettings):
     # the company GPT picks a proposed value with high confidence and cites a
     # page on the startup's own website (never website/name). Logged, undoable.
     research_apply_own_site: bool = True
+    # Review Inbox agent (plans/AGENTIC_INBOX_PLAN.md): dollars one run may
+    # spend on the company GPT, and per night for new questions.
+    agent_run_usd: float = 15.0
+    agent_nightly_usd: float = 1.0
     resolver_max_paid_searches: int = 20       # paid search only when the free engines find nothing
     llm_mode: str = "hybrid"
     # G2: how much text one extraction call reads when the company GPT does it

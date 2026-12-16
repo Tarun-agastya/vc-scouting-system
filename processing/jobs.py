@@ -53,6 +53,7 @@ KINDS = {
     "site_watch":           "Website and news watch",
     "review_cleanup":       "Review Inbox: clear up with ChatGPT",
     "full_check":           "Full check of every startup and duplicate (ChatGPT)",
+    "inbox_agent":          "Review Inbox: ChatGPT agent researches and settles questions",
 }
 
 UNFINISHED = ("queued", "running")
