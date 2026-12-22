@@ -848,9 +848,8 @@ async def list_startups(
     elif founded == "conflict": query = query.filter(Startup.founded_year_status == "conflict")
     elif founded == "proven":   query = query.filter(Startup.founded_year.isnot(None), proven)
     elif founded == "too_old":
-        from datetime import date
-        from processing.founding_year import max_age_years
-        query = query.filter(proven, Startup.founded_year <= date.today().year - max_age_years())
+        from processing.founding_year import oldest_year_ok
+        query = query.filter(proven, Startup.founded_year < oldest_year_ok())
 
     ranked = None
     if q and q.strip():

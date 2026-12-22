@@ -142,3 +142,22 @@ def test_the_search_services_own_profile_is_not_a_second_source():
          for u in ("https://tavily.com/knowledge/company/x", "https://www.linkedin.com/company/x")]
     out = fy.decide(REC, j)
     assert out["status"] == "likely" and out["seen"] == {"2025": ["linkedin.com"]}
+
+
+def test_seven_years_is_the_limit_and_a_company_exactly_that_old_still_counts():
+    from datetime import date
+    from processing import legitimacy
+    now = date.today().year
+    assert fy.max_age_years() == 7
+    assert not fy.too_old(now - 7) and fy.too_old(now - 8) and not fy.too_old(None)
+    def verdict(year):
+        return legitimacy.assess({"name": "Oldco", "founded_year": year, "website": "https://oldco.example"})["verdict"]
+    assert verdict(now - 7) == "accept" and verdict(now - 8) == "hold"
+
+
+def test_an_unproven_year_never_tips_a_company_into_rejection():
+    from datetime import date
+    from processing import legitimacy
+    label = {"name": "Robotik-Startup"}
+    assert legitimacy.assess(label)["verdict"] == "hold"
+    assert legitimacy.assess({**label, "founded_year": date.today().year - 8})["verdict"] == "hold"

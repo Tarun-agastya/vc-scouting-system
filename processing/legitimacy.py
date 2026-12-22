@@ -169,7 +169,7 @@ def assess(record: dict, excerpt: Optional[str] = None, cfg: Optional[dict] = No
 
     # ── Too old to be a startup ──────────────────────────────────────────
     year = record.get("founded_year")
-    if isinstance(year, int) and year and year <= date.today().year - int(cfg.get("max_age_years", 20)):
+    if isinstance(year, int) and year and year < date.today().year - int(cfg.get("max_age_years", 7)):
         add("too_old", -2, f"founded {year}")
     if (record.get("employee_count") or "") == "500+":
         add("large_headcount", -1, "500+ employees")
@@ -198,6 +198,10 @@ def assess(record: dict, excerpt: Optional[str] = None, cfg: Optional[dict] = No
         verdict = "hold"            # a person in the name field is usually an unnamed startup: a lead
     if verdict == "reject" and not (negatives - MODEL_REASONS):
         verdict = "hold"            # only the model doubts it: one signal is not enough
+    if verdict == "reject" and etype != "established_company" and "large_headcount" not in negatives \
+            and score - sum(r["weight"] for r in reasons if r["signal"] == "too_old") \
+            > int(cfg.get("reject_at", -4)):
+        verdict = "hold"            # only the year tipped it, and here it is extracted, not proven
     kind = etype or ("person" if negatives & PERSON_REASONS else None)
     for r in reasons:
         if r["signal"].startswith("ends_in_") and not etype:

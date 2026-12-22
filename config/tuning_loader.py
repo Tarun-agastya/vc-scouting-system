@@ -225,7 +225,7 @@ DEFAULTS = {
         "mode": "report",
         "hold_at": -2,
         "reject_at": -4,
-        "max_age_years": 20,
+        "max_age_years": 7,
         "articles": [],
         "person_titles": [],
         "category_words": {},

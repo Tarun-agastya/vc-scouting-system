@@ -654,7 +654,7 @@ legitimacy:
   mode: enforce      # 28 Oct 2026: eval showed 0 of 60 real startups kept out
   hold_at: -2        # score at or below → held for a check
   reject_at: -4      # score at or below → kept out (listed under "Rejected")
-  max_age_years: 20  # the INCLUDE rule: founded in the past 20 years
+  max_age_years: 7   # owner, 22 Dec 2026 (was 20): founded more than 7 years ago = too old for a startup
   # German only: English "The" starts real brands ("The Exploration Company").
   articles: [das, der, die, den, dem, des, ein, eine, einen, unser, unsere]
   person_titles: [dr, prof, dipl, mag, ing, herr, frau, mr, mrs, ms]

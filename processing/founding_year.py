@@ -75,12 +75,17 @@ SCHEMA = {"type": "object", "properties": {"items": {"type": "array", "items": {
 
 def max_age_years() -> int:
     from config.tuning_loader import get_legitimacy_config
-    return int(get_legitimacy_config().get("max_age_years", 20))
+    return int(get_legitimacy_config().get("max_age_years", 7))
+
+
+def oldest_year_ok() -> int:
+    """The earliest founding year that still counts: in 2026 with 7 years, 2019."""
+    return date.today().year - max_age_years()
 
 
 def too_old(year: Optional[int]) -> bool:
     """Older than the startup rule allows (config/tuning.yaml → legitimacy.max_age_years)."""
-    return bool(year) and year <= date.today().year - max_age_years()
+    return bool(year) and year < oldest_year_ok()
 
 
 # ── 1. Evidence ──────────────────────────────────────────────────────────────
@@ -311,12 +316,11 @@ def pick(db, limit: Optional[int] = None) -> list:
     from database.models import Startup
     from processing.scope import DACH
     stale = datetime.utcnow() - timedelta(days=RECHECK_DAYS)
-    oldest_ok = date.today().year - max_age_years()
     q = (db.query(Startup.id)
          .filter(or_(Startup.founded_year_status.is_(None),
                      Startup.founded_year_status.in_(("conflict", "not_found", "likely"))),
                  or_(Startup.founded_year_checked_at.is_(None), Startup.founded_year_checked_at < stale))
-         .order_by(case((Startup.founded_year <= oldest_ok, 0), (Startup.founded_year.is_(None), 1), else_=2),
+         .order_by(case((Startup.founded_year < oldest_year_ok(), 0), (Startup.founded_year.is_(None), 1), else_=2),
                    case((Startup.interest_status == "interested", 0), else_=1),
                    case((func.lower(Startup.country).in_(list(DACH)), 0), else_=1),
                    Startup.created_at.desc(), Startup.id))
@@ -329,7 +333,7 @@ def coverage(db) -> dict:
     by = dict(db.query(Startup.founded_year_status, func.count()).group_by(Startup.founded_year_status).all())
     total, filled = db.query(func.count(Startup.id), func.count(Startup.founded_year)).one()
     old = (db.query(func.count(Startup.id)).filter(
-        Startup.founded_year <= date.today().year - max_age_years(),
+        Startup.founded_year < oldest_year_ok(),
         Startup.founded_year_status.in_(("proven", "manual"))).scalar())
     return {"total": total, "with_year": filled, "missing": total - filled, "unchecked": by.pop(None, 0),
             "too_old_proven": old, "max_age_years": max_age_years(), **{k: by.get(k, 0) for k in STATUSES}}
