@@ -43,6 +43,13 @@ class Startup(Base):
 
     # Company details
     founded_year = Column(Integer)
+    # The year's proof (processing/founding_year.py, 22 Dec 2026): proven |
+    # likely | conflict | not_found | manual; NULL = not checked yet. Changing
+    # the year anywhere else clears the status (_founding_year_changed below).
+    founded_year_status     = Column(String(12), nullable=True, index=True)
+    founded_year_source_url = Column(String(1000), nullable=True)
+    founded_year_evidence   = Column(JSON, nullable=True)      # {"quote", "seen": {year: [sites]}}
+    founded_year_checked_at = Column(DateTime, nullable=True)
     employee_count = Column(String(50))
 
     # Source tracking
@@ -1103,3 +1110,18 @@ class AgentAction(Base):
     undo = Column(JSON, default=dict)
     undone_at = Column(DateTime, nullable=True, index=True)
     undone_by = Column(String(254), nullable=True)
+
+
+def _founding_year_changed(target, value, oldvalue, initiator):
+    """A new founding year is unproven until checked again: the old proof was
+    for another year. Whoever writes a proof sets the status afterwards."""
+    if value != oldvalue and target.founded_year_status is not None:
+        target.founded_year_status = None
+        target.founded_year_source_url = None
+        target.founded_year_evidence = None
+        target.founded_year_checked_at = None
+
+
+from sqlalchemy import event as _event  # noqa: E402
+
+_event.listen(Startup.founded_year, "set", _founding_year_changed, active_history=True)

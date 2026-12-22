@@ -153,6 +153,8 @@ export const api = {
   listStartups: (filters) => get("/scout/list", filters),
   overviewStats: () => get("/scout/overview-stats"),
   getStartup: (id) => get(`/scout/startup/${id}`),
+  /** Countries present in the DB with counts, plus DACH and "no country" — powers Browse's country filter. */
+  listCountries: () => get("/scout/countries"),
   /** Distinct source websites actually present in the DB, with counts — powers the Browse source filter. */
   listSourceSites: () => get("/scout/source-sites"),
   editStartup: (id, changes) => patch(`/scout/startup/${id}`, changes),

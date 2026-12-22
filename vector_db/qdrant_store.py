@@ -71,15 +71,17 @@ class QdrantStore:
     ) -> List:
         """
         Semantic search over startups.
-        filters: dict of exact-match field → value pairs (optional).
+        filters: dict of exact-match field → value pairs (optional);
+        a list means any of its values.
         """
-        from qdrant_client.models import Filter, FieldCondition, MatchValue
+        from qdrant_client.models import FieldCondition, Filter, MatchAny, MatchValue
         self._ensure_ready()
 
         search_filter = None
         if filters:
             conditions = [
-                FieldCondition(key=k, match=MatchValue(value=v))
+                FieldCondition(key=k, match=MatchAny(any=v) if isinstance(v, list)
+                               else MatchValue(value=v))
                 for k, v in filters.items()
                 if v is not None
             ]

@@ -31,3 +31,13 @@ def test_an_unreachable_provider_is_reported_not_raised(monkeypatch):
     assert sc._tavily("k") == {"configured": True, "ok": False, "error": "ConnectError"}
     assert sc._serper("k")["ok"] is False
     assert sc._tavily(None) == {"configured": False}
+
+
+def test_our_own_count_wins_when_tavilys_balance_lags(monkeypatch):
+    from datetime import datetime
+    month = datetime.now().strftime("%Y-%m")
+    monkeypatch.setattr(sc, "_ledgers", lambda: ({month: {"tavily": 880}}, {month: {"credits": 20}}))
+    monkeypatch.setattr(sc, "_tavily", lambda k: {"configured": True, "ok": True, "left": 891, "limit": 1000})
+    monkeypatch.setattr(sc, "_serper", lambda k: {"configured": False})
+    monkeypatch.setattr(sc, "_searxng", lambda u: True)
+    assert sc.status(force=True)["providers"]["tavily"]["left"] == 100

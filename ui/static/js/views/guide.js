@@ -37,7 +37,7 @@ export default {
       <div class="stack guide">
         <div class="card guide__intro">
           <div class="card__title" style="font-size:15px">What HubDrive is</div>
-          <p>Our own startup database: about 3,700 startups from DACH and Europe, collected from public
+          <p>Our own startup database: about 3,300 startups from Germany, Austria and Switzerland, collected from public
           sources and checked by an AI. Use it to find startups for a partner's use case, read their
           profiles and prepare one-pagers.</p>
           <div id="guide-ai"><p class="dim" style="margin:0">Everything, including the AI, runs on one Mac in our office.

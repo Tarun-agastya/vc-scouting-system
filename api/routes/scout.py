@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 class ScoutRequest(BaseModel):
     query: str
     country: Optional[str] = None
+    place: Optional[str] = None      # "dach" | "none" | a country name, like /scout/list
     industry: Optional[str] = None
     funding_stage: Optional[str] = None
     limit: int = 15
@@ -85,6 +86,8 @@ async def search_startups(request: ScoutRequest, db: Session = Depends(get_db)):
         filters: dict = {}
         if request.country:
             filters["country"] = request.country
+        elif request.place:
+            filters["country"] = _stored_countries(db, request.place)
         if request.industry:
             filters["industry"] = request.industry
         if request.funding_stage:
@@ -168,6 +171,10 @@ def add_startup(
     stable_id = name_to_stable_uuid(request.name, request.website or "")
     if not stable_id:
         raise HTTPException(status_code=422, detail="Startup name is required")
+    from processing import scope
+    if not scope.in_scope(request.country, request.city):
+        raise HTTPException(status_code=422, detail="HubDrive only keeps startups from Germany, Austria and "
+                                                    "Switzerland. Correct the country if this one is based there.")
 
     try:
         record_id, _ = upsert_startup(
@@ -219,6 +226,9 @@ def get_startup(startup_id: str, db: Session = Depends(get_db)):
         "address": s.address,
         "funding_stage": s.funding_stage,
         "founded_year": s.founded_year,
+        "founded_year_status": s.founded_year_status,
+        "founded_year_source_url": s.founded_year_source_url,
+        "founded_year_evidence": s.founded_year_evidence,
         "employee_count": s.employee_count,
         "contact_info": s.contact_info,
         "linkedin": s.linkedin,
@@ -271,6 +281,8 @@ def edit_startup(startup_id: str, changes: dict, db: Session = Depends(get_db)):
             continue
         setattr(s, field, value)
         applied[field] = value
+    if "founded_year" in applied:               # typed by a person: never overwritten
+        s.founded_year_status = "manual" if s.founded_year else None
 
     if not applied:
         raise HTTPException(status_code=422, detail="No editable fields supplied")
@@ -648,6 +660,31 @@ def _domain_label(source: Optional[str], source_url: Optional[str], website: Opt
     return source or "unknown"
 
 
+def _stored_countries(db: Session, place: str) -> list:
+    """Every stored spelling that belongs to `place` (processing/scope.in_place)."""
+    from processing import scope
+    return [c for (c,) in db.query(Startup.country).distinct() if c is not None and scope.in_place(c, place)]
+
+
+@router.get("/countries")
+def list_countries(db: Session = Depends(get_db)):
+    """Browse's country filter: DACH as one, each country once whatever its
+    spelling, and the records with no country, each with its count."""
+    from collections import Counter
+    from sqlalchemy import func
+    from processing import scope
+
+    each, dach, none = Counter(), 0, 0
+    for value, n in db.query(Startup.country, func.count(Startup.id)).group_by(Startup.country):
+        names = scope.countries(value)
+        none += 0 if names else n
+        dach += n if scope.in_place(value, "dach") else 0
+        for name in names:
+            each[name] += n
+    order = sorted(each, key=lambda c: (c not in scope.DACH_NAMES, -each[c], c))
+    return {"dach": dach, "none": none, "countries": [{"name": c, "count": each[c]} for c in order]}
+
+
 @router.get("/source-sites")
 def list_source_sites(db: Session = Depends(get_db)):
     """
@@ -730,6 +767,7 @@ async def list_startups(
     q: Optional[str] = None,               # keyword: name / summary / description / tags
     industry: Optional[str] = None,
     country: Optional[str] = None,
+    place: Optional[str] = None,           # "dach" | "none" | a country name — any spelling (GET /scout/countries)
     city: Optional[str] = None,
     tech_cluster: Optional[str] = None,
     employee_count: Optional[str] = None,
@@ -743,6 +781,7 @@ async def list_startups(
     is_gmbh: Optional[bool] = None,               # Phase Q1
     founded_year_min: Optional[int] = None,
     founded_year_max: Optional[int] = None,
+    founded: Optional[str] = None,         # missing | unproven | conflict | proven | too_old
     thesis: Optional[str] = None,          # Phase V-3: rank by relevance to this thesis id instead of `sort`
     sort: str = "created_at",              # created_at | extracted_at | name | score | priority | relevance (with q)
     order: str = "desc",                   # asc | desc
@@ -769,12 +808,15 @@ async def list_startups(
 
     query = db.query(Startup)
     has_other_filters = any(v not in (None, "") for v in (
-        industry, country, city, tech_cluster, employee_count, funding_stage, score_tier, source,
+        industry, country, place, city, tech_cluster, employee_count, funding_stage, score_tier, source,
         source_url, verification_status, interest_status, business_model, is_gmbh,
-        founded_year_min, founded_year_max))
+        founded_year_min, founded_year_max, founded))
 
     if industry:       query = query.filter(Startup.industry.ilike(f"%{industry}%"))
     if country:        query = query.filter(Startup.country.ilike(f"%{country}%"))
+    if place:
+        in_place = Startup.country.in_(_stored_countries(db, place))
+        query = query.filter(or_(Startup.country.is_(None), in_place) if place == "none" else in_place)
     if city:           query = query.filter(Startup.city.ilike(f"%{city}%"))
     if tech_cluster:   query = query.filter(Startup.tech_cluster.ilike(f"%{tech_cluster}%"))
     if employee_count: query = query.filter(Startup.employee_count == employee_count)
@@ -799,6 +841,16 @@ async def list_startups(
     if is_gmbh is not None: query = query.filter(Startup.is_gmbh == is_gmbh)
     if founded_year_min is not None: query = query.filter(Startup.founded_year >= founded_year_min)
     if founded_year_max is not None: query = query.filter(Startup.founded_year <= founded_year_max)
+    proven = Startup.founded_year_status.in_(("proven", "manual"))
+    if founded == "missing":    query = query.filter(Startup.founded_year.is_(None))
+    elif founded == "unproven": query = query.filter(Startup.founded_year.isnot(None),
+                                                     or_(Startup.founded_year_status.is_(None), ~proven))
+    elif founded == "conflict": query = query.filter(Startup.founded_year_status == "conflict")
+    elif founded == "proven":   query = query.filter(Startup.founded_year.isnot(None), proven)
+    elif founded == "too_old":
+        from datetime import date
+        from processing.founding_year import max_age_years
+        query = query.filter(proven, Startup.founded_year <= date.today().year - max_age_years())
 
     ranked = None
     if q and q.strip():
@@ -875,6 +927,7 @@ async def list_startups(
                 # looks like missing data rather than a missing field.
                 "sub_industry": s.sub_industry,
                 "founded_year": s.founded_year,
+                "founded_year_status": s.founded_year_status,
                 "website": s.website,
                 "tags": s.tags or [],
                 "total_funding_usd": s.total_funding_usd,
@@ -1003,6 +1056,7 @@ async def list_startups(
                 # looks like missing data rather than a missing field.
                 "sub_industry": s.sub_industry,
                 "founded_year": s.founded_year,
+                "founded_year_status": s.founded_year_status,
                 "website": s.website,
                 "tags": s.tags or [],
                 "total_funding_usd": s.total_funding_usd,

@@ -46,6 +46,9 @@ SCHEDULE = [
     # own. limit=20 — a search call leaves the machine per record (the one
     # accepted exception to the local-only inference invariant).
     ("web_verify", "web_verify", {"limit": 20}, {"hour": 4, "minute": 0}),
+    # Founding years (22 Dec 2026): newest and missing first, 30 a night
+    # (settings.founding_year_nightly_limit), only on free search credits.
+    ("founding_years", "founding_years", {}, {"hour": 4, "minute": 15}),
     # Reclassification safety net (Phase V-2): nightly at 04:30, after
     # web-verify. New records are classified inline at ingest; this only
     # catches the rare record whose inline classification failed.
@@ -89,7 +92,7 @@ def start():
     logger.info(
         "Schedule started (backup 00:30, review resolver 01:00 + research 01:30 [off unless "
         "resolver_enabled], ChatGPT inbox agent 01:45 [off unless agent_nightly_enabled], explanations 02:00, is-it-a-startup 02:30, recheck 03:00, "
-        "web verification 04:00, reclassify 04:30, full sweep Mon+Thu 05:00, use-case search 06:30, "
+        "web verification 04:00, founding years 04:15, reclassify 04:30, full sweep Mon+Thu 05:00, use-case search 06:30, "
         "digest 07:00, website watch Sat 06:00, "
         "Gmail top-up 13:00). The press monitor is a separate launchd service "
         "(com.gthub.pressmonitor) — not part of this schedule."

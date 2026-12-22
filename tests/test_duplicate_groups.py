@@ -11,7 +11,7 @@ from processing import duplicate_groups as dg
 def _three_copies(make):
     """A (site a), B (no site), C (site c) — same name, nothing else agrees,
     so the matcher stages A~B and A~C for a person instead of merging."""
-    a, _ = make("Group Trio", website="pytest-group-trio-a.com", country="France",
+    a, _ = make("Group Trio", website="pytest-group-trio-a.com", country="Austria",
                 description="CRM for startups", tags=["crm"], source_url="https://pytest/ga")
     b, sb = make("Group Trio", description="an AI-native CRM platform", tags=["ai"],
                  source_url="https://pytest/gb")

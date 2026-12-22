@@ -188,6 +188,10 @@ class Settings(BaseSettings):
     # of the owner's undos shows the agent can be left alone.
     agent_nightly_enabled: bool = False
     agent_max_turns: int = 10
+    # Founding years (22 Dec 2026, processing/founding_year.py): records checked
+    # a night, and the free Tavily searches always left for everything else.
+    founding_year_nightly_limit: int = 30
+    founding_year_search_reserve: int = 100
     # Self-stop: more than this share of the last `window` actions of one kind
     # undone by people -> that kind pauses until the owner turns it back on.
     agent_undo_stop_rate: float = 0.10

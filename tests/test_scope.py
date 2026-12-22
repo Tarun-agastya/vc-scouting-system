@@ -37,6 +37,16 @@ def test_startups_and_investors_are_left_alone(name):
     assert scope.hub_or_association(name) is None
 
 
+@pytest.mark.parametrize("country,city,ok", [
+    ("Germany", None, True), ("Switzerland, USA", None, True), (None, None, True), (None, "Munich", True),
+    ("Europe", None, True), ("Sweden", "K\u00f6ln", True),        # the two contradict: a person decides
+    ("France", None, False), ("Spain", "Madrid", False), ("Finnland", "Oulu", False),
+    ("Gro\u00dfbritannien", None, False), ("USA", None, False), (None, "London", False),
+])
+def test_only_dach_is_ingested(country, city, ok):
+    assert scope.in_scope(country, city) is ok
+
+
 def test_priority_points():
     assert scope.priority_points("Germany") == 2
     assert scope.priority_points("Spain") == 1
@@ -47,8 +57,26 @@ def test_ingestion_skips_out_of_scope_and_hubs(make, db):
     from database.models import Startup
     rid, status = make("Scope Londonco", country="United Kingdom", description="CRM")
     assert (rid, status) == (None, None)
+    rid, status = make("Scope Parisco", country="France", city="Paris", description="CRM")
+    assert (rid, status) == (None, None)
     rid, status = make("Scope Gründerzentrum Testhausen", country="Germany")
     assert (rid, status) == (None, None)
     rid, status = make("Scope Munichco", country="Germany", city="Munich", description="widgets")
     assert rid and status == "new_master"
     assert db.query(Startup).filter(Startup.name.like("PYTEST Scope%")).count() == 1
+
+
+@pytest.mark.parametrize("stored,names", [
+    ("Deutschland", ["Germany"]), ("GERMANY", ["Germany"]), ("\u00d6sterreich", ["Austria"]),
+    ("Germany, USA", ["Germany", "United States"]), ("Sweden/Finland", ["Sweden", "Finland"]),
+    ("\U0001f1eb\U0001f1f7", ["France"]), ("Gro\u00dfbritannien", ["United Kingdom"]), ("Europe", ["Europe"]),
+    (None, []), ("  ", []),
+])
+def test_each_country_has_one_name(stored, names):
+    assert scope.countries(stored) == names
+
+
+def test_the_browse_country_filter():
+    assert scope.in_place("Switzerland, USA", "dach") and not scope.in_place("France", "dach")
+    assert scope.in_place("Deutschland", "Germany") and not scope.in_place("Germany", "Austria")
+    assert scope.in_place(None, "none") and not scope.in_place("Germany", "none") and not scope.in_place(None, "dach")

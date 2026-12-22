@@ -504,6 +504,10 @@ def add_web_find(uc_id: str, cand_id: str, db: Session = Depends(get_db)):
     c = _cand(db, uc, cand_id)
     if c.startup_id:
         raise HTTPException(status_code=409, detail="Already in HubDrive")
+    from processing import scope
+    if not scope.in_scope((c.web_data or {}).get("country"), (c.web_data or {}).get("city")):
+        raise HTTPException(status_code=422,
+                            detail="HubDrive only keeps startups from Germany, Austria and Switzerland")
     record_id, status = add_to_hubdrive(db, c)
     if record_id is None:
         raise HTTPException(status_code=422 if status == "rejected" else 503,

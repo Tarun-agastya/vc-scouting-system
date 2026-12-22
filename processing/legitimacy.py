@@ -192,6 +192,8 @@ def assess(record: dict, excerpt: Optional[str] = None, cfg: Optional[dict] = No
         verdict = "hold"            # a founder standing in for an unnamed startup: a lead
     if verdict == "accept" and (etype in NON_STARTUP_TYPES or negatives & SHAPE_REASONS):
         verdict = "hold"            # events have websites, labels come with funding: a second look, always
+    if verdict == "accept" and "too_old" in negatives:
+        verdict = "hold"            # the year decides (owner, 22 Dec 2026) — once check_one has proven it
     if verdict == "reject" and negatives & PERSON_SHAPES:
         verdict = "hold"            # a person in the name field is usually an unnamed startup: a lead
     if verdict == "reject" and not (negatives - MODEL_REASONS):
@@ -390,6 +392,19 @@ def check_one(db, review) -> str:
         db.delete(review)
         db.commit()
         return "gone"
+    # The founding year decides, but only a proven one: extraction has read
+    # other companies' years (Langdock was stored as "founded 2000").
+    from processing import founding_year
+    if founding_year.too_old(row.founded_year):
+        if row.founded_year_status not in ("proven", "manual"):
+            found = founding_year.find(founding_year.as_record(row))
+            if found:
+                founding_year.apply(db, row, found)
+        if row.founded_year_status == "proven" and founding_year.too_old(row.founded_year):
+            move_out(db, str(row.id), kind="established_company", by="the founding-year rule", reasons=[
+                {"signal": "too_old", "weight": -9, "detail": f"founded {row.founded_year} "
+                 f"({row.founded_year_source_url}) — older than {founding_year.max_age_years()} years"}])
+            return "rejected"
     founders = (row.raw_data or {}).get("founders") or []
     judge = qwen_client.judge_entity(row.name, row.source_excerpt or "",
                                      row.short_description or row.description or "", founders)

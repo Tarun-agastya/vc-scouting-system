@@ -128,13 +128,13 @@ def upsert_startup(
     if not name or len(name) < 2:
         return None, None
 
-    # Scope (owner decision, 7 Oct 2026; processing/scope.py): DACH first, then
-    # the EU — nothing else is tracked; hubs, accelerators and associations are
+    # Scope (owner decision, 22 Dec 2026; processing/scope.py): DACH only —
+    # nothing else is tracked; hubs, accelerators and associations are
     # not startups. Skipped here so they never become records (the same
     # (None, None) a nameless extraction returns). Investors pass.
     from processing import scope
     if not scope.in_scope(startup.get("country"), startup.get("city")):
-        logger.info(f"[Storage] skipped '{name}': outside DACH/EU ({startup.get('country')})")
+        logger.info(f"[Storage] skipped '{name}': outside DACH ({startup.get('country')})")
         return None, None
     if scope.hub_or_association(name):
         logger.info(f"[Storage] skipped '{name}': hub/association, not a startup")

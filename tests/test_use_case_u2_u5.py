@@ -216,13 +216,15 @@ def test_top3_holds_three_and_a_next_step_needs_a_date(db):
 
 
 def test_the_nightly_search_adds_a_new_startup_that_would_have_made_the_list(db, make):
-    from database.models import UseCaseCandidate
+    from database.models import Startup, UseCaseCandidate
     from processing import use_case_board as board
 
     old, _ = make("Old Concrete", country="Germany", description="Something else entirely.")
     new, _ = make("New Concrete Maker", country="Germany", city="Ulm",
                   description="Startup that makes concrete with less CO2 using recycled binders.")
-    abroad, _ = make("Paris Concrete", country="France", description="Startup that makes concrete with less CO2.")
+    abroad, _ = make("Paris Concrete", description="Startup that makes concrete with less CO2.")
+    db.get(Startup, abroad).country = "France"       # an older record: ingestion itself is DACH only
+    db.commit()
     uc = _use_case(db)
     _cand(db, uc, name="PYTEST Old Concrete", startup_id=old, score=0.0001)
     out = board.standing_search(db, use_case_ids=[uc.id])

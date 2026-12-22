@@ -158,7 +158,7 @@ def test_a_failed_paid_call_is_not_recorded(paid, monkeypatch):
     monkeypatch.setattr(web_search.httpx, "post", lambda *a, **k: _FakeResponse(status_code=402))
     with pytest.raises(Exception):
         web_search._search_exa("Acme", 5, 15.0)
-    assert web_search.usage_this_month() == {"exa_usd": 0.0, "serper": 0}
+    assert web_search.usage_this_month() == {"exa_usd": 0.0, "serper": 0, "tavily": 0}
 
 
 def test_empty_searxng_falls_through_but_an_empty_paid_answer_is_final(monkeypatch):

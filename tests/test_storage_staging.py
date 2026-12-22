@@ -321,7 +321,7 @@ def test_identical_name_the_rule_wont_merge_is_always_a_review_never_silent(make
     second record with NO review. Attio and BLP Digital were duplicated that way.
     It must now always reach a person as a possible duplicate.
     """
-    rid, _ = make("Stage Attiolike", website="pytest-stage-attiolike.com", country="France",
+    rid, _ = make("Stage Attiolike", website="pytest-stage-attiolike.com", country="Austria",
                   description="CRM for startups", source_url="https://pytest/feed-a")
     rid2, status2 = make("Stage Attiolike", description="an AI-native CRM platform",
                          source_url="https://pytest/feed-b")      # another page, nothing else agrees

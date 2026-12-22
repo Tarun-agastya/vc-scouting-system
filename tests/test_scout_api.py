@@ -123,3 +123,28 @@ def test_a_startups_own_website_is_not_listed_as_a_source_site():
     assert _domain_label("web", "https://www.zollhof.de/startups", "https://anymize.ai") == "zollhof.de"
     assert _domain_label("web", "https://zollhof.de/x", None) == "zollhof.de"
     assert _domain_label("newsletter", "gmail://abc", None) == "newsletter"
+
+
+def test_the_country_filter_knows_dach_and_every_spelling(make, db):
+    for name, country in (("Place De", "Deutschland"), ("Place Ch", "Switzerland, USA"),
+                          ("Place Fr", "France"), ("Place None", None)):
+        rid, _ = make(name, website=f"pytest-{name.lower().replace(' ', '-')}.com")
+        db.get(Startup, rid).country = country      # set directly: ingestion itself is DACH only
+    db.commit()
+
+    def found(place):
+        rows = _run(S.list_startups(q="PYTEST Place", place=place, limit=200, db=SessionLocal()))["startups"]
+        return {s["name"].split("Place ")[1].split()[0] for s in rows if "PYTEST Place" in s["name"]}
+    assert found("dach") == {"De", "Ch"}
+    assert found("Germany") == {"De"} and found("United States") == {"Ch"}
+    assert found("none") == {"None"} and found("Atlantis") == set()
+    listed = S.list_countries(db=SessionLocal())
+    assert [c["name"] for c in listed["countries"]].count("Germany") == 1 and listed["dach"] >= 2
+
+
+def test_adding_a_startup_outside_dach_by_hand_says_why():
+    import pytest
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as err:
+        S.add_startup(S.StartupAddRequest(name="PYTEST Add Lyon", description="CRM", country="France", city="Lyon"))
+    assert err.value.status_code == 422 and "Switzerland" in err.value.detail

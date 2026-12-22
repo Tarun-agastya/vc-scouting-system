@@ -1,11 +1,12 @@
 """
-What HubDrive tracks — region and entity type (owner decision, 7 Oct 2026).
+What HubDrive tracks — region (owner decision, 22 Dec 2026) and entity type
+(7 Oct 2026).
 
-  * Region: DACH (Germany, Austria, Switzerland) is the top priority, then the
-    rest of the EU. Everything else is out of scope: not kept, not ingested.
-    Norway, Iceland and the UK are in Europe but not in the EU — out.
-    A record with NO known country stays (we can't tell), unless its city is
-    plainly outside (London, New York, Tel Aviv...).
+  * Region: DACH only (Germany, Austria, Switzerland). Everything else, the
+    rest of the EU included, is not ingested. A record with NO known country
+    stays (we can't tell), unless its city is plainly outside (London, New
+    York, Tel Aviv...); so does one whose foreign country contradicts a DACH
+    city ("Sweden", Köln) — one of the two was read wrongly.
   * Entity type: hubs, accelerators, founder centres, technology parks,
     associations (e.V.), foundations, chambers and public bodies are not
     startups — deleted, and stopped at ingestion.
@@ -47,6 +48,13 @@ OUTSIDE_CITIES = {"london", "manchester", "edinburgh", "cambridge uk", "oxford",
                   "sydney", "melbourne", "tokyo", "beijing", "shanghai"}
 
 
+# Cities that contradict a country outside DACH (see in_scope).
+DACH_CITIES = {"berlin", "munich", "munchen", "hamburg", "cologne", "koln", "frankfurt", "frankfurt am main",
+               "stuttgart", "dusseldorf", "leipzig", "dresden", "karlsruhe", "heidelberg", "augsburg", "nuremberg",
+               "nurnberg", "aachen", "darmstadt", "vienna", "wien", "graz", "linz", "innsbruck", "zurich", "basel",
+               "bern", "geneva", "geneve", "genf", "lausanne", "zug", "st gallen"}
+
+
 def _norm(s: str) -> str:
     s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode()
     return " ".join(s.lower().replace(".", "").split())
@@ -76,8 +84,54 @@ def region(country: Optional[str], city: Optional[str] = None) -> str:
     return "unknown"
 
 
+# One name per country, however a record spells it ("Deutschland", "GERMANY", 🇩🇪).
+_SAME = {"deutschland": "Germany", "de": "Germany", "osterreich": "Austria", "at": "Austria",
+         "schweiz": "Switzerland", "suisse": "Switzerland", "svizzera": "Switzerland", "ch": "Switzerland",
+         "fr": "France", "es": "Spain", "espana": "Spain", "it": "Italy", "italia": "Italy",
+         "nl": "Netherlands", "nederland": "Netherlands", "the netherlands": "Netherlands",
+         "be": "Belgium", "belgie": "Belgium", "belgique": "Belgium", "lu": "Luxembourg", "ie": "Ireland",
+         "pt": "Portugal", "dk": "Denmark", "danmark": "Denmark", "se": "Sweden", "sverige": "Sweden",
+         "fi": "Finland", "suomi": "Finland", "finnland": "Finland", "ee": "Estonia", "lv": "Latvia",
+         "lt": "Lithuania", "pl": "Poland", "polska": "Poland", "cz": "Czech Republic",
+         "czechia": "Czech Republic", "sk": "Slovakia", "si": "Slovenia", "hr": "Croatia", "hu": "Hungary",
+         "ro": "Romania", "bg": "Bulgaria", "gr": "Greece", "cy": "Cyprus", "mt": "Malta",
+         "uk": "United Kingdom", "gb": "United Kingdom", "great britain": "United Kingdom",
+         "grobritannien": "United Kingdom", "england": "United Kingdom", "scotland": "United Kingdom",
+         "wales": "United Kingdom", "northern ireland": "United Kingdom",
+         "us": "United States", "usa": "United States", "united states of america": "United States",
+         "uae": "United Arab Emirates"}
+DACH_NAMES = ("Germany", "Austria", "Switzerland")
+
+
+def countries(country: Optional[str]) -> list:
+    """The countries a stored value names, one spelling each: "Germany, USA" →
+    ["Germany", "United States"]. A value that names none is kept as it is."""
+    raw = str(country or "").strip()
+    for flag, name in _FLAGS.items():
+        raw = raw.replace(flag, f" {name} ")
+    parts = [p.strip() for p in re.split(r"[,/;&]|\band\b|\bund\b", _norm(raw))]
+    return list(dict.fromkeys(_SAME.get(p) or p.title() for p in parts if p))
+
+
+def in_place(country: Optional[str], place: str) -> bool:
+    """Does a stored country match the Browse filter: "dach", "none" (no
+    country stored) or a country name?"""
+    names = countries(country)
+    if place == "none":
+        return not names
+    if place == "dach":
+        return any(n in DACH_NAMES for n in names)
+    return place in names
+
+
 def in_scope(country: Optional[str], city: Optional[str] = None) -> bool:
-    return region(country, city) != "outside"
+    """May HubDrive store it? DACH, or not known to be elsewhere."""
+    where = region(country, city)
+    if where == "unknown":                       # "Finnland", "Großbritannien": spellings region() doesn't list
+        where = next((r for r in map(region, countries(country)) if r != "unknown"), where)
+    if where == "outside" and not country:
+        return False                             # placed by its city alone
+    return where in ("dach", "unknown") or _norm(city).split(",")[0].strip() in DACH_CITIES
 
 
 # ── Hubs, accelerators and associations ───────────────────────────────────────

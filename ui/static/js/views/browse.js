@@ -22,6 +22,7 @@ import { t } from "../i18n.js";
 const ALL_COLUMNS = [
   ["short_description", "What they do", false, false],
   ["city",              "Location",     true,  true],
+  ["founded_year",      "Founded",      true,  true],
   ["industry",          "Industry",     true,  true],
   ["sub_industry",      "Sub-industry", true,  false],
   ["tech_cluster",      "Cluster",      true,  false],
@@ -30,7 +31,6 @@ const ALL_COLUMNS = [
   ["interest_status",   "Interest",     true,  false],
   ["funding_stage",     "Stage",        true,  false],
   ["employee_count",    "Employees",    true,  false],
-  ["founded_year",      "Founded",      true,  false],
   ["business_model",    "Model",        true,  false],
   ["total_funding_usd", "Funding",      false, false],
   ["tags",              "Tags",         false, false],
@@ -52,6 +52,12 @@ function loadColumnKeys() {
     // cannot leave a saved preference rendering a blank stripe forever.
     const known = new Set(ALL_COLUMNS.map(([k]) => k));
     const kept = saved.filter((k) => known.has(k));
+    // 22 Dec 2026: the founding year is the key field — shown once to people
+    // who saved their columns before; they can still switch it off.
+    if (kept.length && !localStorage.getItem("browse.columns.founded")) {
+      localStorage.setItem("browse.columns.founded", "1");
+      if (!kept.includes("founded_year")) { kept.push("founded_year"); saveColumnKeys(kept); }
+    }
     return kept.length ? kept : defaultColumnKeys();
   } catch { return defaultColumnKeys(); }
 }
@@ -74,7 +80,7 @@ const CELL = {
   interest_status:   (s) => s.interest_status ? interestBadge(s.interest_status) : `<span class="dim">—</span>`,
   funding_stage:     (s) => `<span class="dim">${esc(s.funding_stage, "—")}</span>`,
   employee_count:    (s) => `<span class="dim">${esc(s.employee_count, "—")}</span>`,
-  founded_year:      (s) => `<span class="dim">${esc(s.founded_year, "—")}</span>`,
+  founded_year:      (s) => foundedCell(s),
   business_model:    (s) => `<span class="dim">${esc(s.business_model, "—")}${s.is_gmbh ? " · GmbH" : ""}</span>`,
   // fmt has no money helper, and adding one for a single column is more
   // surface than it earns. Compact and local to the renderer.
@@ -299,6 +305,28 @@ function sourceLabel(sourceUrl, source) {
 /* Phase H-3: trust-state badge — unverified (neutral) / verified (lime) /
    flagged (red), so a wrong-data record is visible right in the table,
    not just in the detail drawer. */
+/* The founding year with how sure HubDrive is of it (processing/founding_year.py). */
+const FOUNDED_STATE = {
+  proven:    ["✓", "Proven: stated by the company, a register, or two sites that agree"],
+  manual:    ["✓", "Entered by a person"],
+  likely:    ["?", "Likely: only one source, or sources one year apart"],
+  conflict:  ["⚠", "Sources disagree: please check"],
+  not_found: ["", "Looked for, not found yet"],
+};
+function foundedCell(s) {
+  const [mark, why] = FOUNDED_STATE[s.founded_year_status]
+    || (s.founded_year ? ["?", "Not checked yet"] : ["", "Not looked for yet"]);
+  const year = s.founded_year ? esc(s.founded_year) : (s.founded_year_status === "conflict" ? "" : "—");
+  return `<span class="${mark === "⚠" ? "" : "dim"}" title="${why}">${year} ${mark}</span>`;
+}
+function foundedProof(s) {
+  const url = /^https?:\/\//i.test(s.founded_year_source_url || "") ? s.founded_year_source_url : "";
+  const seen = Object.entries(s.founded_year_evidence?.seen || {});
+  const others = s.founded_year_status === "conflict"
+    ? seen.map(([y, sites]) => `${y} (${sites.join(", ")})`).join(" · ") : "";
+  return `${foundedCell(s)}${url ? ` <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.founded_year_evidence?.quote || "")}">source</a>` : ""}${others ? `<div class="dim" style="font-size:12px">${esc(others)}</div>` : ""}`;
+}
+
 function verificationBadge(status) {
   const s = status || "unverified";
   const cls = s === "verified" ? "chip--brand" : s === "flagged" ? "chip--danger" : "";
@@ -370,7 +398,7 @@ export default {
       mode: "keyword",           // "keyword" | "semantic"
       columns: loadColumnKeys(),  // Phase 1: which columns are shown, per browser
       q: params.q || "",          // #/browse?q=… — the ⌘K palette opens a search here
-      filters: { industry: "", country: "", city: "", tech_cluster: "", funding_stage: "", score_tier: "", employee_count: "", verification_status: "", source_url: "", interest_status: "", business_model: "", is_gmbh: "" },
+      filters: { industry: "", place: "", city: "", tech_cluster: "", funding_stage: "", score_tier: "", employee_count: "", verification_status: "", source_url: "", interest_status: "", business_model: "", is_gmbh: "", founded: "" },
       thesis: "",           // Phase V-3: selected thesis id — "" means normal sort/order browsing
       priorityFirst: false, // Phase P-1: sort=priority — startups matching a priority thesis (e.g. SÜDPACK) first
       sort: "name", order: "asc",
@@ -382,6 +410,7 @@ export default {
       expandedId: null,
       lastRows: [], lastTotal: 0,
       aiAnalysis: null,
+      countries: null,     // {dach, none, countries: [{name, count}]} — fetched once, for the country filter
       sourceSites: null,   // [{label, count}] — fetched once, populates the source-website filter
       theses: null,        // [{id, name, kind, summary}] — fetched once, populates the "Relevant to" dropdown
       // Deduplicate panel. `scope` is "all" or "selected"; `plan` is the last
@@ -636,6 +665,17 @@ export default {
       }
     }
 
+    /* DACH, or one country whatever its spelling in the record. In both modes. */
+    function placeSelect() {
+      const c = state.countries, on = state.filters.place;
+      const opt = (v, label, n) => `<option value="${esc(v)}" ${on === v ? "selected" : ""}>${esc(label)} (${n})</option>`;
+      return `<select class="select" style="max-width:210px" id="f-place" title="Only startups from this region or country">
+        <option value="">${c ? "All countries" : "Loading countries…"}</option>
+        ${c ? opt("dach", "DACH", c.dach) + c.countries.map((x) => opt(x.name, x.name, x.count)).join("")
+              + (state.mode === "keyword" ? opt("none", "No country known", c.none) : "") : ""}
+      </select>`;
+    }
+
     function buildSearchCard() {
       searchCard.innerHTML = `
         <div class="row wrap" style="gap:10px">
@@ -664,7 +704,7 @@ export default {
                 ⭐ Priority first
               </button>` : ""}
             <input class="input" style="max-width:150px" id="f-industry" placeholder="Industry" value="${esc(state.filters.industry)}">
-            <input class="input" style="max-width:130px" id="f-country" placeholder="Country" value="${esc(state.filters.country)}">
+            ${placeSelect()}
             <input class="input" style="max-width:130px" id="f-city" placeholder="City" value="${esc(state.filters.city)}">
             <input class="input" style="max-width:150px" id="f-tech_cluster" placeholder="Tech cluster" value="${esc(state.filters.tech_cluster)}">
             <input class="input" style="max-width:140px" id="f-funding_stage" placeholder="Funding stage" value="${esc(state.filters.funding_stage)}">
@@ -674,6 +714,11 @@ export default {
                 `<option value="${t}" ${state.filters.score_tier === t ? "selected" : ""}>${t.replace(/_/g, " ")}</option>`).join("")}
             </select>
             <input class="input" style="max-width:110px" id="f-employee_count" placeholder="Employees" value="${esc(state.filters.employee_count)}">
+            <select class="select" style="max-width:190px" id="f-founded" title="The founding year decides whether a company still counts as a startup">
+              <option value="">Any founding year</option>
+              ${[["missing", "Year missing"], ["unproven", "Year not proven"], ["conflict", "Sources disagree"], ["proven", "Year proven"], ["too_old", "Too old for a startup"]].map(([v, label]) =>
+                `<option value="${v}" ${state.filters.founded === v ? "selected" : ""}>${label}</option>`).join("")}
+            </select>
             <select class="select" style="max-width:150px" id="f-verification_status">
               <option value="">Any verification</option>
               ${["unverified", "verified", "flagged"].map((s) =>
@@ -700,12 +745,13 @@ export default {
                 `<option value="${esc(s.label)}" ${state.filters.source_url === s.label ? "selected" : ""}>${esc(s.label)} (${s.count})</option>`).join("")}
             </select>
             ${Object.values(state.filters).some(Boolean) || state.thesis || state.priorityFirst ? `<button class="btn btn--ghost btn--sm" id="clear-filters">Clear filters</button>` : ""}
-          </div>` : ""}`;
+          </div>` : `<div class="row wrap" style="gap:8px;margin-top:10px">${placeSelect()}</div>`}`;
 
       searchCard.querySelectorAll("[data-mode]").forEach((btn) =>
         btn.addEventListener("click", () => {
           state.mode = btn.dataset.mode;
           state.aiAnalysis = null;
+          if (state.mode === "semantic" && state.filters.place === "none") state.filters.place = "";
           buildSearchCard();
           if (state.mode === "keyword") load();
           else resultsRegion.innerHTML = `<div class="empty">Type a query above and press Search</div>`;
@@ -732,6 +778,12 @@ export default {
         renderDedupPanel();
       });
 
+      if (state.mode === "semantic") {
+        searchCard.querySelector("#f-place").addEventListener("change", (e) => {
+          state.filters.place = e.target.value;
+          if (searchCard.querySelector("#q-input").value.trim()) runSemantic();
+        });
+      }
       if (state.mode === "keyword") {
         for (const key of Object.keys(state.filters)) {
           const input = searchCard.querySelector(`#f-${key}`);
@@ -770,6 +822,7 @@ export default {
     async function runSemantic() {
       const q = searchCard.querySelector("#q-input").value.trim();
       if (!q) { toast("Enter a query first", "error"); return; }
+      const place = state.filters.place || undefined;
 
       // Two phases, because the two halves of this search cost wildly
       // different amounts. The vector lookup is ~60ms; the AI report is a
@@ -784,7 +837,7 @@ export default {
       let rows;
       try {
         const fast = await api.semanticSearch(q, {
-          limit: 30, synthesize: false, searchTimeout: 45000,
+          limit: 30, synthesize: false, searchTimeout: 45000, place,
         });
         rows = (fast.startups || []).map((s) => ({ ...s, id: s.id }));
         state.lastRows = rows;
@@ -815,10 +868,10 @@ export default {
       resultsRegion.prepend(pending);
 
       try {
-        const full = await api.semanticSearch(q, { limit: 30 });
+        const full = await api.semanticSearch(q, { limit: 30, place });
         // Ignore a late response if the user has since searched for
         // something else — otherwise a slow report lands on new results.
-        if (searchCard.querySelector("#q-input").value.trim() !== q) return;
+        if (searchCard.querySelector("#q-input").value.trim() !== q || state.filters.place !== (place || "")) return;
         state.aiAnalysis = full.ai_analysis;
         renderResults();
       } catch (err) {
@@ -1193,7 +1246,7 @@ export default {
               <div class="dt-field"><span class="dt-label">Location</span><span class="dt-value">${esc([s.city, s.country].filter(Boolean).join(", "), "\u2014")}</span></div>
               <div class="dt-field"><span class="dt-label">Industry</span><span class="dt-value">${esc(s.industry, "\u2014")}</span></div>
               <div class="dt-field"><span class="dt-label">Cluster</span><span class="dt-value">${esc(s.tech_cluster, "\u2014")}</span></div>
-              <div class="dt-field"><span class="dt-label">Founded</span><span class="dt-value">${esc(s.founded_year, "\u2014")}</span></div>
+              <div class="dt-field"><span class="dt-label">Founded</span><span class="dt-value">${foundedProof(s)}</span></div>
               <div class="dt-field"><span class="dt-label">Employees</span><span class="dt-value">${esc(s.employee_count, "\u2014")}</span></div>
               <div class="dt-field"><span class="dt-label">Stage</span><span class="dt-value">${esc(s.funding_stage, "\u2014")}</span></div>
               <div class="dt-field"><span class="dt-label">Model</span><span class="dt-value">${esc(s.business_model, "\u2014")}${s.is_gmbh ? " \u00b7 GmbH" : ""}</span></div>
@@ -1416,6 +1469,11 @@ export default {
 
     // Fetched once per mount, separately from load() — it's the list of
     // distinct sites, not startup results, and rarely changes mid-session.
+    api.listCountries().then((res) => {
+      state.countries = res;
+      buildSearchCard();
+    }).catch(() => {});
+
     api.listSourceSites().then((res) => {
       state.sourceSites = res.sites || [];
       if (state.mode === "keyword") buildSearchCard();

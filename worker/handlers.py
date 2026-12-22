@@ -431,6 +431,19 @@ async def inbox_agent(p, job):
     return out
 
 
+async def founding_years(p, job):
+    """Find and prove founding years (processing/founding_year.py). params:
+    {"limit", "reserve"}; nightly without params."""
+    from config import settings
+    from processing import jobs
+    from processing.founding_year import run
+    q = job.get("params") or {}
+    return await _in_thread(lambda: run(
+        lambda prog: jobs.set_progress(job["id"], prog),
+        limit=int(q.get("limit") or settings.founding_year_nightly_limit), reserve=q.get("reserve"),
+        stop=lambda: bool(jobs.cancel_requested([job["id"]]))))
+
+
 async def full_check(p, job):
     """Every startup and likely duplicate on the company GPT
     (processing/full_check.py). params: {"apply": bool}."""
@@ -496,5 +509,6 @@ HANDLERS = {
     "standing_search": standing_search, "site_watch": site_watch,
     "review_cleanup": review_cleanup,
     "full_check": full_check,
+    "founding_years": founding_years,
     "inbox_agent": inbox_agent,
 }

@@ -1131,7 +1131,10 @@ class QwenClient:
         # other companies, people and contact details become placeholders
         # inside the door (reasoning/strip_private.py), and only when the
         # partner is named or someone confirmed there is none.
-        out = self._structured(prompt, _use_case_breakdown_schema(), 1800, "UseCaseBreakdown",
+        # 8000, not 1800 (22 Dec 2026): on the company GPT this limit also covers
+        # its thinking. A 5,000-character email used all 2,000 tokens thinking
+        # and wrote nothing ("Could not read the request"). Only used tokens cost.
+        out = self._structured(prompt, _use_case_breakdown_schema(), 8000, "UseCaseBreakdown",
                                task="breakdown_use_case", strip={"partner": partner, "no_partner": no_partner})
         # Whatever the model answered, everything the stripping found is a
         # private term of this request (for the web-search guard).

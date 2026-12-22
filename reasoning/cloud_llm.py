@@ -72,6 +72,7 @@ TASKS = {
     "web_verify_record":   ("Check a startup against web results", False),
     "judge_fit":           ("Ask HubDrive: judge how a startup fits a need", False),
     "write_search_queries": ("Ask HubDrive: write web searches for a need", False),
+    "founding_year":       ("Founding year: is this passage about the same company?", False),
     "adjudicate":          ("Review Inbox: duplicate and field decisions", False),
     "full_check":          ("Full check: is every stored startup really a startup?", False),
     "inbox_agent":         ("Review Inbox agent: research and settle a question", False),
@@ -714,6 +715,8 @@ def _call(task, system, user, response_format, max_tokens, ref, benchmark, known
         resp = getattr(exc, "response", None)
         code = getattr(resp, "status_code", None)
         what = type(exc).__name__ + (f" {code}" if code else "") + _refused_param(resp)
+        if isinstance(exc, ValueError) and str(exc) in ("answer_cut_off", "empty answer"):
+            what = str(exc).replace(" ", "_")     # our own fixed words, never request text
         _record(task, ref, chars, False, int((time.monotonic() - started) * 1000), what[:80], len(mapping),
                 model=model)
         _trip_cooldown(f"{task} failed ({what})")
@@ -814,6 +817,8 @@ def chat_tools(task: str, system: str, user: str, tools: list, run_tool, *, fina
             resp = getattr(exc, "response", None)
             code = getattr(resp, "status_code", None)
             what = type(exc).__name__ + (f" {code}" if code else "") + _refused_param(resp)
+            if isinstance(exc, ValueError) and str(exc) in ("answer_cut_off", "empty answer"):
+                what = str(exc).replace(" ", "_")     # our own fixed words, never request text
             _record(task, ref, chars, False, int((time.monotonic() - started) * 1000), what[:80], len(names),
                     model=model)
             _trip_cooldown(f"{task} failed ({what})")

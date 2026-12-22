@@ -163,6 +163,15 @@ def build_digest(db, hours: int = 26) -> tuple:
     pending = dict(db.query(DuplicateReview.review_type, func.count())
                    .filter(DuplicateReview.status == "pending")
                    .group_by(DuplicateReview.review_type).all())
+    try:
+        from processing.founding_year import coverage
+        c = coverage(db)
+        lines.append(f"Founding years: {c['with_year']} of {c['total']} startups have one "
+                     f"({c['proven'] + c['manual']} proven, {c['conflict']} where sources disagree, "
+                     f"{c['too_old_proven']} proven older than {c['max_age_years']} years).")
+    except Exception as exc:
+        db.rollback()
+        logger.warning(f"[Digest] founding years skipped: {type(exc).__name__}")
     lines.append("Pending for you: " + (", ".join(f"{n} {t}" for t, n in pending.items()) or "nothing") + ".")
 
     earned = [f["field"] for f in autonomy_report(db) if f["earned"]]

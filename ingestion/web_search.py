@@ -123,13 +123,14 @@ def _month() -> str:
 
 
 def usage_this_month() -> dict:
-    """{"exa_usd": float, "serper": int} spent by the pipeline this month."""
+    """{"exa_usd": float, "serper": int, "tavily": int} spent by the pipeline this month."""
     try:
         data = json.loads(_usage_file().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         data = {}
     m = data.get(_month(), {})
-    return {"exa_usd": float(m.get("exa_usd", 0)), "serper": int(m.get("serper", 0))}
+    return {"exa_usd": float(m.get("exa_usd", 0)), "serper": int(m.get("serper", 0)),
+            "tavily": int(m.get("tavily", 0))}
 
 
 def _record_usage(key: str, amount: float) -> None:
@@ -244,6 +245,7 @@ def _search_tavily(query: str, max_results: int, timeout: float) -> list:
         timeout=timeout,
     )
     resp.raise_for_status()
+    _record_usage("tavily", 1)      # Tavily's own balance lags by hours (22 Dec 2026)
     data = resp.json()
 
     return [

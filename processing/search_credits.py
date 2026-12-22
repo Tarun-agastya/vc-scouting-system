@@ -95,11 +95,17 @@ def status(force: bool = False) -> dict:
         exa["left_searches"] = int(exa["left_usd"] / 0.007)
 
     p_month, o_month = pipe.get(month, {}), one.get(month, {})
+    # Tavily's balance lags: on 22 Dec 2026 it still said 109 used after some
+    # 800 searches in one morning. HubDrive's own count is the floor.
+    tavily = _tavily(settings.tavily_api_key)
+    if tavily.get("ok"):
+        ours = int(p_month.get("tavily", 0)) + int(o_month.get("credits", 0))
+        tavily["left"] = max(0, min(tavily["left"], tavily.get("limit", 0) - ours))
     data = {
         "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "providers": {
             "exa": exa,
-            "tavily": _tavily(settings.tavily_api_key),
+            "tavily": tavily,
             "serper": _serper(settings.serper_api_key),
         },
         "this_month": {
